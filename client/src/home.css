@@ -629,6 +629,10 @@
   background: none;
   color: var(--ink);
 }
+.home-rail-stats .stat-plate-lead {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
 .home-rail-stats .stat-plate-value {
   display: block;
   font-family: var(--font-ui);

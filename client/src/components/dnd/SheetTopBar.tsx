@@ -237,7 +237,7 @@ export function SheetTopBar({
         )}
         {onDownloadBackup && (
           <button type="button" disabled={busy} onClick={run(onDownloadBackup)}>
-            Скачать резервную копию
+            Личная копия мастера · JSON
           </button>
         )}
         {onGestures && (

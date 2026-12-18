@@ -90,12 +90,16 @@ export async function buildPortableExport(statblockId: number, kind: "html" | "b
   const content = JSON.parse(sb.content || "{}") as Record<string, unknown>;
   const owner =
     sb.owner_type === "character"
-      ? (db.prepare("SELECT avatar_image_path, character_uid FROM characters WHERE id = ?").get(sb.owner_id) as
-          | { avatar_image_path: string | null; character_uid: string | null }
+      ? (db.prepare(`SELECT c.avatar_image_path, c.character_uid, COALESCE(ca.system_id, c.system_id) AS system_id
+           FROM characters c LEFT JOIN campaigns ca ON ca.id = c.campaign_id WHERE c.id = ?`).get(sb.owner_id) as
+          | { avatar_image_path: string | null; character_uid: string | null; system_id: number | null }
           | undefined)
       : undefined;
 
   const systemId = Number(content.systemId);
+  if (kind === "html" && owner?.system_id != null && owner.system_id !== systemId) {
+    throw new PortableExportError(422, "Система листа не совпадает с системой персонажа. Проверьте привязку перед передачей.");
+  }
   const system = db.prepare("SELECT id, name, code, description FROM systems WHERE id = ?").get(systemId) as Record<string, unknown> | undefined;
   if (!system) throw new PortableExportError(422, "У листа не найдена система справочника");
 
@@ -103,7 +107,7 @@ export async function buildPortableExport(statblockId: number, kind: "html" | "b
     "SELECT id, kind, format, content, theme, density FROM statblocks WHERE owner_type = 'compendium_entry' AND owner_id = ? AND format = 'dnd_creature' ORDER BY CASE kind WHEN 'full' THEN 0 ELSE 1 END, id LIMIT 1",
   );
   const creatureStatblock = (id: number) => creature.get(id);
-  const byId = db.prepare(`SELECT ${ENTRY_COLUMNS} FROM compendium_entries WHERE id = ?`);
+  const byId = db.prepare(`SELECT ${ENTRY_COLUMNS} FROM compendium_entries WHERE id = ? AND system_id = ?`);
 
   // Срез персонажа: его ссылки + общие правила, с цепочкой родителей (без
   // родителя parseCatalog в OneShot отвергает запись). Пропавшие записи
@@ -120,7 +124,7 @@ export async function buildPortableExport(statblockId: number, kind: "html" | "b
   const slice = new Map<number, Row>();
   const include = (id: number, depth = 0) => {
     if (slice.has(id) || depth > 20) return;
-    const row = byId.get(id) as Row | undefined;
+    const row = byId.get(id, systemId) as Row | undefined;
     if (!row) return;
     slice.set(id, row);
     if (row.parent_id != null) include(row.parent_id, depth + 1);
@@ -142,7 +146,7 @@ export async function buildPortableExport(statblockId: number, kind: "html" | "b
   }
   const sectionIds = [...new Set(entries.map((e) => e.section_id as number))];
   const sections = sectionIds.length
-    ? db.prepare(`SELECT id, name, kind, position FROM system_sections WHERE id IN (${sectionIds.map(() => "?").join(",")})`).all(...sectionIds)
+    ? db.prepare(`SELECT id, name, kind, position FROM system_sections WHERE system_id = ? AND id IN (${sectionIds.map(() => "?").join(",")})`).all(systemId, ...sectionIds)
     : [];
   const catalog = { system, sections, entries };
 

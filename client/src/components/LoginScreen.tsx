@@ -104,11 +104,11 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
         <div className="stack" style={{ padding: "18px 20px", gap: 14, background: "var(--paper-2)", backgroundImage: "var(--card-body-texture)" }}>
           {needsSetup ? (
             <p className="muted" style={{ margin: 0, fontSize: "var(--fs-meta)", lineHeight: 1.35, maxWidth: "62ch" }}>
-              Аккаунт хранится <strong style={{ color: "var(--ink)" }}>локально на этом компьютере</strong> — в папке <span style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-micro)" }}>RPG-Vault</span>. Без облака и интернета. Аккаунты игроков создашь позже в «Игроки».
+              Учётная запись мастера хранится в базе сервера вместе с кампаниями. После входа вы сможете создать логины для игроков.
             </p>
           ) : (
             <p className="muted" style={{ margin: 0, fontSize: "var(--fs-meta)", lineHeight: 1.35 }}>
-              Войди под логином мастера или игрока. Пароль хранится локально, сброс — через удаление <span style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-micro)" }}>app.db</span> (см. Справку).
+              Забыли пароль? Игроку поможет мастер. Если вы владелец сервера, откройте справку ниже.
             </p>
           )}
 
@@ -176,17 +176,17 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
           <div style={{ borderTop: "1px solid var(--line)", paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
             <span style={{ fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted)" }}>Где хранятся данные?</span>
             <span className="muted" style={{ fontSize: "var(--fs-meta)", lineHeight: 1.35 }}>
-              Локально, офлайн. Папка хранилища по умолчанию — <span style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-micro)" }}>%APPDATA%/RPG-Vault</span>. Переключишь в Настройки → Хранилище. Бэкап — там же, кнопка «Бэкап» в навигации.
+              Учётные записи и кампании хранятся в базе app.db на сервере. Вложения находятся в отдельной папке хранилища. Её путь мастер может проверить в настройках хранилища.
             </span>
-            <button type="button" onClick={() => setAboutOpen((v) => !v)} style={{ alignSelf: "flex-start", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", border: "1px solid var(--line)", padding: "4px 8px" }}>
+            <button type="button" aria-expanded={aboutOpen} onClick={() => setAboutOpen((v) => !v)} style={{ alignSelf: "flex-start", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em", background: "transparent", border: "1px solid var(--line)", padding: "4px 8px" }}>
               {aboutOpen ? "Скрыть подробности" : "Подробнее — Справка"}
             </button>
             {aboutOpen && (
               <div className="card" style={{ background: "var(--paper)", border: "1px solid var(--line)", fontSize: "var(--fs-meta)", lineHeight: 1.4 }}>
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                  <span><strong>Офлайн-first:</strong> сервер — твой же компьютер (Electron, порт 4732). Без интернета всё работает.</span>
-                  <span><strong>Забыл пароль:</strong> удали <span style={{ fontFamily: "var(--font-mono)" }}>app.db</span> в папке данных или попроси админа сбросить — хеш <span style={{ fontFamily: "var(--font-mono)" }}>bcrypt</span>, восстановления письмом нет.</span>
-                  <span><strong>Игроки:</strong> создаются после входа, в «Игроки» → «Создать логин».</span>
+                  <span><strong>Игроку.</strong> Попросите мастера задать новый пароль для вашего логина в разделе «Игроки».</span>
+                  <span><strong>Владельцу сервера.</strong> Если вы ещё вошли на другом устройстве, сохраните резервную копию. Иначе обратитесь к тому, кто обслуживает сервер. Для локальной установки перед обслуживанием закройте приложение и скопируйте папку базы и хранилище вложений в безопасное место.</span>
+                  <span>Сброса по почте нет. Сохраните исходную базу app.db. Её удаление приведёт к потере доступа ко всем кампаниям.</span>
                 </div>
               </div>
             )}

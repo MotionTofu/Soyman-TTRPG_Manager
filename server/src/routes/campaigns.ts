@@ -332,7 +332,7 @@ campaignsRouter.put("/:id", (req, res) => {
   const existing = db
     .prepare("SELECT * FROM campaigns WHERE id = ?")
     .get(req.params.id) as
-    | { folder_path: string; name: string }
+    | { folder_path: string; name: string; currency: string | null }
     | undefined;
   if (!existing) return res.status(404).json({ error: "not found" });
   const {
@@ -362,6 +362,20 @@ campaignsRouter.put("/:id", (req, res) => {
     currency?: string;
     group_theme_litm?: string | null;
   };
+  // В старой схеме валюта хранится только на кампании. Проверка должна
+  // предшествовать и UPDATE, и переносу папки при одновременной смене имени.
+  if ("currency" in req.body && currency !== existing.currency) {
+    const paid = db.prepare(`
+      SELECT 1 FROM campaign_extra_payments WHERE campaign_id = ? AND amount <> 0
+      UNION ALL
+      SELECT 1 FROM session_attendance a JOIN sessions s ON s.id = a.session_id
+      WHERE s.campaign_id = ? AND (a.amount_paid <> 0 OR a.amount_forgiven <> 0)
+      LIMIT 1
+    `).get(req.params.id, req.params.id);
+    if (paid) return res.status(409).json({
+      error: "В кампании уже есть платежи или прощённые суммы. Смена валюты изменила бы их историю. Сохраните прежнюю валюту.",
+    });
+  }
   let folderPath = existing.folder_path;
   if (name && name !== existing.name) {
     // Папка пропала: молча завести новую нельзя — если её просто перенесли,

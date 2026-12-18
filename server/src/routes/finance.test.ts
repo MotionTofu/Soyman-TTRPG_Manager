@@ -25,3 +25,29 @@ it("сводка считает активные кампании мастера
   const afterPause = await request(app).get("/finance/summary").expect(200);
   expect(afterPause.body).toMatchObject({ campaigns: 0, heldSessions: 2, playedSessions: 1 });
 });
+
+it("сессии и взносы не перемножаются, пустые валюты разных кампаний учитываются раздельно", async () => {
+  db.exec(`
+    INSERT INTO campaigns (id, name, currency) VALUES
+      (21,'Платная','RUB'),(22,'Вторая',''),(23,'Третья',NULL),(24,'Ещё одна','жетоны');
+    INSERT INTO players(id, name) VALUES (21,'Ира');
+    INSERT INTO sessions(id, campaign_id, date, archived_at)
+      VALUES (21,21,'2026-11-25','2026-11-26');
+    INSERT INTO session_attendance(session_id, player_id, amount_paid, amount_forgiven)
+      VALUES (21,21,3.75,50);
+    INSERT INTO campaign_extra_payments(campaign_id, date, amount)
+      VALUES (21,'2026-11-25',1.25),(21,'2026-11-25',2.50);
+  `);
+  const app = express().use("/finance", financeRouter);
+  const read = async () => (await request(app).get("/finance/summary").expect(200)).body;
+  expect(await read()).toMatchObject({ earned: 7.5, earnedByCurrency: [{ currency: "RUB", earned: 7.5 }] });
+  db.exec(`
+    UPDATE campaigns SET name = 'Новое имя' WHERE id = 21;
+    INSERT INTO campaign_extra_payments(campaign_id, date, amount)
+      VALUES (22,'2026-11-25',10),(23,'2026-11-25',20),(24,'2026-11-25',5);
+  `);
+  expect((await read()).earnedByCurrency).toEqual([
+    { currency: "RUB", earned: 7.5 }, { currency: "жетоны", earned: 5 },
+    { currency: null, earned: 10 }, { currency: null, earned: 20 },
+  ]);
+});

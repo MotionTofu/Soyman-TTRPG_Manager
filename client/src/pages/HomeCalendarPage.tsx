@@ -18,7 +18,7 @@ import { HomeHero, HomeHeroEmpty } from "../components/HomeHero";
 import { loadHideFinance } from "../financePrivacy";
 import { formatNearestDate } from "../nearestDate";
 import { sessionLabel } from "../sessionLabel";
-import { formatCompactNumber } from "../formatNumber";
+import { EarningsSummary, type CurrencyTotal } from "../components/EarningsSummary";
 import { parseDateKey, toLocalDateKey } from "../utils/date";
 import { safeBackgroundImage } from "../utils/safeUrl";
 import { useAuthenticatedFileUrl } from "../utils/fileUrl";
@@ -27,7 +27,7 @@ import { LoadErrorCard } from "../components/Loadable";
 import type { AppSettings, Campaign, Player, SessionSummary, Setting, System } from "../types";
 
 interface FinanceSummary {
-  earned: number;
+  earnedByCurrency?: CurrencyTotal[];
   heldSessions: number;
   playedSessions: number;
   campaigns: number;
@@ -442,18 +442,7 @@ export function HomeCalendarPage() {
                   ряда прямоугольных блоков вокруг. Кость осталась там, где
                   она значит бросок, — в характеристиках существ. */}
               <div className="finance-summary-card">
-                {!loadHideFinance() && (
-                  <div
-                    className="stat-plate stat-plate-lead"
-                    title={`${finance.earned.toLocaleString("ru-RU")} ₽`}
-                  >
-                    <span className="stat-plate-value">
-                      {formatCompactNumber(finance.earned)}
-                      <span className="stat-plate-unit">₽</span>
-                    </span>
-                    <span className="stat-plate-label">Заработано всего</span>
-                  </div>
-                )}
+                {!loadHideFinance() && <EarningsSummary totals={finance.earnedByCurrency} />}
                 <div className="finance-summary-row">
                   <div className="stat-plate">
                     <span className="stat-plate-value">{finance.heldSessions}</span>

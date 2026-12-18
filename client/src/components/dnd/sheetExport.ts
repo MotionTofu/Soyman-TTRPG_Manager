@@ -38,7 +38,7 @@ export async function downloadSheetBackup(statblockId: number, name: string, lar
   const backup = await readOnce<unknown>(`/statblocks/${statblockId}/portable?kind=backup&large=${largeCards ? 1 : 0}`, {
     timeoutMs: EXPORT_TIMEOUT,
   });
-  save(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `oneshot-${fileBase(name)}.json`);
+  save(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `oneshot-private-backup-${fileBase(name)}.json`);
 }
 
 const LARGE_KEY = "sheet-backup-large-cards";

@@ -33,7 +33,9 @@ export function sessionEarnings(sessionId: number): number {
 }
 
 export function totalEarnings(): {
-  earned: number;
+  // Старый скаляр определён только для рублей и для пустой сводки.
+  earned: number | null;
+  earnedByCurrency: { currency: string | null; earned: number }[];
   heldSessions: number;
   playedSessions: number;
   campaigns: number;
@@ -48,21 +50,25 @@ export function totalEarnings(): {
        WHERE s.status = 'held' AND s.archived_at IS NULL AND c.archived_at IS NULL AND c.role = 'gm'`
     )
     .get() as { heldSessions: number; campaigns: number };
-  // Деньги — по правилу campaignEarnings: любая существующая сессия плюс «Сверх сессий».
-  const paid = db
-    .prepare(
-      `SELECT COALESCE(SUM(sa.amount_paid), 0) AS earned FROM session_attendance sa
-         JOIN sessions s ON s.id = sa.session_id JOIN campaigns c ON c.id = s.campaign_id
-        WHERE c.archived_at IS NULL AND c.role = 'gm'`
+  // Считаем оба источника независимо, иначе JOIN размножит платежи.
+  // Встречи из архива входят в сумму, архивные кампании — нет.
+  const earnedByCurrency = db.prepare(`
+    WITH payments AS (
+      SELECT s.campaign_id, sa.amount_paid AS amount
+      FROM session_attendance sa JOIN sessions s ON s.id = sa.session_id
+      UNION ALL
+      SELECT campaign_id, amount FROM campaign_extra_payments
+    ), amounts AS (
+      SELECT c.id, NULLIF(TRIM(c.currency), '') AS currency, p.amount
+      FROM payments p JOIN campaigns c ON c.id = p.campaign_id
+      WHERE c.archived_at IS NULL AND c.role = 'gm' AND p.amount <> 0
     )
-    .get() as { earned: number };
-  const extra = db
-    .prepare(
-      `SELECT COALESCE(SUM(e.amount), 0) AS earned FROM campaign_extra_payments e
-         JOIN campaigns c ON c.id = e.campaign_id WHERE c.archived_at IS NULL AND c.role = 'gm'`
-    )
-    .get() as { earned: number };
-  const gm = { ...counts, earned: paid.earned + extra.earned };
+    SELECT currency, SUM(amount) AS earned FROM amounts
+    GROUP BY currency, CASE WHEN currency IS NULL THEN id END
+    ORDER BY currency IS NULL, currency, MIN(id)
+  `).all() as { currency: string | null; earned: number }[];
+  const earned = earnedByCurrency.length === 0 ? 0
+    : earnedByCurrency.length === 1 && earnedByCurrency[0].currency === "RUB" ? earnedByCurrency[0].earned : null;
 
   const player = db
     .prepare(
@@ -73,7 +79,7 @@ export function totalEarnings(): {
     )
     .get() as { playedSessions: number };
 
-  return { ...gm, playedSessions: player.playedSessions };
+  return { ...counts, earned, earnedByCurrency, playedSessions: player.playedSessions };
 }
 
 export function effectivePaymentType(

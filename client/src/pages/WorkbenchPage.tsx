@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Navigate } from "react-router-dom";
 import { useCurrentUser } from "../api/currentUser";
 import { Loading } from "../components/Loading";
+import { Modal } from "../components/Modal";
 import { BlockContent } from "../components/workbench/BlockContent";
 import { CONTENT_W, GAP, HALF_W, paginate, type Layout, type LayoutItem, type Piece } from "../components/workbench/layout";
 import { measureBlock } from "../components/workbench/measure";
@@ -49,6 +50,54 @@ function plural(n: number, one: string, few: string, many: string) {
   const m10 = n % 10, m100 = n % 100;
   if (m10 === 1 && m100 !== 11) return one;
   return m10 >= 2 && m10 <= 4 && (m100 < 10 || m100 >= 20) ? few : many;
+}
+
+type ShowCampaign = { id: number; name: string; role: string; system_id: number | null; system_name: string | null };
+
+function ShowCards({ cards, onClose }: { cards: CompendiumEntry[]; onClose: () => void }) {
+  const { data, loading, error } = useResource<ShowCampaign[]>("/campaigns");
+  const [target, setTarget] = useState("");
+  const [busy, setBusy] = useState(false);
+  const campaigns = (data ?? []).filter((c) => c.role === "gm" && cards.some((e) => e.system_id === c.system_id));
+  const campaign = campaigns.find((c) => String(c.id) === target);
+  const selected = cards.filter((e) => e.system_id === campaign?.system_id);
+  const ids = [...new Set(selected.map((e) => e.id))];
+  async function show() {
+    if (!campaign || !ids.length || ids.length > 20 || busy) return;
+    setBusy(true);
+    const ok = await attemptWithNotice("Не показано игрокам", () =>
+      write.post(`/systems/${campaign.system_id}/show-entries`, { campaign_id: campaign.id, entry_ids: ids }));
+    setBusy(false);
+    if (ok) onClose();
+  }
+  return (
+    <Modal onClose={onClose} ariaLabel="Показать игрокам">
+      <div className="stack">
+        <h3>Показать игрокам</h3>
+        {loading ? <Loading /> : error ? <p role="alert">{error}</p> : !campaigns.length ? (
+          <p>Нет доступных кампаний с системами этих карточек.</p>
+        ) : (
+          <label className="stack">Кампания
+            <select disabled={busy} value={target} onChange={(e) => setTarget(e.target.value)}>
+              <option value="">Выберите кампанию</option>
+              {campaigns.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.system_name} · №{c.id}</option>)}
+            </select>
+          </label>
+        )}
+        {campaign && (
+          <p>Игроки кампании «{campaign.name}» увидят названия, виды и описания карточек её системы.
+            {" "}{selected.map((e) => e.name || "Без названия").join(", ")}.
+            {selected.length < cards.length && " Карточки других систем останутся на верстаке."}
+          </p>
+        )}
+        {ids.length > 20 && <p role="alert">За один раз можно показать до 20 карточек. Уменьшите их количество на верстаке.</p>}
+        <div className="row">
+          <button type="button" onClick={onClose}>Отмена</button>
+          <button type="button" className="primary" disabled={busy || !ids.length || ids.length > 20} onClick={() => void show()}>Показать · {ids.length}</button>
+        </div>
+      </div>
+    </Modal>
+  );
 }
 
 export function WorkbenchPage() {
@@ -116,15 +165,8 @@ export function WorkbenchPage() {
     if (ok && await attemptWithNotice("Не очищено", () => write.del("/workbench/blocks"))) afterWrite(WORKBENCH_AFFECTS);
   }, [afterWrite, confirm]);
 
-  // «Показать игрокам» — только карточки (В11); показ идёт по системе записи.
   const shownCards = sheetBlocks.filter((b) => b.kind === "card").map((b) => entries.get(b.entry_id as number)).filter(Boolean) as CompendiumEntry[];
-  const showToPlayers = useCallback(async () => {
-    const bySystem = new Map<number, number[]>();
-    for (const e of shownCards) bySystem.set(e.system_id, [...(bySystem.get(e.system_id) ?? []), e.id]);
-    for (const [systemId, ids] of bySystem) {
-      await attemptWithNotice("Не показано игрокам", () => write.post(`/systems/${systemId}/show-entries`, { entry_ids: ids }));
-    }
-  }, [shownCards]);
+  const [choosingTarget, setChoosingTarget] = useState(false);
 
   const reorder = useCallback(async (ids: string[]) => {
     setOrder(ids);
@@ -178,10 +220,11 @@ export function WorkbenchPage() {
         </div>
         <div className="d-head__acts">
           <button type="button" className="d-btn d-btn--quiet" disabled={!count} onClick={() => void clearAll()}>Очистить верстак</button>
-          <button type="button" className="d-btn" disabled={!shownCards.length} onClick={() => void showToPlayers()}>Показать игрокам · {shownCards.length}</button>
+          <button type="button" className="d-btn" disabled={!shownCards.length || !entriesReady} onClick={() => setChoosingTarget(true)}>Показать игрокам · {shownCards.length}</button>
           <button type="button" className="d-btn d-btn--primary" disabled={!sheetBlocks.length} onClick={() => setPrinting(true)}>Печать</button>
         </div>
       </header>
+      {choosingTarget && <ShowCards cards={shownCards} onClose={() => setChoosingTarget(false)} />}
       <div className="wb-body">
         {list}
         <div className="wb-pages" onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>

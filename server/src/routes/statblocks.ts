@@ -231,9 +231,13 @@ statblocksRouter.get("/", (req, res) => {
 });
 
 // Автономный HTML / резервная копия в форматах OneShot (гриллинг 2026-09-26,
-// Q13/Q14). Игроку — только свой лист (services/playerAccess.ts).
-statblocksRouter.get("/:id/portable", async (req, res, next) => {
+// Q13/Q14). Игроку доступен автономный лист, полный каталог — только мастеру.
+statblocksRouter.get("/:id/portable", async (req: AuthedRequest, res, next) => {
   const kind = req.query.kind === "backup" ? "backup" : "html";
+  res.set("Cache-Control", "private, no-store");
+  if (kind === "backup" && req.user?.role !== "gm") {
+    return res.status(403).json({ error: "Полная копия содержит справочник мастера. Для своего листа скачайте HTML." });
+  }
   try {
     res.json(await buildPortableExport(Number(req.params.id), kind, req.query.large === "1"));
   } catch (e) {

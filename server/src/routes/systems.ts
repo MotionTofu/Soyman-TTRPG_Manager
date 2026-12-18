@@ -903,30 +903,27 @@ systemsRouter.post("/:id/tidy", (req, res) => {
 systemsRouter.post("/:id/show-entries", (req: AuthedRequest, res) => {
   const user = req.user;
   if (!user || user.role !== "gm") return res.status(403).json({ error: "forbidden" });
-  const { entry_ids } = req.body as { entry_ids?: unknown };
-  if (!Array.isArray(entry_ids) || entry_ids.length === 0) return res.status(400).json({ error: "entry_ids required" });
-  const ids = entry_ids.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 20);
-  if (ids.length === 0) return res.status(400).json({ error: "no valid ids" });
+  const { entry_ids, campaign_id } = req.body ?? {};
+  const systemId = Number(req.params.id);
+  if (!Number.isSafeInteger(campaign_id) || campaign_id <= 0 ||
+      !Array.isArray(entry_ids) || !entry_ids.length || entry_ids.length > 20 ||
+      entry_ids.some((id: unknown) => typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0)) {
+    return res.status(400).json({ error: "Выберите кампанию и от 1 до 20 карточек." });
+  }
+  const campaign = db.prepare(
+    "SELECT id FROM campaigns WHERE id = ? AND system_id = ? AND archived_at IS NULL AND role = 'gm'"
+  ).get(campaign_id, systemId);
+  if (!campaign) return res.status(404).json({ error: "Кампания недоступна для показа. Обновите список." });
+
+  const ids = [...new Set<number>(entry_ids)];
   const placeholders = ids.map(() => "?").join(",");
-  const rows = db.prepare(
-    `SELECT id, name, description, data, kind FROM compendium_entries WHERE id IN (${placeholders}) AND system_id = ?`
-  ).all(...ids, req.params.id) as { id: number; name: string; description: string; data: string; kind: string }[];
-  if (rows.length === 0) return res.status(404).json({ error: "no entries found for this system" });
-  const parsed = rows.map((r) => {
-    let data: unknown = {};
-    try { data = JSON.parse(r.data || "{}"); } catch {}
-    return { id: r.id, name: r.name, description: r.description, kind: r.kind, data };
-  });
-  const campaigns = db.prepare("SELECT id FROM campaigns WHERE system_id = ? AND archived_at IS NULL").all(req.params.id) as { id: number }[];
-  // Если у системы нет кампаний — шлём всем игрокам напрямую (редко, но бывает у новой системы)
-  if (campaigns.length === 0) {
-    // fallback: broadcast to all campaign rooms is impossible, so just return payload for GM preview
-    return res.json({ ok: true, broadcast: 0, entries: parsed, note: "Нет кампаний с этой системой — игроки не получат, но карточка готова." });
-  }
-  for (const c of campaigns) {
-    broadcastToCampaign(c.id, "show-entries", { system_id: Number(req.params.id), entries: parsed });
-  }
-  res.json({ ok: true, broadcast: campaigns.length, entries: parsed });
+  // Клиент показывает название, вид и описание. В data могут быть заметки мастера.
+  const entries = db.prepare(
+    `SELECT id, name, description, kind FROM compendium_entries WHERE id IN (${placeholders}) AND system_id = ?`
+  ).all(...ids, systemId);
+  if (entries.length !== ids.length) return res.status(400).json({ error: "Состав карточек изменился. Обновите верстак." });
+  broadcastToCampaign(campaign_id, "show-entries", { campaign_id, system_id: systemId, entries });
+  res.json({ ok: true, broadcast: 1, entries });
 });
 
 systemsRouter.post("/", (req, res) => {

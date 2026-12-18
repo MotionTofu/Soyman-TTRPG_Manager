@@ -49,6 +49,7 @@ import backEvil from "../assets/cards/back-evil.webp";
 import { brandLogo } from "../brandLogo";
 import { SheetGestures, markGesturesSeen, shouldAutoShowGestures } from "./dnd/SheetGestures";
 import { localLevelUpDraftHost } from "./dnd/dndLevelUpDraft";
+import { getCachedUser } from "../api/currentUser";
 import { downloadSheetBackup, downloadSheetHtml, loadLargeCards, saveLargeCards } from "./dnd/sheetExport";
 import type { SaveStatus } from "../data/queuedSave";
 import { LssImportWizard, type LssPreviewExtras } from "./dnd/LssImportWizard";
@@ -364,7 +365,16 @@ export function StatblockList({
   const [largeCards, setLargeCards] = useState(loadLargeCards);
   // Скачивание идёт секунды (картинки, справочник) — статус в полосе.
   const [exporting, setExporting] = useState(false);
-  async function exportSheet(run: () => Promise<void>) {
+  async function exportSheet(kind: "html" | "backup", run: () => Promise<void>) {
+    const backup = kind === "backup";
+    const proceed = await confirm({
+      title: backup ? "Личная копия мастера" : "Автономный лист для игрока",
+      message: backup
+        ? "JSON содержит весь справочник системы. Храните его у себя. Для передачи игроку выберите автономный HTML."
+        : "В HTML войдут лист с заметками, портрет, связанные записи с описаниями и превью, а также общие правила. Перед передачей проверьте содержимое.",
+      confirmLabel: backup ? "Скачать личную копию" : "Скачать HTML",
+    });
+    if (!proceed) return;
     setExporting(true);
     try {
       await run();
@@ -922,12 +932,12 @@ export function StatblockList({
           onGestures={dndSheet ? () => setGesturesOpen(true) : undefined}
           onDownloadHtml={
             sheetInfo?.isDnd && activeId != null
-              ? () => void exportSheet(() => downloadSheetHtml(activeId, sheetInfo.name))
+              ? () => void exportSheet("html", () => downloadSheetHtml(activeId, sheetInfo.name))
               : undefined
           }
           onDownloadBackup={
-            sheetInfo?.isDnd && activeId != null
-              ? () => void exportSheet(() => downloadSheetBackup(activeId, sheetInfo.name, largeCards))
+            sheetInfo?.isDnd && activeId != null && getCachedUser()?.role === "gm"
+              ? () => void exportSheet("backup", () => downloadSheetBackup(activeId, sheetInfo.name, largeCards))
               : undefined
           }
           busy={exporting}
