@@ -176,8 +176,8 @@ export function CampaignDossierFiles(props: Props) {
             {debt && !hideFinance && (
               <button type="button" className="dossier-file__debt" aria-haspopup="menu" aria-expanded={expanded(`debt-${p.id}`)}
                 onMouseDown={(e) => e.stopPropagation()}
-                onClick={(e) => openMenu(e, `debt-${p.id}`, `${p.name}: долг`, [{ label: "Оплатил", onClick: () => props.onSettle(debt) }])}>
-                Долг {debt.owed} {currency} · {debt.sessions} {debt.sessions === 1 ? "игра" : debt.sessions < 5 ? "игры" : "игр"}
+                onClick={(e) => openMenu(e, `debt-${p.id}`, `${p.name}: долг`, [{ label: debt.currency!==undefined?"К расчётам":"Оплатил", onClick: () => props.onSettle(debt) }])}>
+                Долг {debt.owed} {debt.currency ?? currency} · {debt.sessions} {debt.sessions === 1 ? "игра" : debt.sessions < 5 ? "игры" : "игр"}
               </button>
             )}
             <button type="button" className="dossier-file__menu" aria-label={`Действия с делом ${p.name}`} aria-haspopup="menu"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useAfterWrite, write } from "../data/hooks";
+import { useAfterWrite, useResource, write } from "../data/hooks";
 import { Modal } from "./Modal";
 import {
   PAYMENT_TYPE_OPTIONS,
@@ -53,7 +53,9 @@ export function CampaignWizard({ systems, settings, defaultSettingId, onClose, o
   const [paymentFrequency, setPaymentFrequency] = useState<PaymentFrequency>("per_session");
   const [rateSplit, setRateSplit] = useState<RateSplit>("per_person");
   const [sessionRate, setSessionRate] = useState("0");
-  const [currency, setCurrency] = useState("RUB");
+  const defaults=useResource<{base_currency:string}>("/app-settings").data;
+  const [changedCurrency,setCurrency]=useState<string>();
+  const currency=changedCurrency ?? defaults?.base_currency ?? "RUB";
   const [systemId, setSystemId] = useState("");
   const [settingId, setSettingId] = useState(defaultSettingId ? String(defaultSettingId) : "");
 
@@ -111,7 +113,7 @@ export function CampaignWizard({ systems, settings, defaultSettingId, onClose, o
         payment_type: role === "player" ? "free" : paymentType,
         payment_frequency: paymentFrequency,
         rate_split: rateSplit,
-        session_rate: role === "gm" && paymentType === "paid" ? Math.max(0, Math.min(999999, Math.trunc(rateNum))) : 0,
+        session_rate: role === "gm" && paymentType === "paid" ? Math.max(0, Math.min(999999, Math.round(rateNum*100)/100)) : 0,
         currency: currency.trim() || "RUB",
       });
       afterWrite([{ kind: "campaign" }]);
@@ -245,7 +247,7 @@ export function CampaignWizard({ systems, settings, defaultSettingId, onClose, o
                 type="number"
                 min={0}
                 max={999999}
-                step={1}
+                step={0.01}
                 value={sessionRate}
                 onChange={(e) => setSessionRate(e.target.value)}
               />

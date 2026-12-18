@@ -1,3 +1,4 @@
+import { migrateLedger } from "./ledger";
 import Database from "better-sqlite3";
 import { migrateSoundFolders } from "./soundFolders";
 import { migrateCutscenes } from "./cutscenes";
@@ -479,7 +480,7 @@ export function openDatabase(dbDir: string, opts: { migrate?: boolean } = {}): D
   if (fs.existsSync(path.join(dbDir, "..", ".restore-incomplete"))) throw Error("Неполная копия профиля");
   const database = new Database(path.join(dbDir, "app.db"));
   try {
-    if (Number(database.pragma("user_version", {simple:true})) > 2) throw Error("База требует более новой версии SoyMan");
+    if (Number(database.pragma("user_version", {simple:true})) > 3) throw Error("База требует более новой версии SoyMan");
     database.pragma("journal_mode = WAL");
     database.pragma("synchronous = FULL");
     database.pragma("foreign_keys = ON");
@@ -7660,8 +7661,9 @@ function migrateDatabase(database: Database.Database, dbDir: string): void {
     CREATE TABLE IF NOT EXISTS catalog_aliases(
       alias INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
       primary_id INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE, CHECK(alias<>primary_id));
-    PRAGMA user_version=2;
   `);
+  migrateLedger(database);
+  database.pragma("user_version=3");
 }
 
 /**

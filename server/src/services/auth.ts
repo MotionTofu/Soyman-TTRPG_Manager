@@ -51,11 +51,12 @@ function profileId() {
 export function signToken(user: AuthUser, options: { remember?: boolean; label?: string } = {}): string {
   const trusted = options.remember === true;
   const jti = crypto.randomUUID();
-  const exp = Math.floor(Date.now() / 1000) + (trusted ? 30 * 86400 : 12 * 3600);
+  const iat = Math.floor(Date.now() / 1000);
+  const exp = iat + (trusted ? 30 * 86400 : 12 * 3600);
   db.prepare("DELETE FROM login_devices WHERE expires <= unixepoch()").run();
   db.prepare("INSERT INTO login_devices(id,user_id,expires,label,trusted,version) VALUES(?,?,?,?,?,?)")
     .run(jti, user.id, exp, options.label?.slice(0,160) || "SoyMan", Number(trusted), user.tokenVersion);
-  return jwt.sign({ ...user, jti, exp, trusted, profile: profileId() }, JWT_SECRET);
+  return jwt.sign({ ...user, jti, iat, exp, trusted, profile: profileId() }, JWT_SECRET);
 }
 
 // Старые бессрочные пропуска требуют повторного входа. Удаление пользователя,

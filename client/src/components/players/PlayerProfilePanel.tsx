@@ -209,12 +209,12 @@ export function PlayerProfilePanel({ playerId }: { playerId: number }) {
   }
 
   // Долг по кампаниям: строка на кампанию, ссылки — на сессии с недоплатой.
-  const debtByCampaign = new Map<number, { name: string; owed: number; sessions: UnpaidSession[] }>();
+  const debtByCampaign = new Map<string, { name: string; owed: number; sessions: UnpaidSession[] }>();
   for (const u of unpaid) {
-    const row = debtByCampaign.get(u.campaign_id) ?? { name: u.campaign_name, owed: 0, sessions: [] };
+    const row = debtByCampaign.get(JSON.stringify([u.campaign_id,u.currency])) ?? { name: u.campaign_name, owed: 0, sessions: [] };
     row.owed += u.expected - u.paid - u.forgiven;
     row.sessions.push(u);
-    debtByCampaign.set(u.campaign_id, row);
+    debtByCampaign.set(JSON.stringify([u.campaign_id,u.currency]), row);
   }
   const portrait = player.thumbnail_image_url ?? player.avatar_image_url;
 
@@ -390,18 +390,18 @@ export function PlayerProfilePanel({ playerId }: { playerId: number }) {
                 {[...debtByCampaign.entries()].map(([id, d]) => (
                   <li key={id}>
                     <span className="paper-rows__main">
-                      <Link to={`/campaigns/${id}`}>{d.name}</Link>
+                      <Link to={`/campaigns/${d.sessions[0].campaign_id}`}>{d.name}</Link>
                       <span className="player-profile__debt-sessions">
                         {d.sessions.map((u, i) => (
                           <span key={u.session_id}>
                             {i > 0 && ", "}
-                            <Link to={`/sessions/${u.session_id}`}>{u.title?.trim() || u.date}</Link>
+                            {u.session_id<0 ? u.title : <Link to={`/sessions/${u.session_id}`}>{u.title?.trim() || u.date}</Link>}
                           </span>
                         ))}
                       </span>
                     </span>
                     <span className="paper-rows__sub">
-                      {Math.round(d.owed * 100) / 100} · {d.sessions.length}{" "}
+                      {Math.round(d.owed * 100) / 100} {d.sessions[0].currency} · {d.sessions.length}{" "}
                       {d.sessions.length === 1 ? "игра" : d.sessions.length < 5 ? "игры" : "игр"}
                     </span>
                   </li>

@@ -1,0 +1,69 @@
+.ledger {
+  display: grid;
+  gap: var(--sp-5);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ledger-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.ledger :is(h3, h4, p, dl, dd, ul) {
+  margin: 0;
+}
+.ledger-report,
+.ledger fieldset,
+.ledger li {
+  border: 0;
+  border-top: 1px solid var(--line);
+  padding: var(--sp-4) 0;
+}
+.ledger-report {
+  display: grid;
+  gap: var(--sp-3);
+}
+.ledger dl,
+.ledger fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--sp-4);
+  align-items: end;
+}
+.ledger dl {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+.ledger dd {
+  font: 500 var(--fs-h3)/1.4 var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
+.ledger label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.ledger .ledger-wide {
+  grid-column: 1 / -1;
+}
+.ledger .ledger-wide label {
+  flex-direction: row;
+  align-items: center;
+}
+.ledger :is(fieldset, label, input, select, form, ul, li, section) {
+  min-width: 0;
+  max-width: 100%;
+}
+.ledger ul {
+  list-style: none;
+  padding: 0;
+}
+.ledger li {
+  line-height: 1.6;
+}
+.ledger button,
+.ledger select,
+.ledger input:not([type="checkbox"]) {
+  min-height: var(--sp-9);
+}

@@ -54,7 +54,7 @@ function portable(name) {
 function checkDb(file,items,full) {
   const db=new Database(file,{readonly:true,fileMustExist:true});
   try {
-    assert(db.pragma("user_version",{simple:true})<=2,"База новее приложения");
+    assert(db.pragma("user_version",{simple:true})<=3,"База новее приложения");
     assert.equal(db.pragma("integrity_check",{simple:true}),"ok");
     assert.deepEqual(db.pragma("foreign_key_check"),[]);
     const stats={};

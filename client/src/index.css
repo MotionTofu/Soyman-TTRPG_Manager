@@ -5306,8 +5306,11 @@ th, td {
     border-right: none;
   }
 }
-/* Разбор прошедшей игры: имя, «пришёл», две денежные графы с кнопками. В 420 px
-   базового окна это не помещалось — «Прощено» уезжало за край. */
+/* Оставляем место кнопке закрытия при переносе даты на узком экране. */
+.session-outcome-modal > h3 {
+  text-wrap: balance;
+  padding-inline-end: var(--sp-8);
+}
 .modal:has(.session-outcome-modal) {
   width: min(620px, 92vw);
 }

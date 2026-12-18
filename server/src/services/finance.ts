@@ -1,3 +1,5 @@
+import { balances } from "@soyman/shared";
+import { active, entriesFor } from "./ledger";
 import type { CurrencyTotal } from "@soyman/shared";
 import { db } from "../db/db";
 
@@ -6,7 +8,8 @@ import { db } from "../db/db";
 // Удалили сессию насовсем — её деньги ушли с ней (или перенесены в «Сверх
 // сессий» по выбору Мастера). Долг считается отдельно и только по сыгранным.
 export function campaignEarnings(campaignId: number): {
-  earned: number;
+  earned: number | null;
+  earnedByCurrency?: CurrencyTotal[];
   heldSessions: number;
 } {
   const paid = db
@@ -21,10 +24,18 @@ export function campaignEarnings(campaignId: number): {
   const held = db
     .prepare("SELECT COUNT(*) AS n FROM sessions WHERE campaign_id = ? AND status = 'held' AND archived_at IS NULL")
     .get(campaignId) as { n: number };
+  if (active(campaignId)) {
+    const earnedByCurrency=balances(entriesFor(campaignId)).rows.filter(r=>!r.player).map(r=>({currency:r.unit || null,earned:r.income/100}));
+    const currency=db.prepare("SELECT currency FROM campaigns WHERE id=?").pluck().get(campaignId);
+    return { earned:earnedByCurrency.length===0?0:earnedByCurrency.length===1 && earnedByCurrency[0].currency===currency?earnedByCurrency[0].earned:null,
+      earnedByCurrency,heldSessions:held.n };
+  }
   return { earned: paid.earned + extra.earned, heldSessions: held.n };
 }
 
 export function sessionEarnings(sessionId: number): number {
+  const journal = db.prepare("SELECT sum(CASE kind WHEN 'allocate' THEN amount WHEN 'release' THEN -amount ELSE 0 END) FROM money_entries WHERE meeting=? AND kind IN ('held','allocate','release')").pluck().get(sessionId);
+  if (typeof journal==="number") return journal/100;
   const row = db
     .prepare(
       "SELECT COALESCE(SUM(amount_paid), 0) as earned FROM session_attendance WHERE session_id = ?"
@@ -63,8 +74,13 @@ export function totalEarnings(): {
       SELECT c.id, NULLIF(TRIM(c.currency), '') AS currency, p.amount
       FROM payments p JOIN campaigns c ON c.id = p.campaign_id
       WHERE c.archived_at IS NULL AND c.role = 'gm' AND p.amount <> 0
+        AND NOT EXISTS (SELECT 1 FROM money_entries e WHERE e.campaign=c.id)
+      UNION ALL
+      SELECT c.id,coalesce(NULLIF(e.unit,''),(SELECT u.unit FROM money_entries u WHERE u.kind='confirm' AND u.campaign=e.campaign)),e.amount * CASE WHEN coalesce(json_extract(e.terms,'$.original'),e.kind)='refund' THEN -1 ELSE 1 END / 100.0
+      FROM money_entries e JOIN campaigns c ON c.id=e.campaign
+      WHERE c.archived_at IS NULL AND c.role='gm' AND coalesce(json_extract(e.terms,'$.original'),e.kind) IN ('receipt','refund','gift')
     )
-    SELECT currency, SUM(amount) AS earned FROM amounts
+    SELECT currency, ROUND(SUM(amount), 8) AS earned FROM amounts
     GROUP BY currency, CASE WHEN currency IS NULL THEN id END
     ORDER BY currency IS NULL, currency, MIN(id)
   `).all() as CurrencyTotal[];
@@ -91,6 +107,7 @@ export function effectivePaymentType(
 }
 
 export interface UnpaidSession {
+  currency?: string;
   session_id: number;
   campaign_id: number;
   campaign_name: string;
@@ -117,6 +134,7 @@ export function unpaidSessionsForPlayer(playerId: number): UnpaidSession[] {
        JOIN campaigns c ON c.id = s.campaign_id
        JOIN session_attendance sa ON sa.session_id = s.id AND sa.player_id = ?
        WHERE s.status = 'held' AND s.archived_at IS NULL AND sa.attended = 1
+         AND NOT EXISTS(SELECT 1 FROM money_entries e WHERE e.campaign=c.id)
        ORDER BY s.date DESC`
     )
     .all(playerId) as {
@@ -161,10 +179,26 @@ export function unpaidSessionsForPlayer(playerId: number): UnpaidSession[] {
       });
     }
   }
+  const campaigns=db.prepare(`SELECT DISTINCT c.id,c.name FROM campaigns c JOIN money_entries e ON e.campaign=c.id
+    WHERE e.player=? AND e.kind IN ('charge','month') AND c.archived_at IS NULL`).all(playerId) as {id:number;name:string}[];
+  for (const c of campaigns) {
+    const entries=entriesFor(c.id).filter(e=>e.player===playerId);
+    const {remaining}=balances(entries);
+    for (const e of entries) {
+      const owed=remaining.get(e.id);
+      if (!owed || owed<=0) continue;
+      const related=entries.filter(a=>a.meeting===e.meeting && (a.target===e.id || a.kind==="release" && entries.some(o=>o.id===a.target && o.target===e.id)));
+      const paid=related.reduce((n,a)=>n+(a.kind==="allocate"?a.amount:a.kind==="release"?-a.amount:0),0);
+      result.push({session_id:e.meeting ?? -e.id,campaign_id:c.id,campaign_name:c.name,date:e.day,
+        title:e.meeting ? db.prepare("SELECT title FROM sessions WHERE id=?").pluck().get(e.meeting) as string|null : "Месяц "+e.day.slice(0,7),
+        expected:(owed+paid)/100,paid:paid/100,forgiven:0,currency:e.unit});
+    }
+  }
   return result;
 }
 
 export interface CampaignDebt {
+  currency?: string;
   player_id: number;
   player_name: string;
   owed: number;
@@ -194,6 +228,15 @@ function rosterOf(campaignId: number): { id: number; name: string }[] {
 
 export function debtsForCampaign(campaignId: number): CampaignDebt[] {
   const out: CampaignDebt[] = [];
+  if (active(campaignId)) {
+    const entries=entriesFor(campaignId);
+    const {rows,remaining}=balances(entries);
+    for (const r of rows) if (r.player && r.debt>0) out.push({
+      player_id:r.player,player_name:String(db.prepare("SELECT name FROM players WHERE id=?").pluck().get(r.player)??"Участник "+r.player),
+      owed:r.debt/100,currency:r.unit,sessions:entries.filter(e=>e.player===r.player && e.unit===r.unit && (remaining.get(e.id)??0)>0).length,
+    });
+    return out;
+  }
   for (const p of rosterOf(campaignId)) {
     const mine = unpaidSessionsForPlayer(p.id).filter((u) => u.campaign_id === campaignId);
     if (mine.length === 0) continue;
@@ -216,6 +259,12 @@ export function debtsForCampaign(campaignId: number): CampaignDebt[] {
  */
 export function unpaidCountBySession(campaignId: number): Map<number, number> {
   const counts = new Map<number, number>();
+  if (active(campaignId)) {
+    const entries=entriesFor(campaignId);
+    const {remaining}=balances(entries);
+    for (const e of entries) if(e.meeting && (remaining.get(e.id)??0)>0) counts.set(e.meeting,(counts.get(e.meeting)??0)+1);
+    return counts;
+  }
   for (const p of rosterOf(campaignId)) {
     for (const u of unpaidSessionsForPlayer(p.id)) {
       if (u.campaign_id === campaignId) counts.set(u.session_id, (counts.get(u.session_id) ?? 0) + 1);

@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAction, useAfterWrite, useEntity, useResource, write } from "../../data/hooks";
 import { labelled } from "../../data/notices";
 import { campaignFieldsAffects, campaignPaths } from "../../data/campaigns";
@@ -73,7 +73,9 @@ export function useSettleDebt(campaignId: number) {
   const run = useAction();
   const touched = useAfterWrite();
   const { offerUndo } = useUndoDelete();
+  const navigate=useNavigate();
   return async function settle(d: CampaignDebt) {
+    if (d.currency!==undefined) { navigate(`/campaigns/${campaignId}?tab=Оплата`); return; }
     const path = `/campaigns/${campaignId}/debts/${d.player_id}`;
     // Сессии, чьи суммы поменялись, известны только из ответа.
     const affects = (before: { session_id: number }[]): Affect[] => [
@@ -108,15 +110,15 @@ export function CampaignDebtors({ campaignId, currency }: { campaignId: number; 
       <h3 className="d-plate">Должники</h3>
       <ul>
         {debts.map((d) => (
-          <li key={d.player_id}>
+          <li key={JSON.stringify([d.player_id,d.currency])}>
             <Link to={`/players/${d.player_id}`}>{d.player_name}</Link>
             <span className="campaign-debtors__sum">
-              {d.owed} {currency} · {d.sessions} {plural(d.sessions, "игра", "игры", "игр")}
+              {d.owed} {d.currency ?? currency} · {d.sessions} {plural(d.sessions, "игра", "игры", "игр")}
             </span>
-            <button type="button" className="campaign-debtors__paid" onClick={() => void settle(d)}>
+            {d.currency!==undefined ? <Link to={`/campaigns/${campaignId}?tab=Оплата`}>К расчётам</Link> : <button type="button" className="campaign-debtors__paid" onClick={() => void settle(d)}>
               <NavIcon name="check" />
               Оплатил
-            </button>
+            </button>}
           </li>
         ))}
       </ul>

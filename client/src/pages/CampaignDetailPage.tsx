@@ -103,7 +103,7 @@ import { CampaignNow } from "../components/campaign/CampaignNow";
 import { NavIcon } from "../components/NavIcons";
 import { CampaignDebtors, LastSessionResult, NextSessionPrep, useSettleDebt } from "../components/campaign/CampaignPrep";
 import { OldNotesFold } from "../components/campaign/OldNotesFold";
-import { ExtraPayments } from "../components/campaign/ExtraPayments";
+import { Ledger } from "../components/campaign/Ledger";
 import { CampaignWorldTab } from "../components/campaign/CampaignWorldTab";
 
 // Вкладки кампании (спека campaign-paper, Q19/Q20/Q26/Q31). «Сюжет» собрал
@@ -288,7 +288,9 @@ export function CampaignDetailPage() {
   const [repeatCount, setRepeatCount] = useState("4");
   const [newCopyFromSessionId, setNewCopyFromSessionId] = useState("");
   const [newStartTime, setNewStartTime] = useState("");
-  const [outcomeSessionId, setOutcomeSessionId] = useState<number | null>(null);
+  const [outcomeQueue, setOutcomeQueue] = useState<number[]>([]);
+  const outcomeSessionId = outcomeQueue[0];
+  const setOutcomeSessionId = (id: number) => setOutcomeQueue([id]);
   const [movingSession, setMovingSession] = useState<{ id: number; date: string; start_time: string } | null>(null);
 
   const systems = useResource<System[]>(campaignPaths.systems()).data ?? NO_SYSTEMS;
@@ -324,6 +326,8 @@ export function CampaignDetailPage() {
     try {
       const total = repeatInterval === "none" ? 1 : Math.max(1, Number(repeatCount) || 1);
       const step = repeatInterval === "none" ? 0 : Number(repeatInterval);
+      const confirmOutcomes = newStatus === "held" && campaign?.role === "gm";
+      const pendingOutcomes: number[] = [];
       const base = new Date(creatingDate + "T00:00:00");
       for (let i = 0; i < total; i++) {
         const d = new Date(base);
@@ -334,9 +338,9 @@ export function CampaignDetailPage() {
             meeting.submit({
               campaign_id: campaignId,
               date: dateStr,
-              status: newStatus,
+              status: confirmOutcomes ? "planned" : newStatus,
               payment_override: newPaymentOverride || null,
-              stake_override: newStake ? Number(newStake) : undefined,
+              stake_override: newStake && (newPaymentOverride || campaign?.payment_type) === "paid" ? Number(newStake) : undefined,
               start_time: newStartTime || null,
             })
           ),
@@ -345,6 +349,7 @@ export function CampaignDetailPage() {
         );
         // Серия останавливается на первом отказе; окно остаётся открытым.
         if (!created) return;
+        if (confirmOutcomes) pendingOutcomes.push(created.id);
         if (newCopyFromSessionId) {
           await run(labelled("Подготовка из прогона", () => copySessionPrep(Number(newCopyFromSessionId), created.id)), {
             affects: [{ kind: "session", id: created.id }],
@@ -353,6 +358,7 @@ export function CampaignDetailPage() {
         }
       }
       meeting.complete();
+      if (pendingOutcomes.length) setOutcomeQueue(pendingOutcomes);
       setCreatingDate(null);
       setNewStartTime("");
       setNewStatus("planned");
@@ -420,10 +426,7 @@ export function CampaignDetailPage() {
       },
       {
         label: "Статус: Состоялась",
-        onClick: () =>
-          void run(labelled("Статус сессии", () => write.put(`/sessions/${event.id}`, { status: "held" })), {
-            affects: sessionMoneyAffects(event.id, campaignId),
-          }),
+        onClick: () => setOutcomeSessionId(event.id),
       },
       ...paymentItems,
       {
@@ -788,7 +791,7 @@ export function CampaignDetailPage() {
             {/* Q10: финансы одной строкой — сколько получено и кто должен, подробности на «Оплате». */}
             {campaign.role !== "player" && !loadHideFinance() && campaign.payment_type !== "free" && (
               <p className="campaign-sessions__money">
-                Получено {campaign.finance.earned} {campaign.currency}
+                Получено {campaign.finance.earnedByCurrency?.map(r=>`${r.earned} ${r.currency || "без валюты"}`).join(", ") || `${campaign.finance.earned ?? 0} ${campaign.currency}`}
                 {debts.length > 0 && ` · должны ${debts.length} ${plural(debts.length, "игрок", "игрока", "игроков")}`}
                 <br />
                 <button type="button" className="session-finance__link" onClick={() => selectTab("Оплата")}>
@@ -828,7 +831,14 @@ export function CampaignDetailPage() {
       {cover.modal}
       {confirmDialog}
       {alertDialog}
-      {outcomeSessionId != null && <SessionOutcomeModal sessionId={outcomeSessionId} onClose={() => setOutcomeSessionId(null)} />}
+      {outcomeSessionId != null && (
+        <SessionOutcomeModal
+          key={outcomeSessionId}
+          sessionId={outcomeSessionId}
+          onClose={() => setOutcomeQueue([])}
+          onSaved={() => setOutcomeQueue(outcomeQueue.slice(1))}
+        />
+      )}
       {movingSession && (
         <Modal onClose={() => setMovingSession(null)}>
           <h2>Изменить дату</h2>
@@ -879,6 +889,9 @@ export function CampaignDetailPage() {
                 <option value="held">Состоялась</option>
               </select>
             </label>
+            {newStatus === "held" && campaign.role === "gm" && (
+              <p>После сохранения подтвердите состав каждой встречи. До подтверждения она останется в плане.</p>
+            )}
             <label>
               Оплата
               <select
@@ -896,8 +909,8 @@ export function CampaignDetailPage() {
             {(newPaymentOverride === "paid" ||
               (newPaymentOverride === "" && campaign.payment_type === "paid")) && (
               <label>
-                Ставка (если отличается от {campaign.session_rate})
-                <input value={newStake} onChange={(e) => setNewStake(e.target.value)} />
+                Согласованная цена места, {campaign.currency} (необязательно)
+                <input type="number" step="0.01" min="0" value={newStake} onChange={(e) => setNewStake(e.target.value)} />
               </label>
             )}
             <label>
@@ -1764,6 +1777,8 @@ function OverviewTab({
         {hideFinance ? (
           <p className="muted">Финансы скрыты в настройках интерфейса.</p>
         ) : (
+          <>
+          <p>Базовые условия применяются вне периодов из журнала. Индивидуальная ставка действует для места или месяца в той же валюте.</p>
           <div className="campaign-pay__cols">
           <div className="campaign-pay__main">
               {editing === "payment" ? (
@@ -1790,18 +1805,20 @@ function OverviewTab({
                       </>
                     )}
                   </dl>
-                  <ExtraPayments campaignId={campaignId} roster={campaign.roster} currency={campaign.currency} />
+
                 </>
               )}
           </div>
           <aside className="d-block campaign-pay__aside">
             <CampaignDebtors campaignId={campaignId} currency={campaign.currency} />
             <p className="campaign-pay__earned">
-              Получено {campaign.finance.earned} {campaign.currency} за {campaign.finance.heldSessions}{" "}
+              Получено {campaign.finance.earnedByCurrency?.map(r=>`${r.earned} ${r.currency || "без валюты"}`).join(", ") || `${campaign.finance.earned ?? 0} ${campaign.currency}`} за {campaign.finance.heldSessions}{" "}
               {plural(campaign.finance.heldSessions, "сессию", "сессии", "сессий")}
             </p>
           </aside>
           </div>
+          <Ledger key={campaignId} campaign={campaign} roster={campaign.roster}/>
+          </>
         )}
     </section>
   );

@@ -190,7 +190,7 @@ playerRouter.get("/dashboard", (req: AuthedRequest, res) => {
         .all(...campaignIds)
     : [];
 
-  const unpaidSessions = unpaidSessionsForPlayer(playerId);
+  const unpaidSessions = unpaidSessionsForPlayer(playerId).filter(s=>campaignIds.includes(s.campaign_id));
 
   const reminderParams: (string | number)[] = [playerId];
   const campaignClause = campaignIds.length

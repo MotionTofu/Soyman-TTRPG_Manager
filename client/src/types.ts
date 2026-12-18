@@ -410,7 +410,7 @@ export interface CampaignDetail extends Campaign {
   /** Паспорт кампании (спека campaign-paper, Q16) — ключи CAMPAIGN_PASSPORT_FIELDS. */
   passport?: Record<string, string>;
   roster: RosterPlayer[];
-  finance: { earned: number; heldSessions: number };
+  finance: { earned: number | null; earnedByCurrency?: {currency:string|null;earned:number}[]; heldSessions: number };
 }
 
 export interface Player {
@@ -823,6 +823,7 @@ export interface AttendanceRow {
 
 /** Неоплаченная сессия — считается сервером, нигде не хранится. */
 export interface UnpaidSession {
+  currency?: string;
   session_id: number;
   campaign_id: number;
   campaign_name: string;
@@ -835,6 +836,7 @@ export interface UnpaidSession {
 
 /** Долг одного игрока по одной кампании (GET /campaigns/:id/debts). */
 export interface CampaignDebt {
+  currency?: string;
   player_id: number;
   player_name: string;
   owed: number;
@@ -842,6 +844,7 @@ export interface CampaignDebt {
 }
 
 export interface SessionDetail extends SessionSummary {
+  price?: {amount:number; unit:string; model:string; policy:string; booked:boolean; fixed:boolean; revision:string};
   /** Паспорт вечера кроме обещания (оно — idea_notes): спека campaign-paper, Q42. */
   passport?: Record<string, string>;
   /** «Что изменилось» по осям outcomes (Q45). */

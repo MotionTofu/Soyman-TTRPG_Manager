@@ -4,20 +4,9 @@ import { useConfirm } from "../hooks/useConfirm";
 import { loadHideFinance } from "../financePrivacy";
 import { errorText, useAfterWrite, useEntity, write } from "../data/hooks";
 import { showSaveError } from "../data/notices";
-import { attendanceBody, sessionMoneyAffects } from "../data/sessions";
-import type { Campaign, SessionDetail } from "../types";
-
-// Разбор прошедшей игры одним окном.
-//
-// Раньше это были две половины одного действия в разных местах меню: «Статус →
-// Состоялась» отдельно и «Финансы» отдельно. Из-за этого статус проставлялся, а
-// деньги — нет, и сводка «заработано» молча занижала доход: она считает только
-// сессии в статусе held и только внесённые суммы. Теперь оба вопроса задаются
-// за один заход, и любой из них можно не отвечать.
-//
-// Для уже состоявшейся сессии окно работает как правка задним числом: кнопок
-// исхода нет, заголовок другой, заметка на месте — итог игры часто дописывают
-// через день.
+import { Link } from "react-router-dom";
+import { sessionMoneyAffects } from "../data/sessions";
+import type { SessionDetail } from "../types";
 
 interface Props {
   sessionId: number;
@@ -27,14 +16,11 @@ interface Props {
 
 export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
   const stored = useEntity<SessionDetail>("session", sessionId);
-  const campaignState = useEntity<Campaign>("campaign", stored.data?.campaign_id);
-  const campaign = campaignState.data ?? null;
-  // Окно — форма: отметки и суммы правятся здесь до «Сохранить».
-  // Поэтому сессия из кэша копируется в неё один раз, при открытии, и
-  // перечитывание посреди заполнения набранное не затирает.
+  // При открытии один раз копируем отметки из кэша в форму.
+  // Перечитывание посреди заполнения набранное не затирает.
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [saving, setSaving] = useState(false);
-  const [cancelChoice, setCancelChoice] = useState(false);
+  const [bill,setBill]=useState<number[]>([]);
   const [dialog, confirm] = useConfirm();
   const afterWrite = useAfterWrite();
   const hideFinance = loadHideFinance();
@@ -44,23 +30,16 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
     setSession(stored.data);
   }, [stored.data, session]);
 
-  // Сессия ещё не пришла — грузимся; кампания, которая не прочиталась, окно не держит.
-  const loading = (session == null && stored.error == null) || campaignState.loading;
+  const loading = (session == null && stored.error == null);
 
   const held = session?.status === "held";
 
-  // Деньги показываются, только когда они вообще есть и когда приложение умеет
-  // их посчитать. Помесячная оплата — не умеет: ставка там за месяц, а не за
-  // вечер, и кнопка «Ставка» подставляла бы месячную сумму за одну игру.
-  // Пока помесячная оплата не разобрана отдельно (`Backlog/03` К24), в таких
-  // кампаниях окно спрашивает только про присутствие.
-  const perMonth = campaign?.payment_frequency === "per_month";
-  const showMoney =
-    !hideFinance && session?.effective_payment_type === "paid" && !perMonth;
+  const manual=session?.price?.policy==="manual";
+  const late=session?.price?.policy==="late";
 
   function updateField(
     playerId: number,
-    field: "attended" | "amount_paid" | "amount_forgiven",
+    field: "attended",
     value: number
   ) {
     if (!session) return;
@@ -72,66 +51,18 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
     });
   }
 
-  // Ожидаемая сумма с игрока. Одинакова для всех: при делении «на стол» она
-  // делится на число пришедших, при «с человека» берётся целиком, а
-  // stake_override перебивает и то, и другое.
-  function expectedPerPlayer(): number {
-    if (!session || !campaign) return 0;
-    if (session.stake_override != null) return session.stake_override;
-    let amount = campaign.session_rate ?? 0;
-    if (campaign.rate_split === "per_table") {
-      const attended = session.attendance.filter((a) => a.attended).length;
-      amount = amount / (attended > 0 ? attended : session.attendance.length || 1);
-    }
-    return Math.round(amount * 100) / 100;
-  }
-
-  function payAll() {
-    if (!session) return;
-    const amount = expectedPerPlayer();
-    setSession({
-      ...session,
-      attendance: session.attendance.map((a) => ({ ...a, amount_paid: amount })),
-    });
-  }
-
-  function forgiveRest(playerId: number) {
-    if (!session) return;
-    const expected = expectedPerPlayer();
-    setSession({
-      ...session,
-      attendance: session.attendance.map((a) =>
-        a.player_id === playerId
-          ? { ...a, amount_forgiven: Math.max(0, Math.round((expected - a.amount_paid) * 100) / 100) }
-          : a
-      ),
-    });
-  }
-
-  const enteredSums =
-    session?.attendance.some((a) => a.amount_paid > 0 || a.amount_forgiven > 0) ?? false;
-
-  async function persist(status: SessionDetail["status"] | null, wipeSums = false) {
+  async function persist(status: "held"|"cancelled") {
     if (!session || saving) return;
     setSaving(true);
     const affects = [...sessionMoneyAffects(sessionId, session.campaign_id), ...(status === "cancelled" ? [{ path: "/archive" }] : [])];
     try {
-      const rows = wipeSums
-        ? session.attendance.map((a) => ({ ...a, amount_paid: 0, amount_forgiven: 0 }))
-        : session.attendance;
-      await write.put(`/sessions/${sessionId}/attendance`, { attendance: attendanceBody(rows) });
-      // Заметок здесь больше нет: лента сессии разбирается на её странице
-      // (гриллинг 2026-09-28, Q16).
-      // «Не состоялась» — в архив (спека campaign-paper, Q33): статуса
-      // «отменена» больше нет, вернуть сессию можно со страницы «Архив».
-      if (status === "cancelled") await write.del(`/sessions/${sessionId}`);
-      else if (status) await write.put(`/sessions/${sessionId}`, { status });
+      if (status==="cancelled") await write.del(`/sessions/${sessionId}`);
+      else await write.put(`/sessions/${sessionId}`, {status,bill,
+        ...(session.price ? {participants:session.attendance.filter(a=>a.attended).map(a=>a.player_id), revision:session.price.revision} : {})});
       afterWrite(affects);
-      onSaved?.();
       onClose();
+      onSaved?.();
     } catch (e) {
-      // Окно остаётся открытым с набранным: нажать ещё раз можно, когда сервер
-      // ответит. Задетое перечитывается — половина могла успеть записаться.
       afterWrite(affects);
       showSaveError(`Итог сессии не сохранился: ${errorText(e)}`);
     } finally {
@@ -140,12 +71,6 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
   }
 
   async function handleNotHeld() {
-    // Суммы при отмене не стираются молча — но и диалог не выводится там, где
-    // терять нечего: спрашиваем, только когда что-то внесено.
-    if (enteredSums) {
-      setCancelChoice(true);
-      return;
-    }
     const ok = await confirm({
       title: "Игра не состоялась?",
       message: "Сессия уйдёт в архив — вернуть её можно со страницы «Архив».",
@@ -156,14 +81,9 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
     if (ok) await persist("cancelled");
   }
 
-  const expected = expectedPerPlayer();
-
   return (
     <Modal onClose={onClose}>
       {dialog}
-      {/* Ширину задаёт .modal:has(.session-outcome-modal) в index.css — так же,
-          как это делают остальные широкие окна приложения. Базовый .modal
-          прибит к 420 px, и четыре колонки таблицы в него не влезали. */}
       <div className="stack session-outcome-modal" style={{ gap: 12 }}>
         <h3 style={{ margin: 0 }}>
           {held ? "Оплата и итоги" : "Сессия состоялась?"}
@@ -174,17 +94,12 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
 
         {!loading && session && (
           <>
-            {showMoney && (
-              <div className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)" }}>
-                Ожидается с игрока: {expected} {session.currency}
-              </div>
+            {!hideFinance && session.price && session.price.model!=="free" && (
+              <p>{session.price.model==="month" ? "За месяц начисляйте отдельно." :
+                `Ставка ${session.price.amount/100} ${session.price.unit || "без валюты"}.`}
+                {" "}<Link to={`/campaigns/${session.campaign_id}?tab=Оплата`} onClick={onClose}>Начисления и платежи →</Link>
+              </p>
             )}
-            {perMonth && !hideFinance && session.effective_payment_type === "paid" && (
-              <div className="muted" style={{ fontSize: "var(--fs-meta)" }}>
-                Оплата помесячная — суммы за отдельную игру здесь не считаются.
-              </div>
-            )}
-
             {session.attendance.length === 0 && (
               <div className="muted" style={{ fontSize: "var(--fs-meta)" }}>
                 В составе кампании нет игроков.
@@ -199,7 +114,7 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
                     <th>
                       <label className="sp-check-head" title="Отметить/снять всех">
                         <input
-                          type="checkbox"
+                          type="checkbox" disabled={held}
                           checked={session.attendance.every((a) => !!a.attended)}
                           onChange={() => {
                             const all = session.attendance.every((a) => !!a.attended);
@@ -210,79 +125,26 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
                         Пришёл
                       </label>
                     </th>
-                    {showMoney && (
-                      <th>
-                        <button type="button" className="sp-head-btn" title="Проставить ставку всем" onClick={payAll}>
-                          Оплачено · всем
-                        </button>
-                      </th>
-                    )}
-                    {showMoney && <th>Прощено</th>}
+                    {(manual || late) && !held && <th>{manual?"Начислить":"Поздняя отмена"}</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {session.attendance.map((a) => {
-                    const owes = Math.round((expected - a.amount_paid - a.amount_forgiven) * 100) / 100;
                     return (
                       <tr key={a.player_id}>
                         <td data-label="Игрок">
                           {a.name}
-                          {showMoney && owes > 0 && !!a.attended && (
-                            <span className="badge tag" style={{ marginLeft: 6 }} title="Недоплата за эту игру">
-                              должен {owes}
-                            </span>
-                          )}
                         </td>
                         <td data-label="Пришёл">
                           <input
-                            type="checkbox"
+                            type="checkbox" disabled={held}
+                            aria-label={`Пришёл · ${a.name}`}
                             checked={!!a.attended}
                             onChange={(e) => updateField(a.player_id, "attended", e.target.checked ? 1 : 0)}
                           />
                         </td>
-                        {showMoney && (
-                          <td data-label="Оплачено">
-                            <input
-                              type="number"
-                              style={{ width: 84 }}
-                              value={a.amount_paid || ""}
-                              placeholder="0"
-                              onChange={(e) => updateField(a.player_id, "amount_paid", Number(e.target.value) || 0)}
-                            />
-                            <button
-                              type="button"
-                              className="comp-mini"
-                              style={{ marginLeft: 4 }}
-                              title={`Проставить ставку ${expected}`}
-                              onClick={() => updateField(a.player_id, "amount_paid", expected)}
-                            >
-                              ставка
-                            </button>
-                          </td>
-                        )}
-                        {showMoney && (
-                          <td data-label="Прощено">
-                            {/* Кнопка — для «с Пети не берём» в один клик; поле рядом,
-                                потому что списание задним числом приходится править,
-                                а без поля его можно было бы только отменить целиком. */}
-                            <input
-                              type="number"
-                              style={{ width: 84 }}
-                              value={a.amount_forgiven || ""}
-                              placeholder="0"
-                              onChange={(e) => updateField(a.player_id, "amount_forgiven", Number(e.target.value) || 0)}
-                            />
-                            <button
-                              type="button"
-                              className="comp-mini"
-                              style={{ marginLeft: 4 }}
-                              title="Списать всю недоплату за эту игру"
-                              onClick={() => forgiveRest(a.player_id)}
-                            >
-                              остаток
-                            </button>
-                          </td>
-                        )}
+                        {(manual || late) && !held && <td><input type="checkbox" aria-label={`Начислить · ${a.name}`}
+                          checked={bill.includes(a.player_id)} onChange={e=>setBill(e.target.checked ? [...bill,a.player_id] : bill.filter(p=>p!==a.player_id))} /></td>}
                       </tr>
                     );
                   })}
@@ -290,27 +152,10 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
               </table>
             )}
 
-            {cancelChoice && (
-              <div className="card stack" style={{ gap: 8, borderLeft: "1px solid var(--line)" }}>
-                <strong>В сессии уже есть внесённые суммы</strong>
-                <span className="muted" style={{ fontSize: "var(--fs-meta)" }}>
-                  Сессия уйдёт в архив. Если есть какая-то оплата — она будет считаться до удаления из архива.
-                </span>
-                <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-                  <button className="danger" disabled={saving} onClick={() => persist("cancelled")}>
-                    В архив, суммы оставить
-                  </button>
-                  <button disabled={saving} onClick={() => persist("cancelled", true)}>
-                    В архив и обнулить
-                  </button>
-                  <button disabled={saving} onClick={() => setCancelChoice(false)}>Назад</button>
-                </div>
-              </div>
-            )}
           </>
         )}
 
-        {!cancelChoice && (
+        {(
           <div className="row" style={{ justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
             <button onClick={onClose} disabled={saving}>Отмена</button>
             {!held && (
@@ -321,9 +166,9 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
             <button
               className="primary"
               disabled={loading || !session || saving}
-              onClick={() => persist(held ? null : "held")}
+              onClick={() => held ? onClose() : persist("held")}
             >
-              {held ? "Сохранить" : "Состоялась"}
+              {held ? "Закрыть" : "Состоялась"}
             </button>
           </div>
         )}

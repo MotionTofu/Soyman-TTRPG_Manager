@@ -1,3 +1,4 @@
+import { active, book, meetingPrice } from "../services/ledger";
 import { calendarDay } from "@soyman/shared";
 import { withAvatarUrl } from "./settingBeings";
 import { Router } from "express";
@@ -169,6 +170,14 @@ campaignsRouter.get("/:id/extra-payments", (req, res) => {
       )
       .all(req.params.id)
   );
+});
+
+// Прежние маршруты совместимости не должны изменять источник уже перенесённого журнала.
+campaignsRouter.use(["/:id/extra-payments","/:id/debts/:playerId","/extra-payments/:paymentId"],(req,res,next)=>{
+  if (req.method==="GET") return next();
+  const id = "paymentId" in req.params ? db.prepare("SELECT campaign_id FROM campaign_extra_payments WHERE id=?").pluck().get(req.params.paymentId) : req.params.id;
+  if (active(Number(id)) || (req as AuthedRequest).user) return res.status(409).json({error:"Откройте журнал оплаты кампании"});
+  next();
 });
 
 campaignsRouter.post("/:id/extra-payments", (req, res) => {
@@ -373,10 +382,11 @@ campaignsRouter.put("/:id", (req, res) => {
       WHERE s.campaign_id = ? AND (a.amount_paid <> 0 OR a.amount_forgiven <> 0)
       LIMIT 1
     `).get(req.params.id, req.params.id);
-    if (paid) return res.status(409).json({
+    if (paid && !active(Number(req.params.id))) return res.status(409).json({
       error: "В кампании уже есть платежи или прощённые суммы. Смена валюты изменила бы их историю. Сохраните прежнюю валюту.",
     });
   }
+  if (active(Number(req.params.id)) && role==="player") return res.status(409).json({error:"Кампания содержит журнал мастера"});
   let folderPath = existing.folder_path;
   if (name && name !== existing.name) {
     // Папка пропала: молча завести новую нельзя — если её просто перенесли,
@@ -648,9 +658,17 @@ campaignsRouter.get("/:id/sessions", (req, res) => {
     )
     .all(req.params.id) as Record<string, unknown>[];
   const unpaid = unpaidCountBySession(Number(req.params.id));
+  const journal = active(Number(req.params.id)) ? book(Number(req.params.id)) : null;
+  const types = new Map<number, string>();
+  if (journal) {
+    for (const meeting of journal.meetings) {
+      const { model } = meetingPrice(journal, meeting);
+      types.set(meeting.id, model === "free" ? "free" : model === "gift" ? "negotiable" : "paid");
+    }
+  }
   const withPaymentType = rows.map((r) => ({
     ...r,
-    effective_payment_type: (r.payment_override as string) || campaign?.payment_type || "free",
+    effective_payment_type: types.get(r.id as number) || (r.payment_override as string) || campaign?.payment_type || "free",
     unpaid_count: unpaid.get(r.id as number) ?? 0,
   }));
   res.json(withPaymentType);

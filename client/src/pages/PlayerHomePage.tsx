@@ -18,6 +18,7 @@ interface DashboardSession {
 }
 
 interface UnpaidSession {
+  currency?: string;
   session_id: number;
   campaign_id: number;
   campaign_name: string;
@@ -120,7 +121,7 @@ export function PlayerHomePage() {
                 {s.title && ` (${s.title})`}
               </Link>
               <span className="muted">
-                Оплачено {s.paid} из {s.expected}
+                Оплачено {s.paid} из {s.expected} {s.currency}
               </span>
             </div>
           ))}

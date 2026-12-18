@@ -299,6 +299,7 @@ export function SessionDetailPage() {
   }
 
   function setStatus(status: SessionStatus) {
+    if(status==="held") { setOutcomeOpen(true); return; }
     void saveMoney({ status });
   }
 
@@ -474,34 +475,6 @@ export function SessionDetailPage() {
     void writeAttendance(session!.attendance.map((a) => ({ ...a, attended: nextValue })));
   }
 
-  // Honors the campaign's payment_frequency × rate_split terms: "per_table"
-  // splits the configured rate across attendees, "per_month" divides it
-  // across however many sessions this campaign already has in that same
-  // calendar month. A manual stake_override always wins outright.
-  function defaultStake(): number {
-    if (session!.stake_override != null) return session!.stake_override;
-    let amount = campaign!.session_rate ?? 0;
-    if (campaign!.rate_split === "per_table") {
-      const attended = session!.attendance.filter((a) => a.attended).length;
-      const attendeeCount = attended > 0 ? attended : session!.attendance.length || 1;
-      amount = amount / attendeeCount;
-    }
-    if (campaign!.payment_frequency === "per_month") {
-      const monthPrefix = session!.date.slice(0, 7);
-      const sessionsThisMonth =
-        campaignSessions.filter((s) => s.date.slice(0, 7) === monthPrefix).length || 1;
-      amount = amount / sessionsThisMonth;
-    }
-    return Math.round(amount * 100) / 100;
-  }
-
-  // Mirrors toggleAllAttendance: pays everyone the currently-computed
-  // default stake in one call, instead of clicking each row's own button.
-  function payAllDefault() {
-    const amount = defaultStake();
-    void writeAttendance(session!.attendance.map((a) => ({ ...a, amount_paid: amount })));
-  }
-
   // Перенос сессии — это правка её даты, а не заведение новой. Прежняя
   // кнопка «Перенести» создавала пустой дубль и помечала старую сессию
   // rescheduled: название, задумка, состав и подготовка оставались на
@@ -665,7 +638,7 @@ export function SessionDetailPage() {
             <div className="sp-strip__cell">
               <span className="sp-label">Ставка</span>
               <span className="sp-value">
-                {session.stake_override ?? campaign.session_rate} {campaign.currency}
+                {session.price ? `${session.price.amount/100} ${session.price.unit || "без валюты"}` : `${session.stake_override ?? campaign.session_rate} ${campaign.currency}`}
               </span>
             </div>
           )}
@@ -744,13 +717,13 @@ export function SessionDetailPage() {
                       <span className="sp-deal__label">Ставка</span>
                       <span className="sp-deal__body">
                         <input
-                          value={stakeField.draft}
-                          placeholder={String(campaign.session_rate)}
+                          disabled={session.price?.fixed || session.price?.booked} value={stakeField.draft}
+                          placeholder={String(session.price ? session.price.amount/100 : campaign.session_rate)}
                           onFocus={stakeField.hold}
                           onChange={(e) => stakeField.setDraft(e.target.value)}
                           onBlur={saveStake}
                         />
-                        <span className="sp-deal__unit">{campaign.currency}</span>
+                        <span className="sp-deal__unit">{session.price?.unit ?? campaign.currency}</span>
                       </span>
                     </label>
                   )}
@@ -1219,7 +1192,7 @@ export function SessionDetailPage() {
                       <span className="sp-deal__label">Оплата</span>
                       <span className="sp-deal__body">
                         <select
-                          value={session.payment_override ?? ""}
+                          disabled={session.price?.fixed || session.price?.booked} value={session.payment_override ?? ""}
                           title={session.payment_override ? PAYMENT_TYPE_LABELS[session.payment_override as PaymentType] ?? "" : `Как в кампании (${PAYMENT_TYPE_LABELS[campaignPaymentLabel(session, campaign)]})`}
                           onChange={(e) => setPaymentOverride(e.target.value as "" | PaymentType)}
                         >
@@ -1239,6 +1212,7 @@ export function SessionDetailPage() {
                   )}
               </div>
             )}
+            {!isPlayer && !hideFinance && <Link to={`/campaigns/${session.campaign_id}?tab=Оплата`}>Начисления и платежи кампании →</Link>}
             <div className="session-attendance-table-wrap">
               <table className="session-attendance-table">
                 <thead>
@@ -1246,23 +1220,10 @@ export function SessionDetailPage() {
                     <th>Игрок</th>
                     <th>
                       <label className="sp-check-head" title="Отметить/снять всех">
-                        <input type="checkbox" checked={allAttended} onChange={toggleAllAttendance} />
+                        <input type="checkbox" disabled={session.price?.fixed} checked={allAttended} onChange={toggleAllAttendance} />
                         Пришёл
                       </label>
                     </th>
-                    {!isPlayer && !hideFinance && (
-                      <th>
-                        {isPaidEffective ? (
-                          <button type="button" className="sp-head-btn" title="Оплатить всем по умолчанию" onClick={payAllDefault}>
-                            Оплачено · всем
-                          </button>
-                        ) : (
-                          "Оплачено"
-                        )}
-                      </th>
-                    )}
-                    {!isPlayer && !hideFinance && isPaidEffective && <th></th>}
-                    {!isPlayer && !hideFinance && isPaidEffective && <th title="Списанное Мастером — долг закрывает, в «заработано» не идёт">Прощено</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -1272,46 +1233,12 @@ export function SessionDetailPage() {
                       <td data-label="Пришёл">
                         <input
                           type="checkbox"
-                          checked={!!a.attended}
+                          disabled={session.price?.fixed} checked={!!a.attended}
                           onChange={(e) =>
                             updateAttendance(a.player_id, "attended", e.target.checked ? 1 : 0)
                           }
                         />
                       </td>
-                      {!isPlayer && !hideFinance && (
-                        <td data-label="Оплачено">
-                          <input
-                            type="number"
-                            style={{ width: 90 }}
-                            value={a.amount_paid || ""}
-                            placeholder="0"
-                            disabled={session.effective_payment_type === "free"}
-                            onChange={(e) =>
-                              updateAttendance(a.player_id, "amount_paid", Number(e.target.value) || 0)
-                            }
-                          />
-                        </td>
-                      )}
-                      {!isPlayer && !hideFinance && isPaidEffective && (
-                        <td>
-                          <button onClick={() => updateAttendance(a.player_id, "amount_paid", defaultStake())}>
-                            Ставка ({defaultStake()})
-                          </button>
-                        </td>
-                      )}
-                      {!isPlayer && !hideFinance && isPaidEffective && (
-                        <td data-label="Прощено">
-                          <input
-                            type="number"
-                            style={{ width: 90 }}
-                            value={a.amount_forgiven || ""}
-                            placeholder="0"
-                            onChange={(e) =>
-                              updateAttendance(a.player_id, "amount_forgiven", Number(e.target.value) || 0)
-                            }
-                          />
-                        </td>
-                      )}
                     </tr>
                   ))}
                   {session.attendance.length === 0 && (
@@ -1326,10 +1253,7 @@ export function SessionDetailPage() {
             </div>
           </details>
 
-          {/* Раньше кнопка просто ставила held, и деньги оставались невнесёнными:
-              статус проставлен, напоминать больше нечему, а сводка занижена.
-              Теперь оба вопроса задаёт одно окно, и его можно закрыть, ничего
-              не заполнив. */}
+
           {!isPlayer && !held && (
             <button className="primary sp-finish" onClick={() => setOutcomeOpen(true)}>
               Отметить сессию проведённой

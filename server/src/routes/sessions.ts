@@ -1,3 +1,5 @@
+import type { AuthedRequest } from "../services/auth";
+import { active, agreeSeat, book, capture, LedgerError, meetingPrice } from "../services/ledger";
 import { calendarDay, clockTime, commandKey, currencyTotal } from "@soyman/shared";
 import { Router } from "express";
 import { assertPlayerDisplayOwner, publishSessionDisplay } from "../services/playerDisplay";
@@ -60,6 +62,7 @@ sessionsRouter.get("/:id", (req, res) => {
        LEFT JOIN session_attendance sa
          ON sa.session_id = ? AND sa.player_id = p.id
        WHERE cr.campaign_id = (SELECT campaign_id FROM sessions WHERE id = ?)
+         AND (cr.status='active' OR sa.attended=1)
        ORDER BY p.name`
     )
     .all(req.params.id, req.params.id);
@@ -74,11 +77,14 @@ sessionsRouter.get("/:id", (req, res) => {
       .all(req.params.id) as { file_path: string | null }[]
   ).map((r) => ({ ...r, file_url: r.file_path ? toFileUrl(r.file_path) : null }));
 
+  const price = db.prepare("SELECT 1 FROM campaigns WHERE id=? AND role='gm'").get(session.campaign_id)
+    ? meetingPrice(book(Number(session.campaign_id)),session as unknown as Parameters<typeof meetingPrice>[1]) : null;
   res.json({
-    ...session,
+    ...session, price,
     passport: parseSessionPassport(session.passport),
     outcomes: parseOutcomes(session.outcomes),
     effective_payment_type:
+      price ? (price.model==="free"?"free":price.model==="gift"?"negotiable":"paid") :
       (session.payment_override as string) || (session.campaign_payment_type as string),
     attendance,
     resources,
@@ -163,6 +169,8 @@ sessionsRouter.post("/", (req, res) => {
       // Бой, перенесённый «в следующую сессию», которой не было (Q24), встаёт сюда.
       pullPendingBattle(Number(info.lastInsertRowid), campaign_id);
 
+      if (stake_override!=null) agreeSeat(Number(info.lastInsertRowid),(req as AuthedRequest).user?.id??0);
+      if (status==="held") capture(Number(info.lastInsertRowid),(req as AuthedRequest).user?.id??0);
       if (key) db.prepare("INSERT INTO meeting_commands VALUES (?,?,?)").run(key, payload, info.lastInsertRowid);
       return { code: 201, body: db.prepare("SELECT * FROM sessions WHERE id=?").get(info.lastInsertRowid) };
     }).immediate();
@@ -171,6 +179,7 @@ sessionsRouter.post("/", (req, res) => {
     return res.status(result.code).json(result.body);
   } catch (error) {
     if (!committed) rollbackSessionFolders(created);
+    if (error instanceof LedgerError) return res.status(409).json({error:error.message});
     throw error;
   }
 });
@@ -180,6 +189,9 @@ sessionsRouter.put("/:id", (req, res) => {
     .prepare("SELECT * FROM sessions WHERE id = ?")
     .get(req.params.id) as
     | {
+        campaign_id:number;
+        status:string;
+        date:string;
         title: string | null;
         payment_override: string | null;
         stake_override: number | null;
@@ -246,6 +258,27 @@ sessionsRouter.put("/:id", (req, res) => {
       (stake_override != null && !currencyTotal(stake_override, null))) {
     return res.status(400).json({ error: "Проверьте дату, время и ставку" });
   }
+  const sid=Number(req.params.id);
+  const fixed=db.prepare("SELECT 1 FROM money_entries WHERE meeting=? AND kind='held'").get(sid);
+  if (db.prepare("SELECT 1 FROM money_entries WHERE meeting=? AND kind='booking'").get(sid)
+    && (stake_override!==undefined || payment_override!==undefined))
+    return res.status(409).json({error:"Измените согласованные условия в журнале бронирований"});
+  if (fixed && ((status && status!=="held") || (date && date!==existing.date) ||
+      (payment_override!==undefined && payment_override!==existing.payment_override) ||
+      (stake_override!==undefined && stake_override!==existing.stake_override))) {
+    return res.status(409).json({error:"Стоимость зафиксирована. Внесите поправку в журнале кампании"});
+  }
+  try {
+  db.transaction(()=>{
+  if (status==="held" && !fixed && req.body.participants!==undefined) {
+    const b=book(existing.campaign_id);
+    const ids=req.body.participants;
+    if (req.body.revision!==b.revision || !Array.isArray(ids) || !ids.every(p=>b.roster.includes(p)))
+      throw new LedgerError("Обновите состав и условия встречи");
+    db.prepare("UPDATE session_attendance SET attended=0 WHERE session_id=?").run(sid);
+    const mark=db.prepare("INSERT INTO session_attendance(session_id,player_id,attended) VALUES(?,?,?) ON CONFLICT(session_id,player_id) DO UPDATE SET attended=excluded.attended");
+    for (const p of b.roster) mark.run(sid,p,Number(ids.includes(p)));
+  }
   // Проведённая задним числом посреди боя (Q74) — бой закрывается молча.
   if (status === "held") closeBattleSilently(Number(req.params.id));
 
@@ -290,6 +323,13 @@ sessionsRouter.put("/:id", (req, res) => {
     cheatsheet_data ?? null,
     req.params.id
   );
+  if (stake_override!=null && stake_override!==existing.stake_override) agreeSeat(sid,(req as AuthedRequest).user?.id??0);
+  if (status==="held" && !fixed) capture(sid,(req as AuthedRequest).user?.id??0,req.body.bill);
+  }).immediate();
+  } catch(error) {
+    if (error instanceof LedgerError) return res.status(409).json({error:error.message});
+    throw error;
+  }
   if (idea_notes !== undefined) syncSessionMentions(Number(req.params.id));
   res.json(db.prepare("SELECT * FROM sessions WHERE id = ?").get(req.params.id));
 });
@@ -352,6 +392,7 @@ sessionsRouter.post("/:id/paid-to-extra", (req, res) => {
     | { id: number; campaign_id: number; date: string }
     | undefined;
   if (!session) return res.status(404).json({ error: "not found" });
+  if (active(session.campaign_id)) return res.status(409).json({error:"Используйте журнал оплаты кампании"});
   const rows = db
     .prepare("SELECT player_id, amount_paid FROM session_attendance WHERE session_id = ? AND amount_paid > 0")
     .all(session.id) as { player_id: number; amount_paid: number }[];
@@ -410,6 +451,11 @@ sessionsRouter.put("/:id/attendance", (req, res) => {
   if (!Array.isArray(attendance) || attendance.some(row => !row ||
       !currencyTotal(row.amount_paid ?? 0, null) || !currencyTotal(row.amount_forgiven ?? 0, null))) {
     return res.status(400).json({ error: "Проверьте суммы" });
+  }
+  const owner=db.prepare("SELECT campaign_id FROM sessions WHERE id=?").pluck().get(req.params.id) as number;
+  if (db.prepare("SELECT 1 FROM money_entries WHERE meeting=? AND kind='held'").get(req.params.id) ||
+      (attendance.some(a=>a.amount_paid || a.amount_forgiven) && (active(owner) || (req as AuthedRequest).user))) {
+    return res.status(409).json({error:"Используйте журнал оплаты кампании"});
   }
   const upsert = db.prepare(
     `INSERT INTO session_attendance (session_id, player_id, attended, amount_paid, amount_forgiven)

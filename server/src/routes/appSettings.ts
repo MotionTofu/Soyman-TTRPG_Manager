@@ -39,10 +39,19 @@ appSettingsRouter.get("/", (_req, res) => {
   const homeBackgroundPath = getValue("home_background_path");
   const fadeDurationMs = Number(getValue("fade_duration_ms"));
   res.json({
+    base_currency: getValue("base_currency") || "RUB",
     home_background_path: homeBackgroundPath,
     home_background_url: homeBackgroundPath ? toFileUrl(homeBackgroundPath) : null,
     fade_duration_ms: Number.isFinite(fadeDurationMs) && fadeDurationMs >= 0 ? fadeDurationMs : 0,
   });
+});
+
+appSettingsRouter.put("/base-currency", requireAuth("gm"), (req,res)=>{
+  const currency=req.body?.base_currency;
+  if (typeof currency!=="string" || !currency.trim() || currency.trim().length>16)
+    return res.status(400).json({error:"Укажите основную валюту"});
+  setValue("base_currency",currency.trim());
+  res.json({base_currency:currency.trim()});
 });
 
 appSettingsRouter.put("/fade-duration", (req, res) => {
