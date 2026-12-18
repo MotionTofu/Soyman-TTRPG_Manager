@@ -1,7 +1,7 @@
 import { BackupError, checkEntries, MAX_BACKUP_BYTES, verifyInventory } from "../services/backupFormat";
 export { hasZipSlipEntry } from "../services/backupFormat";
 import { disconnectInvalidSessions } from "../services/realtime";
-import { disableLan } from "../services/lan";
+import { forgetLan } from "../services/lan";
 import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
@@ -71,6 +71,9 @@ storagesRouter.post("/", (req, res) => {
     return res.status(400).json({ error: "Недопустимый путь к папке" });
   }
 
+  if (fs.existsSync(path.join(folderPath, ".restore-incomplete"))) {
+    return res.status(409).json({error:"Эта копия неполная или ещё проверяется"});
+  }
   const dbDir = path.join(folderPath, "data");
   const vaultRoot = path.join(folderPath, "RPG-Vault");
   try {
@@ -120,7 +123,7 @@ storagesRouter.post("/:id/activate", (req, res) => {
     }
     process.env.VAULT_ROOT = target.vaultRoot;
     process.env.DB_DIR = target.dbDir;
-    disableLan();
+    forgetLan();
     disconnectInvalidSessions();
     recoverCutsceneMediaUploads();
     res.json({ ok: true, active: target });

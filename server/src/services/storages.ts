@@ -46,7 +46,21 @@ function load(): Registry {
     save(bootstrap);
     return bootstrap;
   }
-  return JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf-8")) as Registry;
+  const registry = JSON.parse(fs.readFileSync(REGISTRY_PATH, "utf-8")) as Registry;
+  const home = process.env.SOYMAN_PORTABLE_HOME;
+  if (home && path.isAbsolute(home) && CONFIG_DIR === path.join(home,"config")) {
+    const bundled = registry.storages.find(p => p.id === "default");
+    if (bundled && bundled.dbDir !== path.join(home,"data")) {
+      if (!fs.existsSync(path.join(home,"data","app.db")) || !fs.existsSync(path.join(home,"RPG-Vault"))) {
+        throw Error("Перенесите всю папку SoyMan-Data вместе с базой и файлами");
+      }
+      bundled.dbDir = path.join(home,"data");
+      bundled.vaultRoot = path.join(home,"RPG-Vault");
+      registry.activeId = bundled.id;
+      save(registry);
+    }
+  }
+  return registry;
 }
 
 function save(registry: Registry): void {

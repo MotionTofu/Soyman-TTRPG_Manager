@@ -7,6 +7,15 @@ const { setupLogging, getLogFile } = require("./logger");
 
 const PORT = 4732;
 const isPackaged = app.isPackaged;
+const portable = isPackaged && !!process.env.PORTABLE_EXECUTABLE_DIR;
+// Пустая папка рядом с EXE явно включает перенос данных. Старые
+// установки без этой папки продолжают использовать прежний профиль.
+const home = portable && path.join(process.env.PORTABLE_EXECUTABLE_DIR, "SoyMan-Data");
+if (home && fs.statSync(home,{throwIfNoEntry:false})?.isDirectory()) {
+  process.env.SOYMAN_PORTABLE_HOME = home;
+  app.setPath("userData",home);
+  app.setPath("sessionData",home);
+}
 
 // Одно приложение — один экземпляр. Порт у сервера фиксированный, поэтому
 // второй запуск неизбежно упирался в занятый порт; до 2026-09-05 это значило
@@ -238,6 +247,7 @@ function setupAutoUpdater(win) {
 
 function checkForUpdates() {
   if (!isPackaged) return;
+  if (portable) return;
   autoUpdater.checkForUpdates().catch((err) => console.error("Update check failed:", err));
 }
 
@@ -543,7 +553,7 @@ async function createWindow() {
 
   const win = spawnWindow("/");
 
-  setupAutoUpdater(win);
+  if (!portable) setupAutoUpdater(win);
   checkForUpdates();
 }
 

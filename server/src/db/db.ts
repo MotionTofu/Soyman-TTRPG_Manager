@@ -476,8 +476,10 @@ function execSchema(database: Database.Database, schema: string): string[] {
 // any dbDir — no dependency on module-level state.
 export function openDatabase(dbDir: string, opts: { migrate?: boolean } = {}): Database.Database {
   fs.mkdirSync(dbDir, { recursive: true });
+  if (fs.existsSync(path.join(dbDir, "..", ".restore-incomplete"))) throw Error("Неполная копия профиля");
   const database = new Database(path.join(dbDir, "app.db"));
   try {
+    if (Number(database.pragma("user_version", {simple:true})) > 2) throw Error("База требует более новой версии SoyMan");
     database.pragma("journal_mode = WAL");
     database.pragma("synchronous = FULL");
     database.pragma("foreign_keys = ON");
@@ -7649,6 +7651,17 @@ function migrateDatabase(database: Database.Database, dbDir: string): void {
   database.exec("CREATE TABLE IF NOT EXISTS login_devices (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL, label TEXT NOT NULL, trusted INTEGER NOT NULL, version INTEGER NOT NULL)");
   database.exec("CREATE TABLE IF NOT EXISTS recovery_keys (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, digest TEXT NOT NULL)");
   database.exec("CREATE TABLE IF NOT EXISTS meeting_commands (key TEXT PRIMARY KEY, payload TEXT NOT NULL, session_id INTEGER NOT NULL)");
+  database.exec(`
+    CREATE TABLE IF NOT EXISTS catalog_sources(id TEXT PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS catalog_entries(
+      resource_id INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+      source TEXT NOT NULL REFERENCES catalog_sources(id), member TEXT NOT NULL,
+      digest TEXT NOT NULL, UNIQUE(source,member));
+    CREATE TABLE IF NOT EXISTS catalog_aliases(
+      alias INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+      primary_id INTEGER NOT NULL REFERENCES resources(id) ON DELETE CASCADE, CHECK(alias<>primary_id));
+    PRAGMA user_version=2;
+  `);
 }
 
 /**

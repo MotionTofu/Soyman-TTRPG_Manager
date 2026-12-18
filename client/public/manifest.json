@@ -1,12 +1,15 @@
 {
   "name": "SoyMan — TTRPG Manager",
   "short_name": "SoyMan",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#2b2320",
   "theme_color": "#2b2320",
   "icons": [
+    {"src":"/install-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/install-512.png","sizes":"512x512","type":"image/png"},
     {
       "src": "/app-icon.png",
       "sizes": "342x342",

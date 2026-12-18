@@ -1,7 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
-import os from "os";
+import { activeLan } from "../services/lan";
 import path from "path";
 import { db } from "../db/db";
 import { ensureSubfolder, toFileUrl, VAULT_ROOT, writeReplacingOldFile } from "../services/filesystem";
@@ -67,35 +67,8 @@ appSettingsRouter.delete("/home-background", (_req, res) => {
   res.json({ ok: true });
 });
 
-// Powers "Приглашения" — lets the GM show a copyable server address for
-// players to paste into мобил-игрок/игрок-клиент's "Адрес сервера" field,
-// without needing a real deep-link (see feature discussion: manual copy was
-// chosen over a custom url scheme). Lists every non-internal IPv4 the OS
-// reports so the GM can pick whichever interface their players are actually
-// reachable on (Wi-Fi vs Ethernet vs VPN).
-function scoreAddr(addr: string): number {
-  if (addr.startsWith("192.168.")) return 0;
-  if (addr.startsWith("10.")) return 1;
-  if (/^172\.(1[6-9]|2\d|3[01])\./.test(addr)) return 2;
-  if (addr.startsWith("169.254.")) return 100;
-  return 3;
-}
+// QR сообщает только действующий вход, без паролей и токенов.
 appSettingsRouter.get("/network-addresses", requireAuth("gm"), (_req, res) => {
-  const nets = os.networkInterfaces();
-  type Entry = { address: string; name: string };
-  const entries: Entry[] = [];
-  for (const [name, iface] of Object.entries(nets)) {
-    for (const net of iface ?? []) {
-      if (net.family === "IPv4" && !net.internal) entries.push({ address: net.address, name });
-    }
-  }
-  entries.sort((a, b) => {
-    const sa = scoreAddr(a.address);
-    const sb = scoreAddr(b.address);
-    if (sa !== sb) return sa - sb;
-    return a.address.localeCompare(b.address);
-  });
-  // Backward compat: keep `addresses: string[]` for old clients, plus typed `entries`.
-  const addresses = entries.map((e) => e.address);
-  res.json({ addresses, entries, port: Number(process.env.PORT) || 3001 });
+  const lan = activeLan();
+  res.json({addresses:lan ? [lan.address] : [], port:lan?.port ?? null});
 });

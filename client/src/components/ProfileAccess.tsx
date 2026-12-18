@@ -3,7 +3,7 @@ import { useCurrentUser } from "../api/currentUser";
 import { useResource, write } from "../data/hooks";
 
 interface Device { id: string; label: string; expires: number; trusted: number; current: number }
-interface Network { addresses: string[]; active: { address: string; port: number } | null }
+interface Network { persistent:boolean; addresses: string[]; active: { address: string; port: number } | null }
 
 export function ProfileAccess() {
   const { user } = useCurrentUser();
@@ -17,9 +17,9 @@ export function ProfileAccess() {
     setError("");
     try { await run(); } catch (e) { setError(String(e)); }
   }
-  function toggle(address: string | null) {
+  function toggle(address: string | null, persistent = false) {
     void act(async () => {
-      await write.put("/lan", { address });
+      await write.put("/lan", { address, persistent });
       network.reload();
     });
   }
@@ -27,14 +27,14 @@ export function ProfileAccess() {
   return <section className="card stack profile-access">
     {owner && <>
       <h3>Локальная сеть</h3>
-      <p>Включайте только в доверенной сети. HTTP передаёт пароли и игровые данные без шифрования. При смене хранилища или перезапуске доступ закроется.</p>
+      <p>Включайте только в доверенной сети. HTTP передаёт пароли и игровые данные без шифрования. Временный доступ закроется при перезапуске. Смена хранилища отключает сеть.</p>
       {lan?.active ? <>
-        <strong>LAN включена · http://{lan.active.address}:{lan.active.port}</strong>
+        <strong>LAN включена {lan.persistent ? 'с повторным запуском' : 'временно'} · http://{lan.active.address}:{lan.active.port}</strong>
         <button onClick={() => toggle(null)}>Отключить LAN</button>
       </> : lan && <>
         <strong>LAN отключена</strong>
         {!lan.addresses.length && <span>Нет доступного частного адреса IPv4</span>}
-        {lan.addresses.map(ip => <button key={ip} onClick={() => toggle(ip)}>Включить LAN · {ip}</button>)}
+        {lan.addresses.map(ip => <div key={ip} className="stack"><button onClick={() => toggle(ip)}>До перезапуска · {ip}</button><button onClick={() => toggle(ip,true)}>Включать при запуске · {ip}</button></div>)}
       </>}
       <h3>Аварийный ключ владельца</h3>
       <p>Храните отдельно от копии. Новый ключ отменяет предыдущий. Для восстановления откройте справку на экране входа.</p>

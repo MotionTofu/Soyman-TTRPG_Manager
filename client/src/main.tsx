@@ -59,3 +59,7 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator && !navigator.userAgent.includes("Electron/")) {
+  window.addEventListener("load", () => { void navigator.serviceWorker.register("/connection.js").catch(() => undefined) })
+}

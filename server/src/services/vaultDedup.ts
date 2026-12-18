@@ -22,13 +22,18 @@ export async function storeDeduped(buffer: Buffer, targetPath: string): Promise<
     | undefined;
 
   const existingAbs = existing?.path ? vaultAbs(existing.path) : null;
-  const reusable = existing && existing.path !== relTarget && existingAbs && isVaultPath(existingAbs) && fs.existsSync(existingAbs);
+  let reusable = !!existing && existing.path !== relTarget && existingAbs && isVaultPath(existingAbs) && fs.existsSync(existingAbs);
+  if (reusable && existingAbs) {
+    try {
+      reusable = fs.statSync(existingAbs).size === buffer.length && fs.readFileSync(existingAbs).equals(buffer);
+    } catch { reusable = false; }
+  }
   // Stage a different inode, then replace the directory entry atomically.
   // A failed write/rename keeps the original and never changes hard-link peers.
   const staged = assertVaultPath(path.join(path.dirname(absTarget), `.upload-${crypto.randomUUID()}.tmp`));
   try {
     let linked = false;
-    if (reusable) {
+    if (reusable && existingAbs) {
       try { fs.linkSync(existingAbs, staged); linked = true; } catch { /* write a fresh inode below */ }
     }
     if (!linked) fs.writeFileSync(staged, buffer, { flag: "wx" });

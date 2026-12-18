@@ -3,6 +3,7 @@ export const MEDIA_TABS = [
   { id: "gallery", label: "Галерея" },
   { id: "sound", label: "Звук" },
   { id: "cutscenes", label: "Катсцены" },
+  { id: "catalog", label: "Каталог" },
 ] as const;
 export type MediaTab = typeof MEDIA_TABS[number]["id"];
 

@@ -1,3 +1,4 @@
+import { galleryPage, resourceTotals } from "./galleryPage";
 import { Router, type Request, type Response, type NextFunction } from "express";
 import multer from "multer";
 import fs from "fs";
@@ -29,6 +30,8 @@ const CATEGORY_SUBDIR: Record<string, string> = {
 };
 
 export const resourcesRouter = Router();
+resourcesRouter.get("/totals", resourceTotals);
+resourcesRouter.get("/gallery-page", galleryPage);
 const ALLOWED_IMAGE_MIMES = /^image\/(jpeg|png|gif|webp|avif)$/;
 const ALLOWED_AUDIO_EXTENSION = /\.(mp3|wav|ogg|m4a|flac|aac|opus|webm)$/i;
 const upload = multer({

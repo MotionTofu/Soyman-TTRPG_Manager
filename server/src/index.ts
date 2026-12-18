@@ -38,6 +38,7 @@ import { playersRouter } from "./routes/players";
 import { campaignsRouter } from "./routes/campaigns";
 import { sessionsRouter } from "./routes/sessions";
 import { sessionNotesRouter } from "./routes/sessionNotes";
+import { catalogRouter } from "./routes/catalog";
 import { resourcesRouter } from "./routes/resources";
 import { pdfNotesRouter } from "./routes/pdfNotes";
 import { pdfEntitySourcesRouter } from "./routes/pdfEntitySources";
@@ -112,7 +113,7 @@ import { apiRoleGate } from "./services/playerAccess";
 
 recoverCutscenePurges();
 recoverCutsceneMediaUploads();
-bootstrapGmAccount();
+const accountReady = bootstrapGmAccount();
 
 // One-off reconciliation at boot: clear any polymorphic statblock/gallery/date
 // rows whose owner was removed before this sweep existed (e.g. by a pre-fix
@@ -503,6 +504,7 @@ app.use("/api/campaigns", campaignsRouter);
 // Раньше sessionsRouter: иначе GET /live уходит в его /:id.
 app.use("/api/sessions", sessionNotesRouter);
 app.use("/api/sessions", sessionsRouter);
+app.use("/api/catalog", catalogRouter);
 app.use("/api/resources", pdfNotesRouter);
 app.use("/api/pdf-entity-sources", pdfEntitySourcesRouter);
 app.use("/api/web-capture", webCaptureRouter);
@@ -532,6 +534,10 @@ app.use("/api/link-notes", linkNotesRouter);
 app.use("/api/campaign-entries", campaignEntriesRouter);
 app.use("/api/initiative-entries", initiativeEntriesRouter);
 app.use("/api/setting-entries", settingEntriesRouter);
+app.use(["/api/backup", "/api/storages"], (req,res,next)=>{
+  if (!["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") || req.get("forwarded") || req.get("x-forwarded-for")) return res.sendStatus(403);
+  next();
+});
 app.use("/api/backup", backupRouter);
 app.use("/api/storages", storagesRouter);
 app.use("/api/app-settings", appSettingsRouter);
@@ -567,6 +573,14 @@ app.use("/api/map-packs", mapPacksRouter);
 // so client-side routing (react-router) works on page reload.
 const clientDist = path.join(__dirname, "..", "..", "client", "dist");
 if (fs.existsSync(clientDist)) {
+  for (const size of [192,512]) {
+    app.get("/install-"+size+".png", async (_req,res,next)=>{
+      try {
+        const { default: sharp } = await import("sharp");
+        res.type("png").send(await sharp(path.join(clientDist,"app-icon.png")).resize(size,size).png().toBuffer());
+      } catch (error) { next(error); }
+    });
+  }
   app.use(express.static(clientDist));
   app.get(/^(?!\/api|\/files).*/, (_req, res) => {
     res.sendFile(path.join(clientDist, "index.html"));
@@ -616,11 +630,18 @@ export const serverReady: Promise<void> = new Promise((resolve, reject) => {
       reject(err);
     }
   });
-  httpServer.listen(Number(PORT), "127.0.0.1", () => {
-    const bound = httpServer.address();
-    console.log("SoyMan слушает 127.0.0.1", typeof bound === "object" ? bound?.port : PORT);
-    resolve();
-  });
+  void accountReady.then(() => {
+    const container = process.env.SOYMAN_CONTAINER_LISTEN === "1";
+    if (container && (!process.env.CONFIG_DIR || !db.prepare("SELECT 1 FROM users WHERE role='gm' AND is_admin=1").get())) {
+      throw Error("Сначала настройте отдельный профиль и владельца контейнера");
+    }
+    const host = container ? "0.0.0.0" : "127.0.0.1";
+    httpServer.listen(Number(PORT), host, () => {
+      const bound = httpServer.address();
+      console.log("SoyMan слушает", host, typeof bound === "object" ? bound?.port : PORT);
+      resolve();
+    });
+  }).catch(reject);
 });
 
 // Промис ждут не всегда (сервер умеет работать и сам по себе, вне Electron):

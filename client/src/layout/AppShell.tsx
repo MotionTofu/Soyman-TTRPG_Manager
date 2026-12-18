@@ -472,12 +472,13 @@ export function AppShell() {
   // Списки — под ключами слоя, теми же, что у страниц разделов: созданное или
   // удалённое в разделе задевает список и сразу меняет счётчик в меню.
   const gm = user?.role === "gm";
-  const storages = useResource<{ activeId: string; storages: { id: string; name: string }[] }>(gm ? "/storages" : null).data;
+  const localStorageAccess = ["127.0.0.1","localhost"].includes(window.location.hostname);
+  const storages = useResource<{ activeId: string; storages: { id: string; name: string }[] }>(gm && localStorageAccess ? "/storages" : null).data;
   const activeStorageName = storages?.storages.find((s) => s.id === storages.activeId)?.name ?? null;
   const campaignsList = useResource<unknown[]>(gm ? "/campaigns" : null).data;
   const settingsList = useResource<unknown[]>(gm ? "/settings" : null).data;
   const playersList = useResource<unknown[]>(gm ? "/players" : null).data;
-  const resourcesList = useResource<unknown[]>(gm ? "/resources" : null).data;
+  const resourcesList = useResource<{total:number}>(gm ? "/resources/totals" : null).data;
   // Счётчик — книги именно библиотеки (PDF/Markdown из «Ресурсов», статьи,
   // тетради), а не только старые заметки мастерения: пункт меню ведёт в
   // /mastering, и загруженная туда книга должна его разблокировать.
@@ -486,7 +487,7 @@ export function AppShell() {
     campaigns: campaignsList?.length,
     settings: settingsList?.length,
     players: playersList?.length,
-    resources: resourcesList?.length,
+    resources: resourcesList?.total,
     mastering: libraryCatalog?.total,
   };
 
@@ -871,7 +872,7 @@ export function AppShell() {
                 </NavLink>
               )
             )}
-            {!isPlayer && <BackupButton />}
+            {!isPlayer && localStorageAccess && <BackupButton />}
             <NewWindowButton />
             <LogoutButton username={user?.username} />
             <button

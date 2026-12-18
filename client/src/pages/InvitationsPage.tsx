@@ -188,8 +188,8 @@ export function InvitationsPage() {
           ) : entries.length === 0 ? (
             !loadError && (
               <EmptyState kind="error"
-                title="Адрес не найден"
-                hint="Проверьте, что ПК подключён к Wi-Fi/Ethernet в той же сети, что и игроки. VPN и Docker могут скрывать реальный адрес."
+                title="LAN отключена"
+                hint="Включите доступ в настройках хранилища на компьютере владельца. QR открывает только страницу входа."
                 action={
                   <button className="primary" onClick={() => load()}>
                     Проверить снова

@@ -1,3 +1,4 @@
+import { ResourceCatalog } from "../media/ResourceCatalog";
 import { useEffect, type ReactNode } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useCurrentUser } from "../api/currentUser";
@@ -11,13 +12,13 @@ import { openSecondWindow } from "../electronApi";
 import { MEDIA_TABS, mediaTab, mediaUrl, type MediaTab } from "../media/routes";
 import { useAudioOwnership } from "../sound/audioOwnership";
 import type { SoundButton, SoundSetSummary } from "../sound/types";
-import type { Resource } from "../types";
 import { MediaGallery } from "../media/MediaGallery";
-import { isGalleryResource } from "../media/galleryImages";
 import { CutscenesPage } from "./CutscenesPage";
 import "./media-library.css";
 
 const LAST_TAB = "soyman.media.lastTab";
+
+const local = ["127.0.0.1","localhost"].includes(location.hostname);
 
 function lastTab(): MediaTab {
   try { return mediaTab(localStorage.getItem(LAST_TAB)) ?? "gallery"; }
@@ -45,6 +46,7 @@ export function MediaLibraryPage() {
   if (loading) return null;
   if (user?.role !== "gm") return <Navigate to="/" replace />;
   if (!tab) return <Navigate to={mediaUrl(active, search, hash)} replace />;
+  if (active === "catalog") return local && user.isAdmin ? <MediaFrame tab="catalog" actions={null}><ResourceCatalog /></MediaFrame> : <Navigate to={mediaUrl("gallery")} replace />;
   if (active === "sound") return <MediaSound />;
   if (active === "cutscenes") return <CutscenesPage frame={(actions, content) => <MediaFrame tab="cutscenes" actions={actions}>{content}</MediaFrame>} />;
   return <MediaGallery frame={(actions, content) => <MediaFrame tab="gallery" actions={actions}>{content}</MediaFrame>} />;
@@ -55,15 +57,16 @@ const activeCutscenes = cutscenePaths.catalog(parseCutsceneCatalogFilter(new URL
 function MediaFrame({ tab, actions, children }: { tab: MediaTab; actions: ReactNode; children: ReactNode }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const resources = useResource<Resource[]>("/resources").data;
+  const resources = useResource<{gallery:number}>("/resources/totals").data;
   const sounds = useResource<SoundButton[]>("/sounds").data;
   const cutscenes = useResource<CutsceneSummary[]>(activeCutscenes).data;
-  const counts = { gallery: resources?.filter(isGalleryResource).length, sound: sounds?.length, cutscenes: cutscenes?.length };
+  const {user} = useCurrentUser();
+  const counts = { catalog: undefined, gallery: resources?.gallery, sound: sounds?.length, cutscenes: cutscenes?.length };
   return <PageFrame section="image" title="Медиатека" actions={actions} className="media-library">
     <SectionBackground />
     <div className="d-tabbed">
       <nav className="tabs d-tabs" aria-label="Разделы Медиатеки">
-        {MEDIA_TABS.map(({ id, label }) => <button key={id} type="button" className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined}
+        {MEDIA_TABS.filter(t=>t.id!=="catalog" || (local && user?.isAdmin)).map(({ id, label }) => <button key={id} type="button" className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined}
           onClick={() => {
             if (tab !== id) navigate(mediaUrl(id, params.has("playing") ? "playing=1" : ""));
           }}>{label}{counts[id] !== undefined && <b>{counts[id]}</b>}</button>)}

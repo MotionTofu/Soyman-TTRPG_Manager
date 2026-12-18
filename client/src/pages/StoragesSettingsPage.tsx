@@ -50,7 +50,8 @@ export function StoragesSettingsPage() {
   const fromAppearance = location.state?.fromAppearance === true;
   const [confirmDialog, confirm] = useConfirm();
   const afterWrite = useAfterWrite();
-  const storagesData = useResource<{ activeId: string; storages: StorageProfile[] }>("/storages").data;
+  const localStorageAccess = ["127.0.0.1","localhost"].includes(window.location.hostname);
+  const storagesData = useResource<{ activeId: string; storages: StorageProfile[] }>(localStorageAccess ? "/storages" : null).data;
   const activeId = storagesData?.activeId ?? "";
   const storages = storagesData?.storages ?? NO_STORAGES;
   const [error, setError] = useState("");
@@ -565,6 +566,7 @@ export function StoragesSettingsPage() {
       {activeTab === "store" && (
         <div className="stack" style={{ gap: 12 }}>
           <ProfileAccess />
+          {!localStorageAccess ? <p>Откройте SoyMan на компьютере мастера для работы с хранилищами и резервными копиями.</p> : <>
           {comparison && <section className="card stack" role="status">
             <h3>Копия «{comparison.name}» открыта отдельно</h3>
             <span>Сейчас · {describeCounts(comparison.summary.current)}</span>
@@ -704,6 +706,7 @@ export function StoragesSettingsPage() {
           <div className="muted" style={{ fontSize: "var(--fs-meta)", padding: "8px 4px", borderTop: "1px solid var(--line)" }}>
             Битые ссылки — в <a href="/health" style={{ color: "var(--accent)" }}>Здоровье → Проверить</a>
           </div>
+          </>}
         </div>
       )}
 

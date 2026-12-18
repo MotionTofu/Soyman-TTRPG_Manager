@@ -5,6 +5,7 @@ import { DRAG_ALBUM, DRAG_IMAGE, useGalleryImage } from "../media/galleryImages"
 export function GalleryStack({
   name,
   items,
+  amount,
   tilt,
   hideCovers = false,
   current,
@@ -16,6 +17,7 @@ export function GalleryStack({
 }: {
   name: string;
   items: Resource[];
+  amount?: number;
   tilt: number[];
   hideCovers?: boolean;
   current: boolean;
@@ -64,7 +66,7 @@ export function GalleryStack({
       {top.length > 0 && <span className="setting-gallery__stack-tape" aria-hidden="true" />}
       <span className="setting-gallery__stack-name">
         <strong>{name}</strong>
-        <span>{items.length}</span>
+        <span>{amount ?? items.length}</span>
       </span>
     </button>
   );

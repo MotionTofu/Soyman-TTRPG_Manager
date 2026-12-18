@@ -306,3 +306,5 @@
   .modal.media-playing { inline-size: 100%; max-block-size: 92dvh; max-inline-size: none; border-radius: 0; }
   .modal.media-playing::before { content: ""; display: block; height: var(--sp-2); width: var(--sp-9); margin: var(--sp-3) auto 0; background: var(--muted); }
 }
+
+.catalog article { overflow-wrap: anywhere; border-block-start: 1px solid var(--edge); padding-block-start: var(--sp-4); }

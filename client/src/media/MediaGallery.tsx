@@ -8,7 +8,7 @@ import { Loadable, ListSkeleton } from "../components/Loadable";
 import { Modal } from "../components/Modal";
 import { NavIcon } from "../components/NavIcons";
 import { GalleryStack, GalleryPhoto } from "../components/GalleryPhotos";
-import { DRAG_IMAGE, isGalleryResource, useGalleryImage } from "./galleryImages";
+import { DRAG_IMAGE, useGalleryImage } from "./galleryImages";
 import { useAction, useResource, write } from "../data/hooks";
 import { labelled } from "../data/notices";
 import { useConfirm, usePrompt } from "../hooks/useConfirm";
@@ -31,7 +31,6 @@ function findOwner(record: Album | Resource, owners: Map<string, Owner>) {
 
 export function MediaGallery({ frame }: { frame: GalleryFrame }) {
   const [params, setParams] = useSearchParams();
-  const resources = useResource<Resource[]>("/resources");
   const albumsState = useResource<Album[]>("/albums");
   const settings = useResource<Setting[]>("/settings");
   const campaigns = useResource<Campaign[]>("/campaigns");
@@ -48,26 +47,10 @@ export function MediaGallery({ frame }: { frame: GalleryFrame }) {
   campaigns.data?.forEach(({ id, name }) => owners.set(`campaign:${id}`, { kind: "campaign", id, name }));
   const albums = albumsState.data ?? [];
   const albumsById = new Map(albums.map(album => [album.id, album]));
-  const images = (resources.data ?? []).filter(isGalleryResource);
   const filter = params.get("where") ?? "";
   const query = params.get("q") ?? "";
   const needle = query.trim().toLocaleLowerCase("ru");
-  const loose = (item: Resource) => !item.album_id || !albumsById.has(item.album_id);
-  const ownerFilters = new Set<string>();
-  for (const album of albums) {
-    const owner = findOwner(album, owners);
-    if (owner) ownerFilters.add(ownerKey(owner));
-  }
-  for (const image of images) {
-    const owner = findOwner(image, owners);
-    if (owner) ownerFilters.add(ownerKey(owner));
-    if (image.setting_id) ownerFilters.add(`setting:${image.setting_id}`);
-    for (const id of image.also_in_settings ?? []) ownerFilters.add(`setting:${id}`);
-  }
-  const options = [...owners.values()].filter(owner => ownerFilters.has(ownerKey(owner)) || ownerKey(owner) === filter);
   const currentOwner = owners.get(filter);
-  const ownerNameCounts = new Map<string, number>();
-  for (const owner of options) ownerNameCounts.set(owner.name, (ownerNameCounts.get(owner.name) ?? 0) + 1);
   const groups = new Map<string, { label: string; albums: Album[] }>();
   const shownAlbums = albums.filter(album => !currentOwner || (currentOwner.kind === "setting" ? album.setting_id : album.campaign_id) === currentOwner.id);
   for (const album of shownAlbums) {
@@ -76,31 +59,36 @@ export function MediaGallery({ frame }: { frame: GalleryFrame }) {
     if (!groups.has(key)) groups.set(key, { label: owner ? ownerLabel(owner) : "Общие", albums: [] });
     groups.get(key)?.albums.push(album);
   }
-  const shownAlbumIds = new Set(shownAlbums.map(album => album.id));
-  const matchesOwner = (item: Resource) => {
-    if (!currentOwner) return true;
-    if (item.album_id && albumsById.has(item.album_id)) return shownAlbumIds.has(item.album_id);
-    return currentOwner.kind === "campaign" ? item.campaign_id === currentOwner.id
-      : item.setting_id === currentOwner.id || item.also_in_settings?.includes(currentOwner.id);
-  };
-  const byAlbum = new Map<number, Resource[]>();
-  for (const item of images) {
+  const picked = params.get("album");
+  const openAlbum = picked === "loose" ? undefined : shownAlbums.find(album => album.id === Number(picked)) ?? shownAlbums[0];
+  const openOwner = openAlbum ? findOwner(openAlbum, owners) : undefined;
+  type Cover = Resource & {amount: number};
+  const pageQuery = new URLSearchParams({where: currentOwner ? filter : "", album: String(openAlbum?.id ?? 0), q: query, page: params.get("page") ?? "0"});
+  const resources = useResource<{rows: Resource[]; covers: Cover[]; owners: string[]; total: number; hits: number; loose: number; page: number}>(
+    albumsState.loading || settings.loading || campaigns.loading ? null : "/resources/gallery-page?" + pageQuery, {keepPrevious:true});
+  const result = resources.data;
+  const shown = result?.rows ?? [];
+  const page = result?.page ?? 0;
+  const ownerFilters = new Set(result?.owners);
+  const byAlbum = new Map<number, Cover[]>();
+  for (const album of albums) {
+    const owner = findOwner(album, owners);
+    if (owner) ownerFilters.add(ownerKey(owner));
+  }
+  for (const item of result?.covers ?? []) {
     if (!item.album_id) continue;
     const entries = byAlbum.get(item.album_id) ?? [];
     entries.push(item);
     byAlbum.set(item.album_id, entries);
   }
-  const filtered = images.filter(matchesOwner);
-  const unfiled = filtered.filter(loose);
-  const picked = params.get("album");
-  const openAlbum = picked === "loose" ? undefined : shownAlbums.find(album => album.id === Number(picked)) ?? shownAlbums[0];
-  const openOwner = openAlbum ? findOwner(openAlbum, owners) : undefined;
-  const shown = (needle ? filtered.filter(item => `${item.name} ${item.tags ?? ""}`.toLocaleLowerCase("ru").includes(needle))
-    : openAlbum ? byAlbum.get(openAlbum.id) ?? [] : unfiled).slice().sort((a, b) => b.id - a.id);
+  const options = [...owners.values()].filter(owner => ownerFilters.has(ownerKey(owner)) || ownerKey(owner) === filter);
+  const ownerNameCounts = new Map<string, number>();
+  for (const owner of options) ownerNameCounts.set(owner.name, (ownerNameCounts.get(owner.name) ?? 0) + 1);
   const viewIndex = shown.findIndex(item => item.id === viewId);
 
   function update(patch: Record<string, string | null>, replace = false) {
     const next = new URLSearchParams(params);
+    if (!("page" in patch)) next.delete("page");
     for (const [key, value] of Object.entries(patch)) {
       if (value) next.set(key, value);
       else next.delete(key);
@@ -183,7 +171,7 @@ export function MediaGallery({ frame }: { frame: GalleryFrame }) {
   }
 
   const failed = [resources, albumsState, settings, campaigns].find(state => state.error);
-  const count = needle ? `${shown.length} / ${filtered.length}` : filtered.length;
+  const count = needle ? (result?.hits ?? 0) + " / " + (result?.total ?? 0) : result?.total;
   const visibleOwners = showMoreOwners ? options : options.slice(0, 3);
   const chips = currentOwner && !visibleOwners.includes(currentOwner) ? [...visibleOwners, currentOwner] : visibleOwners;
   return frame(<>
@@ -209,27 +197,32 @@ export function MediaGallery({ frame }: { frame: GalleryFrame }) {
           </button>}
         </div>}
       </div>
-      {(groups.size > 0 || unfiled.length > 0) && <div className="media-gallery__albums" aria-label="Альбомы">
+      {(groups.size > 0 || (result?.loose ?? 0) > 0) && <div className="media-gallery__albums" aria-label="Альбомы">
         {[...groups].map(([key, group]) => <section key={key} className="media-gallery__owner" aria-label={group.label}>
           <h2 title={group.label}>{group.label}</h2>
           <div className="media-gallery__stacks">{group.albums.map((album, i) => <GalleryStack key={album.id} name={album.name}
-            items={byAlbum.get(album.id) ?? []} tilt={stackTilts[i % stackTilts.length]} current={!needle && openAlbum?.id === album.id}
+            amount={byAlbum.get(album.id)?.[0]?.amount} items={byAlbum.get(album.id) ?? []} tilt={stackTilts[i % stackTilts.length]} current={!needle && openAlbum?.id === album.id}
             onOpen={() => update({ album: String(album.id), q: null })} onMenu={(x, y) => albumMenu(x, y, album)}
-            onDropImage={id => { const item = images.find(image => image.id === id); if (item) void move(item, album); }} />)}</div>
+            onDropImage={id => { const item = shown.find(image => image.id === id); if (item) void move(item, album); }} />)}</div>
         </section>)}
-        {(unfiled.length > 0 || picked === "loose") && <section className="media-gallery__owner media-gallery__owner--loose" aria-label="Без альбома">
-          <GalleryStack name="Без альбома" items={unfiled} hideCovers tilt={stackTilts[0]} current={!needle && !openAlbum}
+        {((result?.loose ?? 0) > 0 || picked === "loose") && <section className="media-gallery__owner media-gallery__owner--loose" aria-label="Без альбома">
+          <GalleryStack name="Без альбома" items={[]} amount={result?.loose} hideCovers tilt={stackTilts[0]} current={!needle && !openAlbum}
             onOpen={() => update({ album: "loose", q: null })}
-            onDropImage={id => { const item = images.find(image => image.id === id); if (item) void move(item, null); }} />
+            onDropImage={id => { const item = shown.find(image => image.id === id); if (item) void move(item, null); }} />
         </section>}
       </div>}
       <section className={!needle && openAlbum ? "d-focal media-gallery__open" : undefined} aria-label={needle ? "Результаты поиска" : openAlbum?.name ?? "Без альбома"}>
         {(needle || openAlbum) && <header className="media-gallery__album-head">
           <h2>{needle ? "Найдено" : openAlbum?.name}</h2>
-          <span className="d-note">{!needle && openOwner && <span className="media-gallery__album-owner">{ownerLabel(openOwner)} · </span>}{shown.length}<span className="media-gallery__image-word"> {plural(shown.length, "картинка", "картинки", "картинок")}</span></span>
+          <span className="d-note">{!needle && openOwner && <span className="media-gallery__album-owner">{ownerLabel(openOwner)} · </span>}{result?.hits}<span className="media-gallery__image-word"> {plural(result?.hits ?? 0, "картинка", "картинки", "картинок")}</span></span>
           {!needle && openAlbum && <button className="d-btn d-btn--sm" type="button" aria-label={`Действия альбома: ${openAlbum.name}`}
             onClick={event => { const box = event.currentTarget.getBoundingClientRect(); albumMenu(box.left, box.bottom, openAlbum); }}>⋯</button>}
         </header>}
+        {result && result.hits > 120 && <nav className="media-chips" aria-label="Страницы галереи">
+          <button className="d-btn" disabled={!page || resources.placeholder} onClick={() => update({page:String(page - 1)})}>Назад</button>
+          <span aria-live="polite">{page + 1} из {Math.ceil(result.hits / 120)}</span>
+          <button className="d-btn" disabled={(page + 1)*120 >= result.hits || resources.placeholder} onClick={() => update({page:String(page + 1)})}>Далее</button>
+        </nav>}
         {shown.length === 0 ? <EmptyState kind={needle ? "search" : "primary"} title={needle ? "Картинки не найдены" : "Картинок пока нет"} />
           : !needle && openAlbum ? <ul className="media-gallery__wall">{shown.map((item, i) => <li key={item.id}
             className="media-gallery__wall-photo">

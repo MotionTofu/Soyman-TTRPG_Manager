@@ -15,7 +15,7 @@ export let VAULT_ROOT = process.env.VAULT_ROOT || "E:\\RPG-Vault";
 // already absolute (notably external resource file_paths — a sound library
 // is not copied into the vault) pass through unchanged.
 export function vaultAbs(p: string): string {
-  return path.isAbsolute(p) ? p : path.join(VAULT_ROOT, p);
+  return path.isAbsolute(p) ? p : path.join(VAULT_ROOT, p.replaceAll("\\", "/"));
 }
 
 export function assertVaultPath(p: string, allowRoot = false): string {
