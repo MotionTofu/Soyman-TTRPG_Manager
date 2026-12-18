@@ -11,7 +11,6 @@ import { setCachedUser } from "../api/currentUser";
 // on now, including the local desktop app. On a fresh install with no GM
 // account yet, /api/auth/status reports needsSetup and this renders a
 // one-time "create GM account" form instead of a login no one could pass.
-const REMEMBER_KEY = "loginRemember";
 
 export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void }) {
   const [needsSetup, setNeedsSetup] = useState<boolean | null>(null);
@@ -23,11 +22,23 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
   const [error, setError] = useState("");
   const [connecting, setConnecting] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
-  // «Не выходить на этом компьютере»: сам выбор запоминается здесь же, чтобы
-  // после «Выйти» галочка стояла так, как её оставили. По умолчанию включена.
-  const [remember, setRemember] = useState(() => {
-    try { return localStorage.getItem(REMEMBER_KEY) !== "0"; } catch { return true; }
-  });
+  const [remember, setRemember] = useState(false);
+  const [recovery, setRecovery] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  async function recover() {
+    try {
+      const result = await fetch("/api/auth/recovery", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: recovery.trim(), password: newPassword }),
+      });
+      if (!result.ok) throw new Error();
+      setNewPassword("");
+      setRecovery("");
+      setPassword("");
+      setAboutOpen(false);
+      setError("Пароль изменён. Войдите с новым паролем.");
+    } catch { setError("Проверьте аварийный ключ и откройте приложение на компьютере владельца."); }
+  }
 
   useEffect(() => {
     fetch("/api/auth/status")
@@ -56,8 +67,7 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "Не удалось войти");
-      setAuthToken(data.token);
-      try { localStorage.setItem(REMEMBER_KEY, remember ? "1" : "0"); } catch {}
+      setAuthToken(data.token, remember);
       if (data.user) setCachedUser(data.user);
       if (needsSetup) {
         try { sessionStorage.setItem("justCreated", data.user?.username || "1"); } catch {}
@@ -138,7 +148,7 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
                 placeholder="не короче 4 символов"
                 style={{ flex: 1, fontFamily: "var(--font-body)", fontSize: "var(--fs-meta)", paddingRight: 72 }}
               />
-              <button type="button" onClick={() => setShowPass((v) => !v)} tabIndex={-1} style={{ position: "absolute", right: 4, height: 26, padding: "0 8px", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              <button type="button" onClick={() => setShowPass((v) => !v)} style={{ position: "absolute", right: 4, height: 26, padding: "0 8px", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
                 {showPass ? "Скрыть" : "Показать"}
               </button>
             </span>
@@ -155,7 +165,7 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
                   autoComplete="new-password"
                   style={{ flex: 1, fontFamily: "var(--font-body)", fontSize: "var(--fs-meta)", paddingRight: 72 }}
                 />
-                <button type="button" onClick={() => setShowPass2((v) => !v)} tabIndex={-1} style={{ position: "absolute", right: 4, height: 26, padding: "0 8px", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                <button type="button" onClick={() => setShowPass2((v) => !v)} style={{ position: "absolute", right: 4, height: 26, padding: "0 8px", fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em" }}>
                   {showPass2 ? "Скрыть" : "Показать"}
                 </button>
               </span>
@@ -164,7 +174,7 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
 
           <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: "var(--fs-meta)" }}>
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} style={{ margin: 0, accentColor: "var(--accent)" }} />
-            <span>Не выходить на этом компьютере</span>
+            <span>Личное устройство · запомнить на 30 дней</span>
           </label>
 
           {error && <LoadErrorCard message={error} />}
@@ -186,6 +196,15 @@ export function LoginScreen({ onAuthenticated }: { onAuthenticated?: () => void 
                 <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                   <span><strong>Игроку.</strong> Попросите мастера задать новый пароль для вашего логина в разделе «Игроки».</span>
                   <span><strong>Владельцу сервера.</strong> Если вы ещё вошли на другом устройстве, сохраните резервную копию. Иначе обратитесь к тому, кто обслуживает сервер. Для локальной установки перед обслуживанием закройте приложение и скопируйте папку базы и хранилище вложений в безопасное место.</span>
+                  {!needsSetup && <details onKeyDown={e => { if (e.key === "Enter" && e.target instanceof HTMLInputElement) { e.preventDefault(); if (newPassword && recovery) void recover(); } }}>
+                    <summary>Восстановить доступ по аварийному ключу</summary>
+                    <div className="stack">
+                      <p>Ключ можно заранее получить на компьютере владельца в настройках хранилища. После смены пароля ключ станет недействительным.</p>
+                      <label>Аварийный ключ<input type="password" autoComplete="off" value={recovery} onChange={e => setRecovery(e.target.value)} /></label>
+                      <label>Новый пароль<input type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} /></label>
+                      <button type="button" disabled={!recovery || !newPassword} onClick={recover}>Сменить пароль владельца</button>
+                    </div>
+                  </details>}
                   <span>Сброса по почте нет. Сохраните исходную базу app.db. Её удаление приведёт к потере доступа ко всем кампаниям.</span>
                 </div>
               </div>

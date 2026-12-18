@@ -1,3 +1,4 @@
+import { calendarDay } from "@soyman/shared";
 import { withAvatarUrl } from "./settingBeings";
 import { Router } from "express";
 import multer from "multer";
@@ -152,7 +153,7 @@ campaignsRouter.get("/:id", (req, res) => {
 // сессий. Входят в заработок, долг не гасят.
 const extraPaymentBody = (body: Record<string, unknown>) => {
   const amount = typeof body.amount === "number" && Number.isFinite(body.amount) ? body.amount : null;
-  const date = typeof body.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+  const date = calendarDay(body.date) ? body.date : null;
   const playerId = typeof body.player_id === "number" && Number.isInteger(body.player_id) ? body.player_id : null;
   const comment = typeof body.comment === "string" ? body.comment.trim().slice(0, 500) : "";
   return { amount, date, playerId, comment };

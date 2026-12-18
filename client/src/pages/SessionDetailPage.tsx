@@ -1,3 +1,4 @@
+import { calendarDay } from "@shared/firstMeeting";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -771,6 +772,7 @@ export function SessionDetailPage() {
                     переносят всей группой. */}
                 <label className="sp-field">
                   <span className="sp-label">Дата</span>
+                  {!calendarDay(session.date) && <span role="alert">Уточните дату {session.date}</span>}
                   <input
                     type="date"
                     value={dateField.draft}

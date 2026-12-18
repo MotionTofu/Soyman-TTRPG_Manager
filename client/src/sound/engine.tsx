@@ -1,3 +1,4 @@
+import { useCurrentUser } from "../api/currentUser";
 import {
   createContext,
   useCallback,
@@ -166,7 +167,8 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
   const playback = useRef<CutscenePlaybackController | null>(null);
   if (!playback.current) playback.current = createCutscenePlayback(controller.current, musicRunner.current);
   useEffect(() => playback.current!.connect(), []);
-  useEffect(() => workshopPreview(controller.current!, musicRunner.current!).connect(), []);
+  const gm = useCurrentUser().user?.role === "gm";
+  useEffect(() => gm ? workshopPreview(controller.current!, musicRunner.current!).connect() : undefined, [gm]);
   const pendingPositions = useRef(new Map<HTMLAudioElement, () => void>());
   const runtimeOperation = useRef(0);
   const commandRequest = useRef(0);
@@ -241,7 +243,7 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
 
   // Затухание — из слоя данных: правка в настройках (в любом окне) доходит
   // сюда без перезагрузки окна.
-  const fadeSetting = useResource<{ fade_duration_ms: number }>("/app-settings").data?.fade_duration_ms;
+  const fadeSetting = useResource<{ fade_duration_ms: number }>(gm ? "/app-settings" : null).data?.fade_duration_ms;
   useEffect(() => {
     fadeMsRef.current = fadeSetting || 0;
   }, [fadeSetting]);
@@ -465,7 +467,7 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
   // Состав играющего набора — под наблюдением слоя данных: правка набора или
   // звука в любом окне перечитывает его, и пульт сразу показывает новый состав.
   // Звучащее при этом не перезапускается — как и раньше при `reload`.
-  const liveConsole = useResource<ConsolePayload>(consolePath(setId)).data;
+  const liveConsole = useResource<ConsolePayload>(gm ? consolePath(setId) : null).data;
   useEffect(() => {
     if (!liveConsole) return;
     setData(liveConsole);

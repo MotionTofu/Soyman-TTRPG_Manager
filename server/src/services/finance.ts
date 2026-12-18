@@ -1,3 +1,4 @@
+import type { CurrencyTotal } from "@soyman/shared";
 import { db } from "../db/db";
 
 // Заработок (спека campaign-paper, Q38): внесённое за любую существующую
@@ -35,7 +36,7 @@ export function sessionEarnings(sessionId: number): number {
 export function totalEarnings(): {
   // Старый скаляр определён только для рублей и для пустой сводки.
   earned: number | null;
-  earnedByCurrency: { currency: string | null; earned: number }[];
+  earnedByCurrency: CurrencyTotal[];
   heldSessions: number;
   playedSessions: number;
   campaigns: number;
@@ -66,7 +67,7 @@ export function totalEarnings(): {
     SELECT currency, SUM(amount) AS earned FROM amounts
     GROUP BY currency, CASE WHEN currency IS NULL THEN id END
     ORDER BY currency IS NULL, currency, MIN(id)
-  `).all() as { currency: string | null; earned: number }[];
+  `).all() as CurrencyTotal[];
   const earned = earnedByCurrency.length === 0 ? 0
     : earnedByCurrency.length === 1 && earnedByCurrency[0].currency === "RUB" ? earnedByCurrency[0].earned : null;
 

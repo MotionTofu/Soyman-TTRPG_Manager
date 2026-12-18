@@ -185,7 +185,7 @@ function BackupButton() {
   async function handlePickPath() {
     const electron = window.electronAPI as unknown as { pickSaveFile?: (p: string) => Promise<string | null>; pickFolder?: () => Promise<string | null> } | undefined;
     if (electron?.pickSaveFile) {
-      const stamp = new Date().toISOString().slice(0, 16).replace("T", "_").replace(":", "-");
+      const stamp = new Date().toISOString().replace("T", "_").replaceAll(":", "-");
       const suggestedName = `rpg-backup-${stamp}.zip`;
       let defaultPath: string | undefined;
       const trimmed = backupPath.trim();
@@ -287,7 +287,7 @@ function BackupButton() {
                   marginBottom: 3,
                 }}
               >
-                Сохраняем в:
+                Полная копия без шифрования. Храните ZIP в защищённой папке и не передавайте игрокам.
               </div>
               <div
                 style={{
@@ -348,6 +348,7 @@ function LogoutButton({ username }: { username?: string }) {
         onClick={async () => {
           const ok = await confirm({ title: "Выйти?", message: "Вы выйдете из аккаунта и вернётесь к экрану входа.", confirmLabel: "Выйти", cancelLabel: "Отмена", danger: true });
           if (!ok) return;
+          try { await write.del("/auth/devices/current"); } catch { /* Выход с устройства доступен и без сети. */ }
           setAuthToken(null);
           window.location.reload();
         }}
@@ -470,7 +471,7 @@ export function AppShell() {
   // в пустой раздел запрещён и наполнить его неоткуда.
   // Списки — под ключами слоя, теми же, что у страниц разделов: созданное или
   // удалённое в разделе задевает список и сразу меняет счётчик в меню.
-  const gm = !isPlayer && !userLoading;
+  const gm = user?.role === "gm";
   const storages = useResource<{ activeId: string; storages: { id: string; name: string }[] }>(gm ? "/storages" : null).data;
   const activeStorageName = storages?.storages.find((s) => s.id === storages.activeId)?.name ?? null;
   const campaignsList = useResource<unknown[]>(gm ? "/campaigns" : null).data;
@@ -519,7 +520,7 @@ export function AppShell() {
       navigate({ pathname, search: mediaParams.toString(), hash }, { replace: true });
     }
   }
-  const profileId = !isPlayer ? pathname.match(/^\/campaigns\/(\d+)$/)?.[1] : undefined;
+  const profileId = gm ? pathname.match(/^\/campaigns\/(\d+)$/)?.[1] : undefined;
   const profileCampaign = useEntity<CampaignDetail>("campaign", profileId ? Number(profileId) : null).data;
   const playerProfileId = profileCampaign?.role === "player" ? profileCampaign.id : null;
   const profileSelf = useResource<Player>(playerProfileId ? campaignPaths.selfPlayer() : null).data;
@@ -913,7 +914,7 @@ export function AppShell() {
             {/* «Сбросить раскладку» пульта — в «⋯» его верхней строки (Q11). */}
           </div>
         )}
-        <Outlet />
+        {user && <Outlet />}
       </main>
       <div id="search-panel" className={`search-panel-slot${searchOpen ? " open" : ""}`}>
         {isMapWorkspace && <button type="button" className="map-workspace-search-tab" aria-controls="search-panel" aria-expanded={false} onClick={() => setSearchOpen(true)}>Поиск и мешок</button>}

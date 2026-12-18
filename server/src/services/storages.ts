@@ -1,3 +1,4 @@
+import { profile } from "@soyman/shared";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -22,10 +23,10 @@ const CONFIG_DIR = process.env.CONFIG_DIR || path.join(__dirname, "..", "..", "c
 const REGISTRY_PATH = path.join(CONFIG_DIR, "storages.json");
 
 function defaultDbDir(): string {
-  return process.env.DB_DIR || path.join(__dirname, "..", "..", "data");
+  return process.env.DB_DIR || (process.env.CONFIG_DIR ? path.join(CONFIG_DIR,"data") : path.join(__dirname, "..", "..", "data"));
 }
 function defaultVaultRoot(): string {
-  return process.env.VAULT_ROOT || "E:\\RPG-Vault";
+  return process.env.VAULT_ROOT || (process.env.CONFIG_DIR ? path.join(CONFIG_DIR,"RPG-Vault") : "E:\\RPG-Vault");
 }
 
 function load(): Registry {
@@ -50,7 +51,9 @@ function load(): Registry {
 
 function save(registry: Registry): void {
   fs.mkdirSync(CONFIG_DIR, { recursive: true });
-  fs.writeFileSync(REGISTRY_PATH, JSON.stringify(registry, null, 2), "utf-8");
+  const tmp = REGISTRY_PATH + "." + crypto.randomUUID();
+  fs.writeFileSync(tmp, JSON.stringify(registry, null, 2), { flag: "wx" });
+  fs.renameSync(tmp, REGISTRY_PATH);
 }
 
 export function listStorages(): { activeId: string; storages: StorageProfile[] } {
@@ -60,7 +63,10 @@ export function listStorages(): { activeId: string; storages: StorageProfile[] }
 export function getActiveStorage(): StorageProfile {
   const registry = load();
   const active = registry.storages.find((s) => s.id === registry.activeId);
-  return active ?? registry.storages[0];
+  if (!profile(active) || !path.isAbsolute(active.dbDir) || !path.isAbsolute(active.vaultRoot)) {
+    throw new Error("Проверьте активный профиль и оба пути в storages.json");
+  }
+  return active;
 }
 
 /**
@@ -89,12 +95,13 @@ export function storageEnvConflict(env: NodeJS.ProcessEnv = process.env): string
 // Called once at process startup, before ./db/db is imported, so the initial
 // SQLite connection opens against whichever storage is currently active
 // instead of always the hardcoded defaults.
-export function applyActiveStorageEnv(): void {
+export function applyActiveStorageEnv(): StorageProfile {
   const conflict = storageEnvConflict();
   if (conflict) throw new Error(conflict);
   const active = getActiveStorage();
   process.env.DB_DIR = active.dbDir;
   process.env.VAULT_ROOT = active.vaultRoot;
+  return active;
 }
 
 export function addStorage(name: string, dbDir: string, vaultRoot: string): StorageProfile {

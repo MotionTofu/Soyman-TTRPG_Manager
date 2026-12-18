@@ -1,3 +1,5 @@
+import { ProfileAccess } from "../components/ProfileAccess";
+import { setAuthToken } from "../api/client";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAction, useResource, write } from "../data/hooks";
@@ -102,7 +104,8 @@ export function PlayerCabinetPage() {
     }
     setPasswordSaving(true);
     try {
-      await write.put("/auth/me", { currentPassword, password: newPassword });
+      const updated = await write.put<{ token: string }>("/auth/me", { currentPassword, password: newPassword });
+      setAuthToken(updated.token);
       setCurrentPassword("");
       setNewPassword("");
       setNewPasswordConfirm("");
@@ -209,6 +212,7 @@ export function PlayerCabinetPage() {
           </div>
         )}
       </div>
+      <ProfileAccess />
     </PageFrame>
   );
 }

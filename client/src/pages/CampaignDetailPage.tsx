@@ -1,3 +1,5 @@
+import { useMeetingCommand } from "../data/useMeetingCommand";
+import { calendarDay } from "@shared/firstMeeting";
 import type { InstanceSummary } from "../components/workbooks/model";
 import {ProjectWorkbooks} from "../components/workbooks/ProjectWorkbooks";
 import {EmbeddedWorkbook} from "./WorkbookPage";
@@ -217,6 +219,7 @@ function CampaignFolderNotice({ campaign }: { campaign: CampaignDetail }) {
 }
 
 export function CampaignDetailPage() {
+  const meeting = useMeetingCommand();
   const { id } = useParams();
   const campaignId = Number(id);
   const invalidCampaignId = !Number.isFinite(campaignId);
@@ -316,7 +319,7 @@ export function CampaignDetailPage() {
   }));
 
   async function createSession() {
-    if (!creatingDate || creatingSession) return;
+    if (!calendarDay(creatingDate) || creatingSession) return;
     setCreatingSession(true);
     try {
       const total = repeatInterval === "none" ? 1 : Math.max(1, Number(repeatCount) || 1);
@@ -328,7 +331,7 @@ export function CampaignDetailPage() {
         const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
         const created = await run(
           labelled("Новая сессия", () =>
-            write.post<{ id: number }>("/sessions", {
+            meeting.submit({
               campaign_id: campaignId,
               date: dateStr,
               status: newStatus,
@@ -337,7 +340,7 @@ export function CampaignDetailPage() {
               start_time: newStartTime || null,
             })
           ),
-          // Без «Повторить»: ответ мог потеряться после записи, повтор задвоил бы сессию.
+          // Повтор формы использует прежние ключи для уже отправленных дат.
           { affects: [{ kind: "session" }, { kind: "campaign", id: campaignId }], retry: false }
         );
         // Серия останавливается на первом отказе; окно остаётся открытым.
@@ -349,6 +352,7 @@ export function CampaignDetailPage() {
           });
         }
       }
+      meeting.complete();
       setCreatingDate(null);
       setNewStartTime("");
       setNewStatus("planned");

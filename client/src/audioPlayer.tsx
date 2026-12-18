@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { getAuthToken } from "./api/client";
+import { useCurrentUser } from "./api/currentUser";
 import { useResource } from "./data/hooks";
 import { NavIcon } from "./components/NavIcons";
 import type { CutsceneAudioSource, CutsceneBackgroundQueueSnapshot, CutsceneTransportState } from "@shared/cutscenes/types";
@@ -208,9 +208,9 @@ export function AudioPlayerProvider({ children }: { children: ReactNode }) {
   // default) skips the ramp entirely — a plain, instant switch.
   const fadeMsRef = useRef(0);
   const fadeTimerRef = useRef<number | null>(null);
-  // Плеер живёт и до входа — тогда читать настройки не у кого. Смена входа
-  // перезагружает окно, так что проверки токена при монтировании достаточно.
-  const fadeSetting = useResource<{ fade_duration_ms: number }>(getAuthToken() ? "/app-settings" : null).data
+  // Плеер живёт и до входа. Настройки доступны только мастеру.
+  const gm = useCurrentUser().user?.role === "gm";
+  const fadeSetting = useResource<{ fade_duration_ms: number }>(gm ? "/app-settings" : null).data
     ?.fade_duration_ms;
   useEffect(() => {
     fadeMsRef.current = fadeSetting || 0;

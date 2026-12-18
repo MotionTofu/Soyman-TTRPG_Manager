@@ -48,7 +48,7 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
   const location = useLocation();
   const liveMatch = location.pathname.match(LIVE_SESSION_PATH);
   const { user } = useCurrentUser();
-  const isPlayer = user?.role === "player";
+  const isPlayer = user?.role !== "gm";
   const inputRef = useRef<HTMLInputElement>(null);
   const filterButton = useRef<HTMLButtonElement>(null);
   const filtersId = useId();

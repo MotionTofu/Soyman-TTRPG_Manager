@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import fs from "fs";
@@ -43,7 +44,7 @@ describe("standalone Markdown resources", () => {
     expect(found.body[0].file_url).toMatch(/^\/files\//);
     expect((await request(server.app).get(`/api/resources/resolve?uids=../private`).auth(gm, { type: "bearer" })).status).toBe(400);
     expect((await request(server.app).get(`/api/resources/resolve?uids=${image.body.uid}`)).status).toBe(401);
-    const player = signToken({ id: 999, username: "reader", role: "player", playerId: 1, isAdmin: false, tokenVersion: 0 });
+    const player = fixtureToken({ id: 999, username: "reader", role: "player", playerId: 1, isAdmin: false, tokenVersion: 0 });
     expect((await request(server.app).get(`/api/resources/resolve?uids=${image.body.uid}`).auth(player, { type: "bearer" })).status).toBe(403);
     const archive = await request(server.app).delete(`/api/resources/${image.body.id}`).auth(gm, { type: "bearer" });
     expect(archive.status).toBe(200);

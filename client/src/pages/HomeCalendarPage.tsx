@@ -1,3 +1,5 @@
+import { useMeetingCommand } from "../data/useMeetingCommand";
+import { calendarDay } from "@shared/firstMeeting";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -49,6 +51,7 @@ function homeSessionAffects(sessionId: number, campaignId: number): Affect[] {
 }
 
 export function HomeCalendarPage() {
+  const meeting = useMeetingCommand();
   const client = useQueryClient();
   const run = useAction();
   const afterWrite = useAfterWrite();
@@ -268,23 +271,15 @@ export function HomeCalendarPage() {
 
   async function createSessionFromModal() {
     if (!createModal || !createModal.campaignId || creating) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(createModal.date)) {
-      setCreateError("Неверная дата — используйте формат ГГГГ-ММ-ДД");
+    if (!calendarDay(createModal.date)) {
+      setCreateError("Неверная дата — такого дня не существует");
       return;
-    }
-    {
-      const [y, m, d] = createModal.date.split("-").map(Number);
-      const parsed = parseDateKey(createModal.date);
-      if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) {
-        setCreateError("Неверная дата — такого дня не существует");
-        return;
-      }
     }
     setCreating(true);
     setCreateError(null);
     try {
       const campaignId = Number(createModal.campaignId);
-      const created = await write.post<{ id: number }>("/sessions", {
+      const created = await meeting.submit({
         campaign_id: Number(createModal.campaignId),
         date: createModal.date,
         start_time: createModal.startTime || null,
@@ -298,6 +293,7 @@ export function HomeCalendarPage() {
           return;
         }
       }
+      meeting.complete();
       setCreateModal(null);
       afterWrite(homeSessionAffects(created.id, campaignId));
     } catch (e) {
@@ -333,7 +329,7 @@ export function HomeCalendarPage() {
       {showOnboarding && sessionStorage.getItem("justCreated") && (
         <div className="card" style={{ background: "var(--paper)", border: "1px solid var(--line)", padding: "10px 12px", borderLeft: "3px solid var(--accent)" }}>
           <span style={{ fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", textTransform: "uppercase", letterSpacing: "0.06em", fontWeight: 600 }}>Добро пожаловать, Мастер!</span>
-          <span className="muted" style={{ marginLeft: 8, fontSize: "var(--fs-meta)" }}>Начни с Системы — первый шаг ниже.</span>
+          <span className="muted" style={{ marginLeft: 8, fontSize: "var(--fs-meta)" }}>Создайте кампанию. Мир можно добавить позже.</span>
         </div>
       )}
       {/* Герой — ближайшая игра во всю ширину над колонками (макет «Д»). */}

@@ -222,7 +222,7 @@ export function campaignSignalMiddleware(emit: CampaignSignalEmit) {
       before = [];
     }
     res.on("finish", () => {
-      if (res.statusCode >= 400) return;
+      if (res.locals?.replayed || res.statusCode >= 400) return;
       let after: number[] = [];
       try {
         after = campaignsTouchedBy(r, path);

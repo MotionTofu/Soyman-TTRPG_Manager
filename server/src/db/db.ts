@@ -479,6 +479,7 @@ export function openDatabase(dbDir: string, opts: { migrate?: boolean } = {}): D
   const database = new Database(path.join(dbDir, "app.db"));
   try {
     database.pragma("journal_mode = WAL");
+    database.pragma("synchronous = FULL");
     database.pragma("foreign_keys = ON");
     // Ревизии и сверки открывают чужие (часто старые) снимки, чтобы в них
     // ЗАГЛЯНУТЬ. Прогон миграций такой снимок переписывает необратимо, поэтому
@@ -7645,6 +7646,9 @@ function migrateDatabase(database: Database.Database, dbDir: string): void {
   }
   database.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_statblocks_creation_key ON statblocks(owner_type, owner_id, creation_key)");
   migrateSettingWorkbookShelves(database);
+  database.exec("CREATE TABLE IF NOT EXISTS login_devices (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires INTEGER NOT NULL, label TEXT NOT NULL, trusted INTEGER NOT NULL, version INTEGER NOT NULL)");
+  database.exec("CREATE TABLE IF NOT EXISTS recovery_keys (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, digest TEXT NOT NULL)");
+  database.exec("CREATE TABLE IF NOT EXISTS meeting_commands (key TEXT PRIMARY KEY, payload TEXT NOT NULL, session_id INTEGER NOT NULL)");
 }
 
 /**
@@ -7903,8 +7907,9 @@ export const db = new Proxy({} as Database.Database, {
   },
 });
 
-export function switchToDatabase(dbDir: string): void {
+export function switchToDatabase(dbDir: string, commit?: () => void): void {
   const next = openDatabase(dbDir);
+  try { commit?.(); } catch (error) { next.close(); throw error; }
   const old = current;
   current = next;
   old?.close();

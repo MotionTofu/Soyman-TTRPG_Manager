@@ -11595,3 +11595,16 @@ details[open] > .res-group__band .chevron-icon {
   flex-wrap: wrap;
   gap: var(--sp-3);
 }
+
+.profile-access, .meeting-time { overflow-wrap: anywhere; }
+.meeting-time {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3);
+  border-bottom: var(--card-border-width) solid var(--line);
+}
+:where(button, input, a, select, [role="button"]):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

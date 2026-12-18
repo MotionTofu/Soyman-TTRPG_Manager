@@ -1,9 +1,10 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { beforeEach, describe, expect, it, vi, afterEach } from "vitest";
 import express from "express";
 import request from "supertest";
 import { selectedPreviewDocument, createCutsceneDocument } from "@soyman/shared";
 import { db } from "../db/db";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { mediaCutscene } from "../test/cutsceneFiles";
 import { saveCutscene } from "../services/cutscenes";
 import { accessCutsceneMedia, collectCutsceneMedia } from "../services/cutsceneMedia";
@@ -11,8 +12,8 @@ import { publishPlayerDisplay, readPlayerDisplay, readPlayerFrame } from "../ser
 import { readCutsceneUsage } from "../services/cutsceneUsage";
 import { cutscenePreviewsRouter } from "./cutscenePreviews";
 const app = express(); app.use(express.json()); app.use(attachUser); app.use("/api/cutscene-previews", cutscenePreviewsRouter);
-const gm = signToken({ id: 92007, username: "preview-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 93007, username: "preview-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 92007, username: "preview-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 93007, username: "preview-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 const owner = { runId: "temporary-preview", controllerId: "workshop" };
 const api = (route: string, body?: unknown, bearer = gm) => body === undefined
   ? request(app).get(`/api/cutscene-previews${route}`).auth(bearer, { type: "bearer" })

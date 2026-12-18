@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { setUnauthorizedHandler } from "../api/client";
+import { getAuthToken, setAuthToken, setUnauthorizedHandler } from "../api/client";
 import { loadMentionIndex } from "../mentions";
 import { LoginScreen } from "./LoginScreen";
 import { clearCachedUser, fetchCurrentUser, getCachedUser } from "../api/currentUser";
@@ -9,10 +9,11 @@ import { clearCachedUser, fetchCurrentUser, getCachedUser } from "../api/current
 // itself becomes a one-time "create GM account" form on a fresh install
 // (see LoginScreen.tsx).
 export function LoginGate({ children }: { children: ReactNode }) {
-  const [needsLogin, setNeedsLogin] = useState(false);
+  const [needsLogin, setNeedsLogin] = useState(() => !getAuthToken());
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
+      setAuthToken(null);
       clearCachedUser();
       setNeedsLogin(true);
     });
@@ -43,6 +44,7 @@ export function LoginGate({ children }: { children: ReactNode }) {
     };
   }, [needsLogin]);
 
-  if (needsLogin) return <LoginScreen onAuthenticated={() => setNeedsLogin(false)} />;
+  // Новый пользователь не наследует данные, звуковые каналы и кэш предыдущей роли.
+  if (needsLogin) return <LoginScreen />;
   return <>{children}</>;
 }

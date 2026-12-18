@@ -4,8 +4,6 @@ import jwt from "jsonwebtoken";
 import { db } from "../db/db";
 import { hashPassword } from "../services/auth";
 
-// «Не выходить на этом компьютере»: с галочкой пропуск бессрочный, без неё —
-// недельный, как раньше. Временную базу заводит src/test/setupTempDb.ts.
 let server: typeof import("../index");
 
 beforeAll(async () => {
@@ -28,26 +26,26 @@ async function login(body: Record<string, unknown>) {
 const exp = (token: string) => (jwt.decode(token) as { exp?: number; iat: number });
 
 describe("вход с «не выходить»", () => {
-  it("без галочки пропуск живёт 7 дней", async () => {
+  it("без галочки пропуск живёт 12 часов", async () => {
     const payload = exp(await login({}));
-    expect(payload.exp! - payload.iat).toBe(7 * 24 * 3600);
+    expect(payload.exp! - payload.iat).toBe(12 * 3600);
   });
 
-  it("с галочкой пропуск не истекает и пускает в приложение", async () => {
+  it("с галочкой пропуск живёт 30 дней и пускает в приложение", async () => {
     const token = await login({ remember: true });
-    expect(exp(token).exp).toBeUndefined();
+    expect(exp(token).exp! - exp(token).iat).toBe(30 * 86400);
     expect((await request(server.app).get("/api/auth/me").auth(token, { type: "bearer" })).status).toBe(200);
   });
 
-  it("смена логина в Кабинете сохраняет бессрочность", async () => {
+  it("смена логина в Кабинете сохраняет срок личного устройства", async () => {
     const token = await login({ remember: true });
     const res = await request(server.app).put("/api/auth/me").auth(token, { type: "bearer" })
       .send({ currentPassword: "test-only", username: "remember-gm" });
     expect(res.status).toBe(200);
-    expect(exp(res.body.token).exp).toBeUndefined();
+    expect(exp(res.body.token).exp! - exp(res.body.token).iat).toBe(30 * 86400);
   });
 
-  it("смена пароля отзывает бессрочный пропуск", async () => {
+  it("смена пароля отзывает пропуск", async () => {
     const token = await login({ remember: true });
     const res = await request(server.app).put("/api/auth/me").auth(token, { type: "bearer" })
       .send({ currentPassword: "test-only", password: "test-only-2" });

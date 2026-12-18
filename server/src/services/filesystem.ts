@@ -38,8 +38,8 @@ export function vaultRel(p: string): string {
 // (which read the module-level VAULT_ROOT at call time) starts writing to
 // the new location without needing a process restart.
 export function setVaultRoot(newRoot: string): void {
+  initVaultAt(newRoot);
   VAULT_ROOT = newRoot;
-  initVault();
 }
 
 export function sanitizeName(name: string): string {
@@ -111,12 +111,38 @@ export function playerFolder(name: string): string {
   return vaultRel(freshDir(path.join(VAULT_ROOT, "Players"), name));
 }
 
-export function sessionFolder(campaignFolderPath: string, date: string): string {
-  const base = freshDir(path.join(vaultAbs(campaignFolderPath), "Sessions"), date);
-  ensureDir(path.join(base, "resources"));
-  ensureDir(path.join(base, "handouts"));
-  ensureDir(path.join(base, "map"));
-  return vaultRel(base);
+// Только пустые каталоги, созданные этой попыткой, в обратном порядке.
+export function sessionFolder(campaign: string, date: string, created: string[]): string {
+  const parent = assertVaultPath(path.join(vaultAbs(campaign), "Sessions"));
+  const first = fs.mkdirSync(parent, { recursive: true });
+  if (first) {
+    for (let dir = parent; ; dir = path.dirname(dir)) {
+      created.unshift(dir);
+      if (dir === path.resolve(first) || dir === path.dirname(dir)) break;
+    }
+  }
+  for (let n = 1; ; n++) {
+    const base = assertVaultPath(path.join(parent, n === 1 ? date : date + "-" + n));
+    try { fs.mkdirSync(base); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "EEXIST") continue;
+      throw error;
+    }
+    created.push(base);
+    for (const name of ["resources", "handouts", "map"]) {
+      const dir = path.join(base, name);
+      fs.mkdirSync(dir);
+      created.push(dir);
+    }
+    return vaultRel(base);
+  }
+}
+
+export function rollbackSessionFolders(created: string[]) {
+  for (const dir of created.reverse()) {
+    try { fs.rmdirSync(assertVaultPath(dir)); }
+    catch (error) { console.warn("Не удалось убрать пустую папку сессии", error); }
+  }
 }
 
 export function characterFolder(campaignFolderPath: string, characterName: string): string {

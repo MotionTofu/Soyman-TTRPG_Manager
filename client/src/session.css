@@ -1479,3 +1479,27 @@ details.sp-card--loot .entry-title {
 .sp-battle-log__row { padding: var(--sp-1) 0; border-top: 1px dotted var(--line); }
 .sp-battle-log__row.is-turn { font-weight: 600; }
 .sp-battle-log__row.is-undone { text-decoration: line-through; color: var(--muted, #7a7872); }
+
+.sp-time__body .sp-label { color: var(--ink); }
+.sp-strip .sp-label { color: var(--on-surface); }
+@media (max-width: 700px) {
+  .entity-page:has(.session-live-controls) .entity-page__head,
+  .entity-page:has(.session-live-controls) .entity-page__actions,
+  .entity-page .row.session-live-controls {
+    flex-wrap: wrap;
+    min-width: 0;
+    max-width: 100%;
+    gap: var(--sp-3);
+  }
+  .entity-page:has(.session-live-controls) .entity-page__ident {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .session-overview .dossier__aside { grid-template-columns: minmax(0, 1fr); }
+  .app-content:has(.session-overview) .shell-crumbs { display: none !important; }
+  .session-overview .sp-time__body { padding: var(--sp-3); }
+  .session-overview .sp-time__head { letter-spacing: normal; }
+  .session-overview .sp-time__split { min-height: var(--card-border-width); }
+  .sp-field { flex: 1 1 100%; }
+  .sp-field input { min-width: 0; max-width: 100%; }
+}

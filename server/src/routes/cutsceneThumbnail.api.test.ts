@@ -1,8 +1,9 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
 import { createCutsceneStep } from "@soyman/shared";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { apiRoleGate } from "../services/playerAccess";
 import { cutscenesRouter } from "./cutscenes";
 import { mediaCutscene } from "../test/cutsceneFiles";
@@ -10,8 +11,8 @@ import { saveCutscene } from "../services/cutscenes";
 import { db } from "../db/db";
 
 const app = express(); app.use(express.json(), attachUser); app.use("/api", apiRoleGate, cutscenesRouter);
-const gm = signToken({ id: 900001, username: "cutscene-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 900002, username: "cutscene-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 900001, username: "cutscene-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 900002, username: "cutscene-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 const get = (id: number) => request(app).get(`/api/cutscenes/${id}/thumbnail`).set("Authorization", `Bearer ${gm}`);
 describe("миниатюра каталога катсцен", () => {
   it("берёт первый визуальный кадр после текста и не отдаёт текст, заметки или звук", async () => {

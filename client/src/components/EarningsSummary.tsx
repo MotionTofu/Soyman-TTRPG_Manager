@@ -1,7 +1,5 @@
-export interface CurrencyTotal {
-  currency: string | null;
-  earned: number;
-}
+import type { CurrencyTotal } from "@shared/firstMeeting";
+export type { CurrencyTotal } from "@shared/firstMeeting";
 
 const amount = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 10 });
 

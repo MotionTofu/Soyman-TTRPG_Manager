@@ -134,12 +134,15 @@ describe("real server administrative boundaries", () => {
     expect(fs.existsSync(path.join(activeVault, "Systems/Imported isolation test"))).toBe(false);
     const signed = new URL("http://test" + signPath("/files/imported.txt"));
     const previous = (await request(server.app).get("/api/storages").auth(gm, { type: "bearer" })).body.activeId;
+    let restored = "";
     try {
       expect((await request(server.app).post(`/api/storages/${response.body.id}/activate`).auth(gm, { type: "bearer" })).status).toBe(200);
-      expect((await request(server.app).get("/api/storages").auth(gm, { type: "bearer" })).status).toBe(200);
-      expect(verifySignedUrl(signed.pathname, signed.searchParams.get("sig")!, signed.searchParams.get("exp")!)).toBe(true);
+      expect((await request(server.app).get("/api/storages").auth(gm, { type: "bearer" })).status).toBe(401);
+      const id = Number(db.prepare("SELECT id FROM users WHERE username='boundary-gm'").pluck().get());
+      restored = signToken({ id, username:"boundary-gm", role:"gm", playerId:null, isAdmin:false, tokenVersion:0 });
+      expect(verifySignedUrl(signed.pathname, signed.searchParams.get("sig")!, signed.searchParams.get("exp")!)).toBe(false);
     } finally {
-      expect((await request(server.app).post(`/api/storages/${previous}/activate`).auth(gm, { type: "bearer" })).status).toBe(200);
+      expect((await request(server.app).post(`/api/storages/${previous}/activate`).auth(restored, { type: "bearer" })).status).toBe(200);
     }
     expect((await request(server.app).delete(`/api/storages/${response.body.id}`).auth(gm, { type: "bearer" })).status).toBe(200);
   });

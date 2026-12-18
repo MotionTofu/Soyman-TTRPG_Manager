@@ -1,3 +1,5 @@
+import crypto from "node:crypto";
+import { accountRole } from "@soyman/shared";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { getSigningSecret } from "./signingSecret";
@@ -25,6 +27,9 @@ export interface AuthUser {
   // мастер, заведённый первым запуском (см. POST /auth/setup).
   isAdmin: boolean;
   tokenVersion: number;
+  jti?: string;
+  exp?: number;
+  trusted?: boolean;
 }
 
 export interface AuthedRequest extends Request {
@@ -39,31 +44,32 @@ export async function verifyPassword(password: string, hash: string): Promise<bo
   return bcrypt.compare(password, hash);
 }
 
-// «Не выходить на этом компьютере» (галочка на экране входа): такой пропуск
-// не истекает и живёт, пока на этом компьютере не нажмут «Выйти». Отзывается
-// он так же, как обычный, — сменой пароля или роли (token_version).
-export function signToken(user: AuthUser, options: { remember?: boolean } = {}): string {
-  return jwt.sign(user, JWT_SECRET, options.remember ? {} : { expiresIn: "7d" });
+function profileId() {
+  return crypto.createHash("sha256").update(db.name).digest("hex");
 }
 
-// Exported (not just used internally) so routes/index.ts can accept a
-// `?token=` query param as a fallback where a bearer header isn't possible —
-// see the /files middleware, which plain <img>/<audio> tags hit directly.
+export function signToken(user: AuthUser, options: { remember?: boolean; label?: string } = {}): string {
+  const trusted = options.remember === true;
+  const jti = crypto.randomUUID();
+  const exp = Math.floor(Date.now() / 1000) + (trusted ? 30 * 86400 : 12 * 3600);
+  db.prepare("DELETE FROM login_devices WHERE expires <= unixepoch()").run();
+  db.prepare("INSERT INTO login_devices(id,user_id,expires,label,trusted,version) VALUES(?,?,?,?,?,?)")
+    .run(jti, user.id, exp, options.label?.slice(0,160) || "SoyMan", Number(trusted), user.tokenVersion);
+  return jwt.sign({ ...user, jti, exp, trusted, profile: profileId() }, JWT_SECRET);
+}
+
+// Старые бессрочные пропуска требуют повторного входа. Удаление пользователя,
+// смена профиля и недоступная база всегда закрывают доступ.
 export function verifyToken(token: string): AuthUser | null {
   try {
-    const payload = jwt.verify(token, JWT_SECRET) as AuthUser;
-    // Отзыв старых токенов при смене пароля/роли (audit P0 C-03): сравниваем
-    // tokenVersion из JWT с актуальным в БД — несовпадение = токен отозван.
-    try {
-      const row = db.prepare("SELECT token_version FROM users WHERE id = ?").get(payload.id) as { token_version: number } | undefined;
-      if (row && typeof payload.tokenVersion === "number" && row.token_version !== payload.tokenVersion) return null;
-      // Для токенов, выданных до введения token_version (поле отсутствует),
-      // считаем версию 0 — совпадает с DEFAULT 0 в БД, не ломает старые сессии.
-      if (row && payload.tokenVersion == null && row.token_version !== 0) return null;
-    } catch {
-      // Если БД ещё не мигрирована — не блокируем вход
-    }
-    return payload;
+    const payload = jwt.verify(token, JWT_SECRET) as AuthUser & { profile: string };
+    if (payload.profile !== profileId() || !payload.jti || !payload.exp || !accountRole(payload.role)) return null;
+    const valid = db.prepare(
+      "SELECT 1 FROM users u JOIN login_devices d ON d.user_id=u.id " +
+      "WHERE d.id=? AND d.expires>unixepoch() AND u.id=? AND u.username=? AND u.role=? " +
+      "AND u.player_id IS ? AND u.is_admin=? AND u.token_version=? AND d.version=u.token_version"
+    ).get(payload.jti, payload.id, payload.username, payload.role, payload.playerId, Number(payload.isAdmin), payload.tokenVersion);
+    return valid ? payload : null;
   } catch {
     return null;
   }

@@ -5,6 +5,13 @@ import { db } from "../db/db";
 
 let io: SocketIoServer | null = null;
 
+export function disconnectInvalidSessions() {
+  if (!io) return;
+  for (const socket of io.sockets.sockets.values()) {
+    if (!verifyToken(socket.handshake.auth.token)) socket.disconnect(true);
+  }
+}
+
 function campaignsForPlayer(playerId: number): number[] {
   const rows = db
     .prepare("SELECT DISTINCT campaign_id FROM characters WHERE player_id = ? AND archived_at IS NULL")
@@ -33,6 +40,14 @@ export function initRealtime(httpServer: HttpServer): SocketIoServer {
 
   io.on("connection", (socket) => {
     const user = (socket.data as { user: AuthUser }).user;
+    const expire = () => {
+      const remaining = (user.exp ?? 0) * 1000 - Date.now();
+      if (remaining <= 0) { socket.disconnect(true); return; }
+      timer = setTimeout(expire, Math.min(remaining, 86400000));
+    };
+    let timer: ReturnType<typeof setTimeout>;
+    expire();
+    socket.once("disconnect", () => clearTimeout(timer));
     if (user.role === "player" && user.playerId) {
       socket.join(`player:${user.playerId}`);
       for (const campaignId of campaignsForPlayer(user.playerId)) {

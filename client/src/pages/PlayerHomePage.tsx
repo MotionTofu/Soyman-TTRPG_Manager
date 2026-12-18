@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useResource } from "../data/hooks";
 import { MonthCalendar, type CalendarEvent } from "../components/MonthCalendar";
@@ -51,12 +52,15 @@ export function PlayerHomePage() {
   const dashboard = state.data;
   const error = state.error;
   const navigate = useNavigate();
+  const [day, selectDay] = useState("");
 
   if (error && !dashboard) return <div className="card">Не загрузилось: {error} <button onClick={state.reload}>Повторить</button></div>;
   if (!dashboard) return <p className="muted">Загрузка…</p>;
 
   const { unpaidSessions, reminders, sessions } = dashboard;
 
+  const listed = sessions.filter(s => day ? s.date === day : s.status === "planned")
+    .sort((a,b) => (a.date + (a.start_time || "99")).localeCompare(b.date + (b.start_time || "99")));
   const events: CalendarEvent[] = sessions.map((s) => ({
     id: s.id,
     date: s.date,
@@ -82,8 +86,18 @@ export function PlayerHomePage() {
         </div>
       )}
 
+      {(day || listed.length > 0) && <section className="card stack">
+        <h3>{day ? day.split("-").reverse().join(".") : "Запланированные встречи"}</h3>
+        {day && <button onClick={() => selectDay("")}>Все запланированные</button>}
+        {!listed.length && <span>На этот день встреч нет.</span>}
+        {listed.map(s => <Link className="meeting-time" key={s.id} to={"/campaigns/" + s.campaign_id}>
+            <strong>{s.date.split("-").reverse().join(".")} · {s.start_time || "Время уточняется"}</strong>
+            <span>{s.campaign_name}{s.status === "cancelled" ? " · отменена" : s.status === "held" ? " · проведена" : ""}</span>
+          </Link>)}
+      </section>}
       <MonthCalendar
         events={events}
+        onDayClick={selectDay}
         onEventClick={(e) => {
           const s = sessions.find((s) => s.id === e.id);
           if (!s) return;

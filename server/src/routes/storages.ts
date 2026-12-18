@@ -1,3 +1,7 @@
+import { BackupError, checkEntries, MAX_BACKUP_BYTES, verifyInventory } from "../services/backupFormat";
+export { hasZipSlipEntry } from "../services/backupFormat";
+import { disconnectInvalidSessions } from "../services/realtime";
+import { disableLan } from "../services/lan";
 import { Router } from "express";
 import multer from "multer";
 import fs from "fs";
@@ -25,8 +29,6 @@ function inStorageVault<T>(root: string, action: () => T): T {
   try { setVaultRoot(root); return action(); }
   finally { setVaultRoot(previous); }
 }
-// 500 МБ — с запасом под 230 МБ модули с музыкой (согласовано с владельцем).
-const MAX_BACKUP_BYTES = 500 * 1024 * 1024;
 const upload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, os.tmpdir()),
@@ -54,28 +56,7 @@ function isSafeFolderPath(p: string): boolean {
   if (p.split(/[\\/]/).includes("..")) return false;
   return true;
 }
-export function hasZipSlipEntry(entryName: string): boolean {
-  if (!entryName) return true;
-  if (entryName.includes("\0")) return true;
-  let decoded = entryName;
-  try { decoded = decodeURIComponent(entryName); } catch {}
-  // Windows ADS and device names must not enter a portable backup, even when
-  // imported on another OS. Check decoded names as well as raw archive bytes.
-  if (/[\0<>:"|?*]/.test(decoded)) return true;
-  if (decoded.replace(/\\/g, "/").split("/").some(segment =>
-    /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(segment) || /[ .]$/.test(segment))) return true;
-  // U+202E etc
-  if (/[\u202A-\u202E\u200B-\u200F\uFEFF]/.test(decoded)) return true;
-  const normalized = path.posix.normalize(decoded.replace(/\\/g, "/"));
-  if (path.isAbsolute(decoded) || path.isAbsolute(normalized)) return true;
-  if (normalized.split("/").includes("..")) return true;
-  if (decoded.split(/[\\/]/).includes("..")) return true;
-  if (/^[a-zA-Z]:/.test(decoded) || /^[a-zA-Z]:/.test(normalized)) return true;
-  if (decoded.startsWith("/") || decoded.startsWith("\\") || normalized.startsWith("/")) return true;
-  if (decoded.startsWith("\\\\") || normalized.startsWith("//")) return true;
-  if (decoded.includes(":") && /^[a-zA-Z]:/.test(decoded)) return true;
-  return false;
-}
+
 
 storagesRouter.get("/", (_req, res) => {
   const { activeId, storages } = listStorages();
@@ -129,10 +110,19 @@ storagesRouter.post("/:id/activate", (req, res) => {
   if (!target) return res.status(404).json({ error: "storage not found" });
 
   try {
-    inStorageVault(target.vaultRoot, () => switchToDatabase(target.dbDir));
-    setVaultRoot(target.vaultRoot);
+    const previous = getActiveStorage();
+    try {
+      setVaultRoot(target.vaultRoot);
+      switchToDatabase(target.dbDir, () => setActiveStorageId(target.id));
+    } catch (error) {
+      setVaultRoot(previous.vaultRoot);
+      throw error;
+    }
+    process.env.VAULT_ROOT = target.vaultRoot;
+    process.env.DB_DIR = target.dbDir;
+    disableLan();
+    disconnectInvalidSessions();
     recoverCutsceneMediaUploads();
-    setActiveStorageId(target.id);
     res.json({ ok: true, active: target });
   } catch (err) {
     console.error("[POST /storages/:id/activate]", err);
@@ -169,30 +159,10 @@ storagesRouter.post("/import-backup", upload.single("file"), (req, res) => {
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "rpg-import-"));
   try {
-    const MAX_ENTRIES = 10000;
-    const MAX_TOTAL_UNCOMPRESSED = 1024 * 1024 * 1024; // 1GB
     const zipBuffer = uploadedPath ? fs.readFileSync(uploadedPath) : (req.file as unknown as { buffer: Buffer }).buffer;
     const zip = new AdmZip(zipBuffer);
     const entries = zip.getEntries();
-    if (entries.length > MAX_ENTRIES) {
-      return res.status(400).json({ error: `Слишком много файлов в архиве: ${entries.length} > ${MAX_ENTRIES}` });
-    }
-    let totalUncompressed = 0;
-    for (const entry of entries) {
-      if (hasZipSlipEntry(entry.entryName)) {
-        return res.status(400).json({ error: `Недопустимый путь в архиве: ${entry.entryName}` });
-      }
-      totalUncompressed += entry.header.size;
-      if (totalUncompressed > MAX_TOTAL_UNCOMPRESSED) {
-        return res.status(400).json({ error: "Архив распаковывается в >1GB — отклонён (ZipBomb)" });
-      }
-      // Симлинки в zip имеют спец атрибут; AdmZip их распакует как файл-линк
-      // Проверим после распаковки lstat'ом, но и здесь отсечём по externalFileAttributes
-      const isSymlink = ((entry.header.attr >>> 16) & 0o170000) === 0o120000;
-      if (isSymlink) {
-        return res.status(400).json({ error: `Симлинк в архиве запрещён: ${entry.entryName}` });
-      }
-    }
+    checkEntries(entries);
     zip.extractAllTo(tmpDir, true);
     // Пост-проверка: архив мог содержать симлинки, которые extractAllTo создал на диске
     function hasSymlinkRecursive(dir: string): string | null {
@@ -225,7 +195,25 @@ storagesRouter.post("/import-backup", upload.single("file"), (req, res) => {
     const vaultRoot = path.join(folderPath, "RPG-Vault");
     // Validate/migrate before touching the destination. In particular, a bad
     // database must not replace another storage's working app.db.
-    inStorageVault(extractedVault, () => openDatabase(tmpDir).close());
+    verifyInventory(tmpDir);
+    const summary = inStorageVault(extractedVault, () => {
+      const candidate = openDatabase(tmpDir);
+      try {
+        if (candidate.pragma("integrity_check", { simple: true }) !== "ok" || (candidate.pragma("foreign_key_check") as unknown[]).length) {
+          throw new BackupError("Повреждены база или связи");
+        }
+        candidate.exec("DELETE FROM login_devices");
+        const counts = (database: typeof candidate) => database.prepare(
+          "SELECT (SELECT COUNT(*) FROM campaigns) campaigns, (SELECT COUNT(*) FROM sessions) sessions, " +
+          "(SELECT COUNT(*) FROM players) players, (SELECT COUNT(*) FROM users) accounts"
+        ).get();
+        return {
+          current: counts(db), restored: counts(candidate),
+          files: entries.filter(e => !e.isDirectory && e.entryName.startsWith("RPG-Vault/")).length,
+          verified: fs.existsSync(path.join(tmpDir,"manifest.json")),
+        };
+      } finally { candidate.close(); }
+    });
     fs.mkdirSync(folderPath, { recursive: true });
     fs.mkdirSync(dbDir);
     fs.mkdirSync(vaultRoot);
@@ -238,8 +226,9 @@ storagesRouter.post("/import-backup", upload.single("file"), (req, res) => {
     }
 
     const profile = addStorage(name, dbDir, vaultRoot);
-    res.status(201).json(profile);
+    res.status(201).json({ ...profile, summary });
   } catch (err) {
+    if (err instanceof BackupError) return res.status(400).json({ error: err.message });
     console.error("[POST /storages/import-backup]", err);
     if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({ error: "Архив слишком большой — лимит 500 МБ" });

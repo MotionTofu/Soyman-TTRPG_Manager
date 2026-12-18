@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { createCutsceneAudioCommand } from "@shared/cutscenes/defaults";
 const mock = vi.hoisted(() => ({ payload: { set: null, tracks: [], ambient: [], weather: [], stingers: [], battle: null } }));
+vi.mock("../api/currentUser", () => ({ useCurrentUser: () => ({ user: { role: "gm" } }) }));
 vi.mock("../api/client", () => ({ getAuthToken: () => "stand-test" }));
 vi.mock("../data/hooks", () => ({ useResource: () => ({ data: mock.payload }) }));
 vi.mock("../data/imperative", () => ({ readResource: async () => mock.payload }));

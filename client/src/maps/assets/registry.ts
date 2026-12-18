@@ -198,7 +198,8 @@ export function loadMapImageAsset(id: string): Promise<void> {
   if (!asset || !url) return Promise.reject(new Error(`Ресурс карты ${id} не найден`));
   if (asset.image) return Promise.resolve();
   if (asset.ready !== settledReady) return asset.ready;
-  const token = typeof localStorage !== "undefined" ? localStorage.getItem("rpgManagerAuthToken") : null;
+  const token = (typeof sessionStorage !== "undefined" ? sessionStorage.getItem("rpgManagerAuthToken") : null)
+    ?? (typeof localStorage !== "undefined" ? localStorage.getItem("rpgManagerAuthToken") : null);
   if (!token) return Promise.reject(new Error("Требуется вход в приложение"));
   asset.ready = fetch(url, { headers: { Authorization: `Bearer ${token}` } })
     .then((response) => {

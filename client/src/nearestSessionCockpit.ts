@@ -1,3 +1,4 @@
+import { useCurrentUser } from "./api/currentUser";
 import { useEffect, useMemo, useState } from "react";
 import { useResource } from "./data/hooks";
 import type { SessionSummary } from "./types";
@@ -38,7 +39,8 @@ export function useNearestSessionCockpitId(): number | null {
   // Календарь — под ключом слоя и с опросом раз в минуту. Правка сессии задевает
   // его сама (data/entities.ts), карточная — шаг хода в бою — нет. Часы
   // пересчитывают «ближайшую» между опросами — сменилось время, а не данные.
-  const sessions = useResource<SessionSummary[]>("/calendar", { pollMs: REFRESH_MS }).data;
+  const gm = useCurrentUser().user?.role === "gm";
+  const sessions = useResource<SessionSummary[]>(gm ? "/calendar" : null, { pollMs: REFRESH_MS }).data;
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
     const interval = setInterval(() => setNow(new Date()), REFRESH_MS);

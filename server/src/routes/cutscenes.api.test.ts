@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { beforeEach, describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
@@ -5,7 +6,7 @@ import {
   createCutsceneAudioCommand, createCutsceneDocument, createCutsceneStep, type CutsceneDocument,
 } from "@soyman/shared";
 import { db } from "../db/db";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { apiRoleGate } from "../services/playerAccess";
 import { kindOf } from "../db/entityKinds";
 import { archiveRouter } from "./archive";
@@ -22,8 +23,8 @@ function application(withGate = true) {
   return app;
 }
 const app = application();
-const gm = signToken({ id: 900001, username: "cutscene-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 900002, username: "cutscene-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 900001, username: "cutscene-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 900002, username: "cutscene-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 let campaigns: number[];
 let session: number;
 

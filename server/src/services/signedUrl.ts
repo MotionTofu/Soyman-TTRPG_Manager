@@ -30,7 +30,7 @@ export function signPath(filePath: string, ttlSec = 60): string {
   const normalized = normalizeBase(base);
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
   const data = `${normalized}|${exp}`;
-  const sig = crypto.createHmac("sha256", getSigningSecret()).update(data).digest("hex");
+  const sig = crypto.createHmac("sha256", getSigningSecret()).update(process.env.DB_DIR ?? "").update("|").update(data).digest("hex");
   const encodedBase = encodeBase(normalized);
   if (existingQs) return `${encodedBase}?${existingQs}&sig=${sig}&exp=${exp}`;
   return `${encodedBase}?sig=${sig}&exp=${exp}`;
@@ -42,7 +42,7 @@ export function verifySignedUrl(filePath: string, sig: string, exp: string): boo
   const expNum = Number(exp);
   if (!Number.isFinite(expNum) || expNum < Math.floor(Date.now() / 1000)) return false;
   const data = `${base}|${expNum}`;
-  const expected = crypto.createHmac("sha256", getSigningSecret()).update(data).digest("hex");
+  const expected = crypto.createHmac("sha256", getSigningSecret()).update(process.env.DB_DIR ?? "").update("|").update(data).digest("hex");
   try {
     return crypto.timingSafeEqual(Buffer.from(sig, "hex"), Buffer.from(expected, "hex"));
   } catch {

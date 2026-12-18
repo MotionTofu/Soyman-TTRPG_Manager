@@ -1,9 +1,10 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { beforeEach, describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
 import { createCutsceneDocument, createCutsceneStep, projectCutscenePlayerFrame, resolveCutsceneStep } from "@soyman/shared";
 import { db } from "../db/db";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { createCutscene, saveCutscene } from "../services/cutscenes";
 import { importCutsceneMedia, collectCutsceneMedia } from "../services/cutsceneMedia";
 import { cutsceneFiles } from "../test/cutsceneFiles";
@@ -12,8 +13,8 @@ import { playerDisplayRouter } from "./playerDisplay";
 import { migratePlayerDisplay } from "../db/playerDisplay";
 
 const app = express(); app.use(express.json()); app.use(attachUser); app.use("/api/presentation", playerDisplayRouter);
-const gm = signToken({ id: 92004, username: "display-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 92005, username: "display-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 92004, username: "display-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 92005, username: "display-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 const owner = { runId: "run-04", controllerId: "controller-04" };
 const api = (method: "get" | "put" | "post", path: string, bearer = gm) => request(app)[method](`/api/presentation${path}`).auth(bearer, { type: "bearer" });
 const display = { rotation: 90, fit: "cover", zoom: 2, pan_x: 0.2, pan_y: -0.1, screen_w: 1920, screen_h: 1080 };

@@ -28,7 +28,7 @@ export function BagWidget({ title, onMapPlace }: { title?: ReactNode; onMapPlace
   const [article, setArticle] = useState<BagItem | null>(null);
   const articleTrigger = useRef<HTMLButtonElement | null>(null);
   // Входящие (захват с сайтов) — вкладка Мешка у Мастера; на карте их нет.
-  const isPlayer = useCurrentUser().user?.role === "player";
+  const isPlayer = useCurrentUser().user?.role !== "gm";
   const showInbox = !isPlayer && !mapPlacement;
   const inbox = useWebInbox(showInbox).data ?? [];
   const [tab, setTab] = useState<"bag" | "inbox">(() => (safeGetItem("bagTab") === "inbox" ? "inbox" : "bag"));

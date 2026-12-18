@@ -7,7 +7,7 @@ const TOKEN_KEY = "rpgManagerAuthToken";
 
 // Auth is always on — every deployment (local desktop included) logs in and
 // carries a bearer token; LoginGate.tsx shows the login/setup form on 401.
-let token: string | null = localStorage.getItem(TOKEN_KEY);
+let token: string | null = sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY);
 let onUnauthorized: (() => void) | null = null;
 
 // Другое окно («Новое окно» — в нём регистрируется/входит другой мастер
@@ -21,7 +21,7 @@ let onUnauthorized: (() => void) | null = null;
 // окне storage не порождает).
 if (typeof window !== "undefined") {
   window.addEventListener("storage", (e) => {
-    if (e.key !== TOKEN_KEY) return;
+    if (e.key !== TOKEN_KEY || sessionStorage.getItem(TOKEN_KEY)) return;
     const next = localStorage.getItem(TOKEN_KEY);
     if (next === token) return;
     token = next;
@@ -54,10 +54,11 @@ setJournalSender(async (entries) => {
 export function getAuthToken(): string | null {
   return token;
 }
-export function setAuthToken(next: string | null): void {
+export function setAuthToken(next: string | null, remember = !!localStorage.getItem(TOKEN_KEY)): void {
   token = next;
-  if (next) localStorage.setItem(TOKEN_KEY, next);
-  else localStorage.removeItem(TOKEN_KEY);
+  sessionStorage.removeItem(TOKEN_KEY);
+  if (!remember || !next) localStorage.removeItem(TOKEN_KEY);
+  if (next) (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, next);
 }
 export function setUnauthorizedHandler(fn: (() => void) | null): void {
   onUnauthorized = fn;

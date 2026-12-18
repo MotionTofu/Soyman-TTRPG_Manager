@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
@@ -7,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { createCutsceneDocument, type CutsceneAudioReturnSnapshot, type CutsceneRunState } from "@soyman/shared";
 import { db } from "../db/db";
 import { migrateCutsceneRuns } from "../db/cutsceneRuns";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { apiRoleGate } from "../services/playerAccess";
 import { mediaCutscene } from "../test/cutsceneFiles";
 import { createCutscene, saveCutscene } from "../services/cutscenes";
@@ -23,7 +24,7 @@ import { cutsceneRunsRouter } from "./cutsceneRuns";
 
 const app = express(); app.use(express.json()); app.use(attachUser); app.use("/api", apiRoleGate);
 app.use("/api", cutscenesRouter); app.use("/api/archive", archiveRouter); app.use("/api/cutscene-runs", cutsceneRunsRouter);
-const token = (role: "gm" | "player") => signToken({ id: 95015, username: "archive15", role, playerId: null, isAdmin: false, tokenVersion: 0 });
+const token = (role: "gm" | "player") => fixtureToken({ id: role === "gm" ? 95015 : 95016, username: "archive15" + role, role, playerId: null, isAdmin: false, tokenVersion: 0 });
 const api = (method: "get" | "post" | "put" | "delete", url: string, role: "gm" | "player" = "gm") => request(app)[method]("/api" + url).auth(token(role), { type: "bearer" });
 const purge = (id: number) => api("delete", `/archive/cutscene/${id}`);
 const usage = (id: number) => api("get", `/cutscenes/${id}/usage`);

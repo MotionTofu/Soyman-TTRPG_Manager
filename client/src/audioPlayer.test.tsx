@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
+vi.mock("./api/currentUser", () => ({ useCurrentUser: () => ({ user: { role: "gm" } }) }));
 vi.mock("./api/client", () => ({ getAuthToken: () => "token" }));
 vi.mock("./data/hooks", () => ({ useResource: () => ({ data: { fade_duration_ms: 200 } }) }));
 

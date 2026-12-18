@@ -1,5 +1,7 @@
+import { useMeetingCommand } from "../data/useMeetingCommand";
+import { calendarDay } from "@shared/firstMeeting";
 import { useState } from "react";
-import { write } from "../data/hooks";
+import { toLocalDateKey } from "../utils/date";
 import { NavIcon } from "./NavIcons";
 import { SoyManResponsive } from "./SoyMan";
 import { CampaignWizard } from "./CampaignWizard";
@@ -19,18 +21,17 @@ interface Step {
   title: string;
   icon: string;
   needsSystem?: boolean;
-  needsSetting?: boolean;
   needsCampaign?: boolean;
   hint: string;
   blockedHint: string;
 }
 
 const STEPS: Step[] = [
-  { num: 1, key: "system", title: "Система", icon: "systems", hint: "Правила мира — D&D, LitM…", blockedHint: "" },
-  { num: 2, key: "setting", title: "Сеттинг", icon: "settings", needsSystem: true, hint: "Где играем — мир, карта", blockedHint: "Сначала заведи систему" },
-  { num: 3, key: "campaign", title: "Кампания", icon: "campaigns", needsSystem: true, needsSetting: true, hint: "История и игроки", blockedHint: "Нужны система и сеттинг" },
-  { num: 4, key: "players", title: "Игроки", icon: "players", needsCampaign: true, hint: "Кто за столом", blockedHint: "Сначала заведи кампанию" },
-  { num: 5, key: "session", title: "Сессия", icon: "calendar", needsCampaign: true, hint: "Первая игра", blockedHint: "Нужна кампания" },
+  { num: 1, key: "campaign", title: "Кампания", icon: "campaigns", hint: "Дайте название игре", blockedHint: "" },
+  { num: 2, key: "session", title: "Сессия", icon: "calendar", needsCampaign: true, hint: "Выберите день и время", blockedHint: "Нужна кампания" },
+  { num: 3, key: "players", title: "Игроки", icon: "players", needsCampaign: true, hint: "Кто за столом", blockedHint: "Нужна кампания" },
+  { num: 4, key: "system", title: "Система", icon: "systems", hint: "Правила игры", blockedHint: "" },
+  { num: 5, key: "setting", title: "Сеттинг", icon: "settings", needsSystem: true, hint: "Мир и карта", blockedHint: "Выберите систему" },
 ];
 
 interface Props {
@@ -50,6 +51,7 @@ interface Props {
 const DISMISS_KEY = "onboarding-dismissed";
 
 export function OnboardingHero({ systems, settings, campaigns, players = [], sessionsCount = 0, onRefresh }: Props) {
+  const meeting = useMeetingCommand();
   const [dismissed, setDismissed] = useState(() => {
     try { return localStorage.getItem(DISMISS_KEY) === "1"; } catch { return false; }
   });
@@ -58,7 +60,7 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
   const [showCampaignWizard, setShowCampaignWizard] = useState(false);
   const [showPlayerModal, setShowPlayerModal] = useState(false);
   const [showSessionModal, setShowSessionModal] = useState(false);
-  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [sessionDate, setSessionDate] = useState(() => toLocalDateKey());
   const [sessionTime, setSessionTime] = useState("");
   const [sessionCreating, setSessionCreating] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
@@ -89,7 +91,6 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
   function isClickable(step: Step): boolean {
     if (isCompleted(step)) return false;
     if (step.needsSystem && !hasSystem) return false;
-    if (step.needsSetting && !hasSetting) return false;
     if (step.needsCampaign && !hasCampaign) return false;
     return true;
   }
@@ -107,7 +108,7 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
       case "players": setShowPlayerModal(true); break;
       case "session":
         if (hasCampaign) {
-          setSessionDate(new Date().toISOString().slice(0, 10));
+          setSessionDate(toLocalDateKey());
           setSessionTime("");
           setSessionError(null);
           setShowSessionModal(true);
@@ -118,18 +119,19 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
 
   async function createSession() {
     if (!hasCampaign || sessionCreating) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+    if (!calendarDay(sessionDate)) {
       setSessionError("Неверная дата");
       return;
     }
     setSessionCreating(true);
     setSessionError(null);
     try {
-      await write.post("/sessions", {
+      await meeting.submit({
         campaign_id: campaigns[0].id,
         date: sessionDate,
         start_time: sessionTime || null,
       });
+      meeting.complete();
       setShowSessionModal(false);
       notifyRefresh();
     } catch (e) {
@@ -139,7 +141,10 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
     }
   }
 
-  if (dismissed) return null;
+  if (dismissed) return <button onClick={() => {
+    try { localStorage.removeItem(DISMISS_KEY); } catch { /* Только это окно */ }
+    setDismissed(false);
+  }}>Показать подсказки</button>;
 
   return (
     <div className="card" style={{ padding: 0, overflow: "hidden" }}>
@@ -159,7 +164,7 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
             title="Скрыть"
           >×</button>
         </div>
-        <span style={{ fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.10em", color: "var(--on-surface-muted)" }}>Пять шагов до первой сессии — идём по порядку</span>
+        <span style={{ fontFamily: "var(--font-ui)", fontSize: "var(--fs-micro)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.10em", color: "var(--on-surface-muted)" }}>Кампания и сессия · остальные шаги по желанию</span>
         </div>
       </div>
 

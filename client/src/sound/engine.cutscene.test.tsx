@@ -12,6 +12,7 @@ const mock = vi.hoisted(() => ({
     weather: [{ resource_id: 3, name: "Weather", src: "/weather.wav", missing: false }],
     stingers: [{ resource_id: 4, name: "Stinger", src: "/stinger.wav", missing: false }] },
 }));
+vi.mock("../api/currentUser", () => ({ useCurrentUser: () => ({ user: { role: "gm" } }) }));
 vi.mock("../api/client", () => ({ getAuthToken: () => "test" }));
 vi.mock("../data/hooks", () => ({ useResource: (path: string) => ({ data: path === "/app-settings" ? { fade_duration_ms: mock.fadeMs } : mock.payload }) }));
 vi.mock("../data/imperative", () => ({ readResource: async (path: string) => path === "/sounds" ? [

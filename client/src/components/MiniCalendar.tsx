@@ -95,7 +95,7 @@ export function MiniCalendar({ events: propEvents, onEventContextMenu, onDayCont
   void refreshKey;
   const own = propEvents === undefined;
   const playerDashboard = useResource<{ sessions: PlayerDashboardSession[] }>(own && isPlayer ? "/player/dashboard" : null).data;
-  const gmCalendar = useResource<SessionSummary[]>(own && !isPlayer ? "/calendar" : null).data;
+  const gmCalendar = useResource<SessionSummary[]>(own && user?.role === "gm" ? "/calendar" : null).data;
   const internalEvents = useMemo<MiniEvent[]>(() => {
     if (isPlayer) {
       return (playerDashboard?.sessions ?? []).map((s) => ({ id: s.id, date: s.date, status: s.status, campaignId: s.campaign_id }));

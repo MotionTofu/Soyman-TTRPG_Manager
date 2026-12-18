@@ -28,3 +28,12 @@ it("помощь при утрате доступа различает роли 
   expect(fetchStatus).toHaveBeenCalledTimes(1);
   expect(fetchStatus.mock.calls[0]).toContain("/api/auth/status");
 });
+
+it("общий компьютер не запоминает доступ по умолчанию, показ пароля доступен с клавиатуры", async () => {
+  localStorage.setItem("loginRemember","1");
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ needsSetup:false })));
+  render(<LoginScreen />);
+  expect((await screen.findByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+  expect(screen.getByRole("button", { name:"Показать" }).tabIndex).toBe(0);
+  localStorage.removeItem("loginRemember");
+});

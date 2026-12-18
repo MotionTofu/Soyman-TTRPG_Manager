@@ -84,6 +84,10 @@ export function CampaignWizard({ systems, settings, defaultSettingId, onClose, o
       setError("Название не длиннее 80 символов");
       return;
     }
+    if (paymentType === "paid" && role === "gm" && !currency.trim()) {
+      setError("Укажите валюту ставки");
+      return;
+    }
     if (currency.trim().length > 16) {
       setError("Валюта не длиннее 16 символов");
       return;

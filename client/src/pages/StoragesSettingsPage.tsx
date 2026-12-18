@@ -1,3 +1,4 @@
+import { ProfileAccess } from "../components/ProfileAccess";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAfterWrite, useResource, write } from "../data/hooks";
@@ -303,7 +304,7 @@ export function StoragesSettingsPage() {
     const preview = target ? `«${target.name}»\n${target.vaultRoot}` : id;
     const ok = await confirm({
       title: "Переключить хранилище?",
-      message: `Активировать ${preview}\n\nПриложение перезагрузится и начнёт работать с выбранным хранилищем. Несохранённые черновики в других вкладках могут потеряться.`,
+      message: `Активировать ${preview}\n\nПриложение перезагрузится. Потребуется войти в выбранное хранилище. Доступ по LAN отключится. Несохранённые черновики в других вкладках могут потеряться.`,
       confirmLabel: "Переключить",
       cancelLabel: "Отмена",
       danger: true,
@@ -360,6 +361,12 @@ export function StoragesSettingsPage() {
     }
   }
 
+  type Counts = { campaigns: number; sessions: number; players: number; accounts: number };
+  type ImportSummary = { current: Counts; restored: Counts; files: number; verified: boolean };
+  const [comparison, setComparison] = useState<{ name: string; summary: ImportSummary } | null>(null);
+  const describeCounts = (c: Counts) =>
+    ["Кампании " + c.campaigns, "Сессии " + c.sessions, "Игроки " + c.players, "Учётные записи " + c.accounts].join(" · ");
+
   async function importBackup() {
     if (!importFile || !importName.trim() || !importFolder.trim()) {
       showError("Укажи название, папку и zip", 2500);
@@ -376,7 +383,9 @@ export function StoragesSettingsPage() {
       form.append("file", importFile);
       form.append("name", importName);
       form.append("folderPath", importFolder);
-      await write.post("/storages/import-backup", form, { timeoutMs: 600_000 });
+      setComparison(null);
+      const restored = await write.post<{ name: string; summary: ImportSummary }>("/storages/import-backup", form, { timeoutMs: 600_000 });
+      if (restored.summary) setComparison(restored);
       setImportName("");
       setImportFolder("");
       setImportFile(null);
@@ -555,6 +564,15 @@ export function StoragesSettingsPage() {
 
       {activeTab === "store" && (
         <div className="stack" style={{ gap: 12 }}>
+          <ProfileAccess />
+          {comparison && <section className="card stack" role="status">
+            <h3>Копия «{comparison.name}» открыта отдельно</h3>
+            <span>Сейчас · {describeCounts(comparison.summary.current)}</span>
+            <span>В копии · {describeCounts(comparison.summary.restored)}</span>
+            <span>Проверены база и связи. Файлов в архиве — {comparison.summary.files}.
+              {comparison.summary.verified ? " Контрольные суммы совпали." : " В старой копии нет контрольных сумм."}</span>
+            <p>Проверьте состав. При активации потребуется войти в восстановленный профиль. Вернуться можно через этот же список.</p>
+          </section>}
           <p className="muted" style={{ margin: 0, maxWidth: "62ch" }}>
             Хранилище — папка на диске (база + вейлт). Активно одно. Переключение — с перезагрузкой.
           </p>

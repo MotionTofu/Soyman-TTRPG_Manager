@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import request from "supertest";
 import AdmZip from "adm-zip";
@@ -96,7 +97,7 @@ describe("Markdown ZIP bundles", () => {
     zip.getEntry("assets/link.png")!.header.attr = (0o120777 << 16) >>> 0;
     expect((await importZip(zip.toBuffer())).status).toBe(400);
     expect((await request(server.app).post("/api/resources/markdown-bundle").attach("file", packageZip(), "bundle.zip")).status).toBe(401);
-    const player = signToken({ id: 999, username: "reader", role: "player", playerId: 1, isAdmin: false, tokenVersion: 0 });
+    const player = fixtureToken({ id: 999, username: "reader", role: "player", playerId: 1, isAdmin: false, tokenVersion: 0 });
     expect((await request(server.app).post("/api/resources/markdown-bundle").auth(player, { type: "bearer" }).attach("file", packageZip(), "bundle.zip")).status).toBe(403);
   });
 

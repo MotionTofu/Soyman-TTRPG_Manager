@@ -1,8 +1,12 @@
+import crypto from "node:crypto";
+import AdmZip from "adm-zip";
+import { finished } from "node:stream/promises";
+import { BackupError, checkEntries, inventory, MAX_BACKUP_BYTES } from "../services/backupFormat";
 import { Router } from "express";
 import fs from "fs";
 import path from "path";
 import { db } from "../db/db";
-import { VAULT_ROOT } from "../services/filesystem";
+import { VAULT_ROOT, isVaultPath } from "../services/filesystem";
 import { syncAllPdfNoteDocuments } from "../services/pdfNoteMarkdown";
 
 export const backupRouter = Router();
@@ -28,7 +32,7 @@ export const loadArchiver = () => {
   }
 };
 
-const BACKUP_DIR =
+const backupDirectory = () =>
   process.env.BACKUP_DIR || path.join(path.dirname(VAULT_ROOT), "RPG-Backups");
 
 function isValidBackupPath(p: string): boolean {
@@ -43,7 +47,7 @@ function isValidBackupPath(p: string): boolean {
 }
 
 backupRouter.get("/info", (_req, res) => {
-  res.json({ defaultDir: BACKUP_DIR });
+  res.json({ defaultDir: backupDirectory() });
 });
 
 backupRouter.post("/", async (req, res) => {
@@ -53,7 +57,7 @@ backupRouter.post("/", async (req, res) => {
     const rawDir = typeof body.dir === "string" ? body.dir.trim() : "";
     const rawFile = typeof body.filePath === "string" ? body.filePath.trim() : typeof body.path === "string" ? body.path.trim() : "";
 
-    let targetDir = BACKUP_DIR;
+    let targetDir = backupDirectory();
     let targetFile: string | null = null;
 
     if (rawFile) {
@@ -72,44 +76,52 @@ backupRouter.post("/", async (req, res) => {
       targetDir = rawDir;
     }
 
+    if (isVaultPath(targetDir,true)) return res.status(400).json({ error: "Выберите папку вне хранилища" });
     fs.mkdirSync(targetDir, { recursive: true });
-
-    const stamp = new Date()
-      .toISOString()
-      .slice(0, 16)
-      .replace("T", "_")
-      .replace(":", "-");
-    const zipPath = targetFile ?? path.join(targetDir, `rpg-backup-${stamp}.zip`);
-
-    // Materialize every author's generated notes before snapshotting both
-    // the database and vault, including legacy notes not opened since update.
-    syncAllPdfNoteDocuments();
-    // Consistent DB snapshot even while the app is running (WAL mode)
-    const dbSnapshotPath = path.join(targetDir, `app-snapshot-${stamp}.db`);
-    await db.backup(dbSnapshotPath);
-
-    const output = fs.createWriteStream(zipPath);
-    const { ZipArchive } = await loadArchiver();
-    const archive = new ZipArchive({ zlib: { level: 6 } });
-
-    const done = new Promise<void>((resolve, reject) => {
-      output.on("close", () => resolve());
-      archive.on("error", (err: Error) => reject(err));
-    });
-
-    archive.pipe(output);
-    archive.file(dbSnapshotPath, { name: "app.db" });
-    if (fs.existsSync(VAULT_ROOT)) {
-      archive.directory(VAULT_ROOT, "RPG-Vault");
+    const stamp = new Date().toISOString().replace(/:/g,"-") + "-" + crypto.randomUUID();
+    const zipPath = targetFile ?? path.join(targetDir, "rpg-backup-" + stamp + ".zip");
+    if (fs.existsSync(zipPath)) return res.status(409).json({ error: "Файл уже существует" });
+    const stage = fs.mkdtempSync(path.join(targetDir,".soyman-"));
+    const partial = path.join(stage,"archive.part");
+    try {
+      syncAllPdfNoteDocuments();
+      const snapshot = path.join(stage,"app.db");
+      db.prepare("VACUUM INTO ?").run(snapshot);
+      const manifest = inventory(stage, VAULT_ROOT, true);
+      const { ZipArchive } = await loadArchiver();
+      const archive = new ZipArchive({ zlib: { level: 6 } });
+      const output = fs.createWriteStream(partial, { flags: "wx" });
+      const done = finished(output);
+      archive.on("warning", (err: Error) => output.destroy(err));
+      archive.on("error", (err: Error) => output.destroy(err));
+      archive.pipe(output);
+      archive.file(snapshot, { name: "app.db" });
+      archive.directory(path.join(stage,"RPG-Vault"), "RPG-Vault");
+      archive.append(JSON.stringify(manifest), { name:"manifest.json" });
+      try {
+        await Promise.all([done, archive.finalize()]);
+      } catch (error) {
+        archive.abort();
+        output.destroy();
+        await done.catch(() => {});
+        throw error;
+      }
+      const size = fs.statSync(partial).size;
+      if (size > MAX_BACKUP_BYTES) throw new BackupError("ZIP превышает лимит импорта 500 МБ");
+      const zip = new AdmZip(partial);
+      checkEntries(zip.getEntries());
+      for (const [file, hash] of Object.entries(manifest.files)) {
+        const bytes = zip.readFile(file);
+        if (!bytes || crypto.createHash("sha256").update(bytes).digest("hex") !== hash)
+          throw new BackupError("Ошибка проверки ZIP");
+      }
+      // Публикуем без перезаписи, в том числе при гонке за заданное имя.
+      fs.linkSync(partial, zipPath);
+      res.json({ path: zipPath, size });
+    } finally {
+      fs.rmSync(stage, { recursive:true, force:true });
     }
-    await archive.finalize();
-    await done;
-
-    fs.unlinkSync(dbSnapshotPath);
-
-    const size = fs.statSync(zipPath).size;
-    res.json({ path: zipPath, size });
   } catch (err) {
-    res.status(500).json({ error: String(err) });
+    if (!res.headersSent) res.status(err instanceof BackupError ? 413 : 500).json({ error: String(err) });
   }
 });

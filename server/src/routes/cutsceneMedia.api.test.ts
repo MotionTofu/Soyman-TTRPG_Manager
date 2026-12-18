@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
@@ -5,14 +6,14 @@ import fs from "fs";
 import path from "path";
 import { createCutsceneDocument, createCutsceneStep } from "@soyman/shared";
 import { db } from "../db/db";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { cutscenesRouter } from "./cutscenes";
 import { cutsceneFiles, cutscenePng, cutsceneWav } from "../test/cutsceneFiles";
 import { VAULT_ROOT, vaultAbs, vaultRel } from "../services/filesystem";
 
 const app = express(); app.use(express.json()); app.use(attachUser); app.use("/api", cutscenesRouter);
-const gm = signToken({ id: 900011, username: "media-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 900012, username: "media-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 900011, username: "media-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 900012, username: "media-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 const post = (url: string) => request(app).post(`/api${url}`).auth(gm, { type: "bearer" });
 const get = (url: string) => request(app).get(`/api${url}`).auth(gm, { type: "bearer" });
 async function original() {

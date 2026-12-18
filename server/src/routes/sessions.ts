@@ -1,3 +1,4 @@
+import { calendarDay, clockTime, commandKey, currencyTotal } from "@soyman/shared";
 import { Router } from "express";
 import { assertPlayerDisplayOwner, publishSessionDisplay } from "../services/playerDisplay";
 import { CutsceneRequestError } from "../services/cutsceneErrors";
@@ -7,7 +8,7 @@ import { sessionEvents } from "../services/chronicle";
 import { db } from "../db/db";
 import { SESSION_NUMBER_SQL } from "../services/sessionNumber";
 import { syncSessionMentions } from "./sessionNotes";
-import { ensureSubfolder, openInFileExplorer, sessionFolder, toFileUrl } from "../services/filesystem";
+import { ensureSubfolder, openInFileExplorer, sessionFolder, rollbackSessionFolders, toFileUrl } from "../services/filesystem";
 import { sessionEarnings } from "../services/finance";
 import {
   carriedSceneIds,
@@ -31,8 +32,7 @@ function getCampaignFolder(campaignId: number): string {
   const row = db
     .prepare("SELECT folder_path FROM campaigns WHERE id = ?")
     .get(campaignId) as { folder_path: string } | undefined;
-  if (!row) throw new Error("campaign not found");
-  return row.folder_path;
+  return row?.folder_path ?? "";
 }
 
 sessionsRouter.get("/:id", (req, res) => {
@@ -109,47 +109,70 @@ sessionsRouter.post("/", (req, res) => {
       stake_override?: number;
       start_time?: string | null;
     };
-  if (!campaign_id || !date)
-    return res.status(400).json({ error: "campaign_id and date are required" });
+  const key = req.body.command_id;
+  if (!Number.isSafeInteger(campaign_id) || !calendarDay(date) || !clockTime(start_time) ||
+      !commandKey(key) || (stake_override != null && !currencyTotal(stake_override, null))) {
+    return res.status(400).json({ error: "Проверьте кампанию, дату, время, сумму и ключ команды" });
+  }
+  const payload = JSON.stringify([campaign_id, date, status, payment_override, stake_override, start_time]);
+  const created: string[] = [];
+  let committed = false;
+  try {
+    const result = db.transaction(() => {
+      if (key) {
+        const previous = db.prepare("SELECT * FROM meeting_commands WHERE key=?").get(key) as
+          { payload: string; session_id: number } | undefined;
+        if (previous) {
+          const session = db.prepare("SELECT * FROM sessions WHERE id=?").get(previous.session_id);
+          if (!session || previous.payload !== payload) return { code: 409, body: { error: "Команда уже выполнена" } };
+          return { code: 200, body: session };
+        }
+      }
+      const campaign = getCampaignFolder(campaign_id);
+      if (!campaign) return { code: 404, body: { error: "Не найдена папка кампании" } };
+      const folder = sessionFolder(campaign, date, created);
+      const info = db
+        .prepare(
+          `INSERT INTO sessions (campaign_id, date, status, payment_override, stake_override, start_time, folder_path)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`
+        )
+        .run(
+          campaign_id,
+          date,
+          status ?? "planned",
+          payment_override || null,
+          stake_override ?? null,
+          start_time || null,
+          folder
+        );
+      // С прошлой сессии переезжают заготовленные, но НЕ сыгранные сцены:
+      // приготовили шесть, сыграли четыре, две ждут следующего вечера — и
+      // вспоминать, какие именно, Мастеру не приходится.
+      db.prepare(
+        `INSERT OR IGNORE INTO session_planned_scenes (session_id, scene_id)
+         SELECT ?, p.scene_id FROM session_planned_scenes p
+         WHERE p.session_id = (
+           SELECT s.id FROM sessions s
+           WHERE s.campaign_id = ? AND s.id <> ? AND s.archived_at IS NULL
+           ORDER BY s.date DESC, s.id DESC LIMIT 1
+         )
+         AND p.scene_id NOT IN (
+           SELECT j.scene_id FROM session_scenes j WHERE j.session_id = p.session_id
+         )`
+      ).run(info.lastInsertRowid, campaign_id, info.lastInsertRowid);
+      // Бой, перенесённый «в следующую сессию», которой не было (Q24), встаёт сюда.
+      pullPendingBattle(Number(info.lastInsertRowid), campaign_id);
 
-  const campaignFolderPath = getCampaignFolder(campaign_id);
-  const folder = sessionFolder(campaignFolderPath, date);
-
-  const info = db
-    .prepare(
-      `INSERT INTO sessions (campaign_id, date, status, payment_override, stake_override, start_time, folder_path)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .run(
-      campaign_id,
-      date,
-      status ?? "planned",
-      payment_override || null,
-      stake_override ?? null,
-      start_time || null,
-      folder
-    );
-  // С прошлой сессии переезжают заготовленные, но НЕ сыгранные сцены:
-  // приготовили шесть, сыграли четыре, две ждут следующего вечера — и
-  // вспоминать, какие именно, Мастеру не приходится.
-  db.prepare(
-    `INSERT OR IGNORE INTO session_planned_scenes (session_id, scene_id)
-     SELECT ?, p.scene_id FROM session_planned_scenes p
-     WHERE p.session_id = (
-       SELECT s.id FROM sessions s
-       WHERE s.campaign_id = ? AND s.id <> ? AND s.archived_at IS NULL
-       ORDER BY s.date DESC, s.id DESC LIMIT 1
-     )
-     AND p.scene_id NOT IN (
-       SELECT j.scene_id FROM session_scenes j WHERE j.session_id = p.session_id
-     )`
-  ).run(info.lastInsertRowid, campaign_id, info.lastInsertRowid);
-  // Бой, перенесённый «в следующую сессию», которой не было (Q24), встаёт сюда.
-  pullPendingBattle(Number(info.lastInsertRowid), campaign_id);
-
-  res
-    .status(201)
-    .json(db.prepare("SELECT * FROM sessions WHERE id = ?").get(info.lastInsertRowid));
+      if (key) db.prepare("INSERT INTO meeting_commands VALUES (?,?,?)").run(key, payload, info.lastInsertRowid);
+      return { code: 201, body: db.prepare("SELECT * FROM sessions WHERE id=?").get(info.lastInsertRowid) };
+    }).immediate();
+    committed = true;
+    if (result.code === 200) res.locals.replayed = true;
+    return res.status(result.code).json(result.body);
+  } catch (error) {
+    if (!committed) rollbackSessionFolders(created);
+    throw error;
+  }
 });
 
 sessionsRouter.put("/:id", (req, res) => {
@@ -219,8 +242,9 @@ sessionsRouter.put("/:id", (req, res) => {
   // ссылается на неё folder_path; переименование каталога на внешнем или
   // сетевом диске, да ещё с возможно открытыми файлами, стоит дороже, чем
   // расхождение имени с датой.
-  if (date !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return res.status(400).json({ error: "date must be YYYY-MM-DD" });
+  if ((date !== undefined && !calendarDay(date)) || !clockTime(start_time) ||
+      (stake_override != null && !currencyTotal(stake_override, null))) {
+    return res.status(400).json({ error: "Проверьте дату, время и ставку" });
   }
   // Проведённая задним числом посреди боя (Q74) — бой закрывается молча.
   if (status === "held") closeBattleSilently(Number(req.params.id));
@@ -383,6 +407,10 @@ sessionsRouter.put("/:id/attendance", (req, res) => {
       amount_forgiven?: number;
     }[];
   };
+  if (!Array.isArray(attendance) || attendance.some(row => !row ||
+      !currencyTotal(row.amount_paid ?? 0, null) || !currencyTotal(row.amount_forgiven ?? 0, null))) {
+    return res.status(400).json({ error: "Проверьте суммы" });
+  }
   const upsert = db.prepare(
     `INSERT INTO session_attendance (session_id, player_id, attended, amount_paid, amount_forgiven)
      VALUES (@session_id, @player_id, @attended, @amount_paid, @amount_forgiven)

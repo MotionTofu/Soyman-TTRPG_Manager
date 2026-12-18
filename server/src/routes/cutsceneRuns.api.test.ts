@@ -1,3 +1,4 @@
+import { fixtureToken } from "../test/fixtureToken";
 import { beforeEach, describe, expect, it } from "vitest";
 import express from "express";
 import request from "supertest";
@@ -5,7 +6,7 @@ import fs from "node:fs";
 import { createCutsceneDocument, type CutsceneAudioReturnSnapshot, type CutsceneDocument, type CutsceneRetainedMusicSnapshot,
   type CutsceneRunStart, type CutsceneRunState } from "@soyman/shared";
 import { db } from "../db/db";
-import { attachUser, signToken } from "../services/auth";
+import { attachUser } from "../services/auth";
 import { mediaCutscene } from "../test/cutsceneFiles";
 import { createCutscene, saveCutscene } from "../services/cutscenes";
 import { collectCutsceneMedia, accessCutsceneMedia } from "../services/cutsceneMedia";
@@ -17,8 +18,8 @@ import { playerDisplayRouter } from "./playerDisplay";
 
 const app = express(); app.use(express.json()); app.use(attachUser);
 app.use("/api/cutscene-runs", cutsceneRunsRouter); app.use("/api/presentation", playerDisplayRouter);
-const gm = signToken({ id: 92007, username: "run-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
-const player = signToken({ id: 93007, username: "run-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
+const gm = fixtureToken({ id: 92007, username: "run-gm", role: "gm", playerId: null, isAdmin: false, tokenVersion: 0 });
+const player = fixtureToken({ id: 93007, username: "run-player", role: "player", playerId: 42, isAdmin: false, tokenVersion: 0 });
 const api = (method: "get" | "put" | "post", route: string, bearer = gm) => request(app)[method](`/api/cutscene-runs${route}`).auth(bearer, { type: "bearer" });
 const background = () => ({ kind: "queue" as const, queue: [], index: null, positionSeconds: 0, state: "stopped" as const,
   volume: 0.37, repeat: "track" as const, shuffle: true, activePlaylistId: null });

@@ -18,9 +18,11 @@ import { db, initDatabase } from "./db/db";
 // сборка идёт в CommonJS: в ESM импорты поднимаются наверх, и база открылась
 // бы не в том каталоге. Теперь порядок задан вызовами, а не расстановкой
 // импортов, и переезд на ESM его не сломает.
-applyActiveStorageEnv();
-initDatabase();
-import { initVault, isVaultPath, VAULT_ROOT, vaultAbs } from "./services/filesystem";
+import { setVaultRoot, isVaultPath, VAULT_ROOT, vaultAbs } from "./services/filesystem";
+import { installLan } from "./services/lan";
+const active = applyActiveStorageEnv();
+setVaultRoot(active.vaultRoot);
+initDatabase(active.dbDir);
 import { thumbnailOf, THUMB_WIDTHS } from "./services/imageResize";
 import { storagesRouter } from "./routes/storages";
 import { clientJournalRouter } from "./routes/clientJournal";
@@ -108,7 +110,6 @@ import { playerSignalMiddleware } from "./services/playerSignals";
 import { signPath, verifySignedUrl } from "./services/signedUrl";
 import { apiRoleGate } from "./services/playerAccess";
 
-initVault();
 recoverCutscenePurges();
 recoverCutsceneMediaUploads();
 bootstrapGmAccount();
@@ -263,7 +264,21 @@ app.use((req, res, next) => {
             : "1mb";
   return (express.json({ limit }) as unknown as express.RequestHandler)(req, res, next);
 });
+// Не менять глобальные привязки базы и файлов во время незавершённой записи
+// другого запроса (например bcrypt, загрузка вложения или архива).
+let activeWrites = 0;
+app.use("/api", (req, res, next) => {
+  if (["GET","HEAD","OPTIONS"].includes(req.method)) return next();
+  if (activeWrites && /^\/storages\/[^/]+\/activate\/?$/i.test(req.path)) {
+    return res.status(409).json({ error: "Дождитесь завершения записи и повторите переключение" });
+  }
+  activeWrites++;
+  res.once("close", () => { activeWrites--; });
+  next();
+});
 app.use(attachUser);
+export const httpServer = createServer(app);
+installLan(app, httpServer);
 
 // Сигнал «данные кампании изменились» открытым экранам игроков (и Мастеру —
 // на записи игроков): services/campaignSignals.ts. До роутеров, чтобы правило
@@ -583,7 +598,6 @@ app.use((err: Error, req: express.Request, res: express.Response, next: express.
 });
 
 const PORT = process.env.PORT || 3001;
-export const httpServer = createServer(app);
 initRealtime(httpServer);
 
 // Electron (electron/main.js) грузит этот файл через require и ждёт именно
@@ -602,8 +616,9 @@ export const serverReady: Promise<void> = new Promise((resolve, reject) => {
       reject(err);
     }
   });
-  httpServer.listen(PORT, () => {
-    console.log(`RPG manager server listening on http://localhost:${PORT}`);
+  httpServer.listen(Number(PORT), "127.0.0.1", () => {
+    const bound = httpServer.address();
+    console.log("SoyMan слушает 127.0.0.1", typeof bound === "object" ? bound?.port : PORT);
     resolve();
   });
 });
