@@ -191,8 +191,6 @@ export function SearchPanel({ revealed, horizontal, workspace = false, tool = fa
         <div className="side-search-heading-title"><NavIcon name="search" />{titleOf("search", "Поиск")}</div>
         {desktop && !workspace && !horizontal && <kbd aria-label="Клавиша поиска">/</kbd>}
       </div>
-      <div className="work-scope">{isPlayer ? "Доступные мне материалы" :
-        filters.scope ? scopeLabel(filters.scope) + " · " + filters.scope.name : "Все доступные материалы"}</div>
       <div className="row search-input-row">
         <div className="search-input-wrap">
           <input
@@ -234,13 +232,6 @@ export function SearchPanel({ revealed, horizontal, workspace = false, tool = fa
       </div>
       {!isPlayer && filtersOpen && (
         <SearchFilters id={filtersId} value={filters} scopes={scopes} onChange={setFilters} />
-      )}
-      {!query.trim() && !filtersOpen && desktop && !workspace && !liveMatch && !horizontal && !narrow && (
-        <div className="search-guide">
-          <NavIcon name="search" />
-          <strong>Поиск по материалам</strong>
-          <span>{isPlayer ? "Ищите по названию или фразе в доступных вам записях." : "Введите имя, место или фразу из книги. Фильтры сузят поиск до нужного мира или кампании."}</span>
-        </div>
       )}
       <div className="side-search-results">
         {entitySearch.searching && (

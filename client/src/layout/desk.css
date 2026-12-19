@@ -136,9 +136,6 @@
   letter-spacing: .08em;
 }
 .search-heading kbd { font: var(--desk-meta); border: var(--desk-rule); padding: var(--sp-1) var(--sp-3); }
-.search-guide { color: var(--muted); display: grid; gap: var(--sp-3); padding: var(--sp-6) var(--sp-4); }
-.search-guide svg { height: 32px; width: 32px; }
-.search-guide strong { color: var(--ink); }
 .app-shell .side-search .search-input-wrap input { padding-left: var(--sp-4); font: var(--fs-data) var(--font-body); }
 .app-shell .side-search .side-search-toggle { font: var(--desk-label); }
 .app-shell .side-search .search-result {
@@ -471,7 +468,7 @@
 .app-shell[data-role="player"] .month-calendar .day.today { outline: var(--desk-edge); outline-offset: -2px; }
 .app-shell[data-role="player"] .desk-bar .nav-widget-button-cockpit { display: none; }
 
-:root[data-decor="1"] .app-shell :is(.atlas-plate,.search-guide svg) { display: none; }
+:root[data-decor="1"] .app-shell .atlas-plate { display: none; }
 :root[data-decor="1"] .app-shell :is(.set-hero__title,.home-hero2__title,.work-logo,h1,.profile-title) { font-family: var(--font-body); font-weight: bold; }
 :root[data-decor="1"] .app-shell :is(.d-stamp,.sp-stamp) { transform: none; }
 :root[data-decor="1"] .app-shell :is(.d-sheet,.paper-sheet,.d-focal) { outline: none; }
