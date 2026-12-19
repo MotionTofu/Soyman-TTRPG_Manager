@@ -33,6 +33,7 @@ interface Props {
   /** Отключает рост поля в редакторах с собственной прокруткой. */
   autoGrow?: boolean;
   placeholder?: string;
+  ariaLabel?: string;
   defaultSettingId?: number;
   onKeyDown?: (e: KeyboardEvent<HTMLTextAreaElement>) => void;
 }
@@ -57,7 +58,7 @@ function CommittedColorInput({ value, onCommit }: { value: string; onCommit: (co
 
 /** Prose keeps its original string format; table blocks are edited as cells. */
 export const MentionTextarea = memo(function MentionTextarea({ id, value, onChange, insertRequest, onInsertHandled,
-  rows = 5, autoGrow = true, placeholder, defaultSettingId, onKeyDown }: Props) {
+  rows = 5, autoGrow = true, placeholder, ariaLabel, defaultSettingId, onKeyDown }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const cellRef = useRef<HTMLTextAreaElement | null>(null);
@@ -474,7 +475,7 @@ export const MentionTextarea = memo(function MentionTextarea({ id, value, onChan
         onKeyDown={handleKeyDown} onCellChange={(text, el) => cellChange(text, el, { id: block.table.id, row: Number(el.dataset.row), column: Number(el.dataset.column) })} onCellDrop={handleDrop} />
     </div> : <textarea key={`text-${block.key}`} id={index === 0 ? id : undefined} className="rt-prose-input" data-from={block.from} data-to={block.to}
       ref={el => { if (index === 0 && !textareaRef.current) textareaRef.current = el; }} rows={blocks.length === 1 ? rows : 1} value={block.text}
-      placeholder={index === 0 ? placeholder : "Продолжить текст…"} aria-label={index === 0 ? undefined : "Продолжение текста"}
+      placeholder={index === 0 ? placeholder : "Продолжить текст…"} aria-label={index === 0 ? ariaLabel : "Продолжение текста"}
       onFocus={event => rememberText(event.currentTarget)} onSelect={event => rememberText(event.currentTarget)}
       onChange={event => handleChange(event, block.from, block.to)} onKeyDown={handleKeyDown} onDragOver={event => event.preventDefault()} onDrop={handleDrop} />)}</div>
     {query && <MentionPickerModal initialQuery={query.query} defaultSettingId={defaultSettingId} onPick={insertMention} onClose={() => {

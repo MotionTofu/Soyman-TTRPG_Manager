@@ -1,3 +1,4 @@
+import { applyStyle, readStyle } from "./layout/workStyle"
 import { installCutsceneKeyboard } from './cutscenes/keyboard'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -35,6 +36,7 @@ installCutsceneKeyboard()
 // default theme — a single CSS-variable write beats waiting for an effect.
 const themePrefs = loadThemePrefs()
 applyTheme(findTheme(themePrefs.themeId))
+applyStyle(readStyle())
 applyCanvasPaletteVars()
 // Тот же довод: флаг дуотона ставится до первой отрисовки, иначе обложки
 // мигнут исходным цветом перед обработкой.

@@ -20,6 +20,8 @@ export function SessionPassportCard({ session, settingId }: { session: SessionDe
   const values = { ...(session.passport ?? {}), idea_notes: session.idea_notes ?? "" };
   return (
     <PaperFieldsCard
+      key={session.id}
+      draftKey={`passport:${session.id}`}
       label="Паспорт вечера"
       fields={SESSION_PASSPORT_FIELDS}
       values={values}

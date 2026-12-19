@@ -1,5 +1,10 @@
+import { localProfile } from "../localProfile";
+import { useMediaQuery } from "../hooks/useMediaQuery";
+import { WorkTabs } from "./WorkTabs";
+import "./preparation.css";
+import "./desk.css";
 import { CutscenePlayer } from "../components/cutscenes/CutscenePlayer";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { getAuthToken, setAuthToken } from "../api/client";
 import { useEntity, useResource, write } from "../data/hooks";
@@ -21,9 +26,9 @@ import { openSecondWindow, openExternalLink } from "../electronApi";
 import { UnloadTargetsProvider } from "../unloadTargets";
 import { UndoDeleteProvider } from "../hooks/useUndoDelete";
 import { RehearsalStrip } from "../components/SessionLiveControls";
-import { brandLogo, brandMascot } from "../brandLogo";
+import { brandMascot } from "../brandLogo";
 import { useRailTip } from "./RailTip";
-import { loadSideLayout, SIDE_NARROW_EVENT } from "./sideLayout";
+import { panelNarrow, loadSideLayout, SIDE_NARROW_EVENT } from "./sideLayout";
 import { ExternalLinkConfirmModal, BOOSTY_URL } from "../components/ExternalLinkConfirmModal";
 import { Breadcrumbs } from "../components/Breadcrumbs";
 import { useCutsceneCrumbs } from "./useCutsceneCrumbs";
@@ -387,6 +392,7 @@ const CRUMB_LABEL: Record<string, string> = {
   read: "Читалка",
   canvas: "Холст",
   graph: "Связи",
+  world: "Миры",
   maps: "Редактор карт",
   storages: "Настройки",
   health: "Здоровье",
@@ -530,6 +536,13 @@ export function AppShell() {
   const workbookCrumbs = useWorkbookCrumbs(pathname);
   const cutsceneCrumbs = useCutsceneCrumbs(pathname, gm);
   const mode = workspaceMode(pathname, user?.role);
+  const tool = gm && (/^\/(graph|workbooks)\//.test(pathname) || (pathname === "/canvas" && !!search));
+  // Широкие реестры временно используют боковую панель инструментов.
+  // Переход по прямой ссылке не меняет предпочтение для остальных страниц.
+  const toolPanel = tool || (/^\/settings\/\d+\/?$/.test(pathname) &&
+    ["География", "Хроника", "Население"].includes(new URLSearchParams(search).get("tab") ?? ""));
+  const surface = tool || /^(\/maps(?:\/|$)|\/sessions\/\d+\/live)/.test(pathname) ? "tool"
+    : /^\/(?:$|(?:settings|locations|campaigns|sessions|beings|adventures|artifacts|communities)\/\d+\/?$)/.test(pathname) ? "folio" : "desk";
   const isPdfReader = !isPlayer && /^\/resources\/[^/]+\/read\/?$/.test(pathname);
   const isMarkdownReader = !isPlayer && /^\/resources\/[^/]+\/markdown-file\/?$/.test(pathname);
   const isLivePult = mode === "session";
@@ -575,19 +588,38 @@ export function AppShell() {
   // off-canvas drawers (see index.css) instead of permanent grid columns —
   // these two toggle them. Desktop-width layouts ignore this state (no
   // toggle button renders there, and .open has no effect on a static column).
+  const drawer = useMediaQuery("(max-width: 860px)");
   const [navOpen, setNavOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  useEffect(() => { setNavOpen(false); setSearchOpen(false); }, [pathname]);
+  useEffect(() => { setNavOpen(false); setSearchOpen(false); }, [pathname, search]);
   useEffect(() => isMapWorkspace ? onMapSearchRequest(() => setSearchOpen(true)) : undefined, [isMapWorkspace]);
   useEffect(() => {
-    if (!isMapWorkspace || !searchOpen) return;
+    if ((!drawer && !isMapWorkspace) || (!navOpen && !searchOpen)) return;
     const previous = document.activeElement as HTMLElement | null;
-    document.querySelector<HTMLInputElement>("#search-panel input")?.focus();
-    return () => { if (previous?.isConnected) previous.focus(); };
-  }, [isMapWorkspace, searchOpen]);
+    const panel = document.querySelector<HTMLElement>(searchOpen ? "#search-panel" : "#app-nav");
+    const frame = requestAnimationFrame(() => {
+      const field = panel?.querySelector<HTMLElement>(searchOpen ? ".search-input-wrap input" : "a");
+      (field ?? panel?.querySelector<HTMLElement>("button"))?.focus();
+    });
+    function cycle(e: KeyboardEvent) {
+      if (e.key !== "Tab" || !panel || !panel.contains(document.activeElement)) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>("a[href],button:enabled,input:enabled,select:enabled,textarea:enabled,[tabindex='0']"))
+        .filter(el => el.getClientRects().length && el.tabIndex >= 0);
+      if (document.activeElement === items[e.shiftKey ? 0 : items.length - 1]) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0]?.focus();
+      }
+    }
+    document.addEventListener("keydown", cycle);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener("keydown", cycle);
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, [drawer, isMapWorkspace, searchOpen, navOpen]);
   useEffect(() => {
-    if (!isMapWorkspace) return;
+    if (!isMapWorkspace && !drawer) return;
     const onKey = (event: KeyboardEvent) => {
       const active = document.activeElement as HTMLElement | null;
       if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey ||
@@ -599,7 +631,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isMapWorkspace]);
+  }, [isMapWorkspace, drawer]);
 
   const navigate = useNavigate();
   const cockpitId = useNearestSessionCockpitId();
@@ -653,15 +685,20 @@ export function AppShell() {
   const [panelsHidden, setPanelsHidden] = useState(false);
   // Узкое меню — только значки, подпись язычком (гриллинг 2026-10-23, Q13–Q15).
   // По умолчанию развёрнуто: новичку нужны подписи. Удобство одного места.
-  const [navNarrow, setNavNarrow] = useState(() => {
-    try { return localStorage.getItem("navNarrow") === "1"; } catch { return false; }
+  const [rails, setRails] = useState(() => {
+    try {
+      return {
+        desk: localStorage.getItem("soyman:nav:desk:" + localProfile) === "1",
+        tool: localStorage.getItem("soyman:nav:tool:" + localProfile) !== "0",
+      };
+    } catch { return { desk: false, tool: true }; }
   });
-  function toggleNavNarrow() {
-    setNavNarrow((v) => {
-      try { localStorage.setItem("navNarrow", v ? "0" : "1"); } catch { /* приватный режим */ }
-      return !v;
-    });
-  }
+  const railKey = tool ? "tool" : "desk";
+  const navNarrow = rails[railKey];
+  const setLeft = useCallback((value: boolean) => {
+    try { localStorage.setItem("soyman:nav:" + railKey + ":" + localProfile, value ? "1" : "0"); } catch { /* только это окно */ }
+    setRails(prev => ({ ...prev, [railKey]: value }));
+  }, [railKey]);
   const navTip = useRailTip(navNarrow, "right");
 
   // Глобальные хоткеи — независимы от раскладки (code + key).
@@ -669,14 +706,11 @@ export function AppShell() {
   // до значков; у Пульта и карт узкого вида нет (Q12′) — там они прячутся целиком.
   useEffect(() => {
     const narrowable = !isLivePult && !isMapWorkspace;
-    const setLeft = (value: boolean) => {
-      try { localStorage.setItem("navNarrow", value ? "1" : "0"); } catch { /* приватный режим */ }
-      setNavNarrow(value);
-    };
+
     // Обе разом: если хоть одна развёрнута — свернуть обе, иначе развернуть.
     // Правая хранит флаг сама (sideLayout), её состояние читаем оттуда.
     const toggleBoth = () => {
-      const narrow = !(navNarrow && loadSideLayout().narrow);
+      const narrow = !(navNarrow && panelNarrow(loadSideLayout(), toolPanel));
       setLeft(narrow);
       window.dispatchEvent(new CustomEvent(SIDE_NARROW_EVENT, { detail: narrow }));
     };
@@ -715,7 +749,7 @@ export function AppShell() {
     };
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true } as any);
-  }, [isMapWorkspace, isLivePult, navNarrow]);
+  }, [isMapWorkspace, isLivePult, navNarrow, toolPanel, setLeft]);
 
   // Alt+F1 — на главную, Alt+F2 — показать/скрыть нижний плеер, Alt+F3 — свернуть/развернуть все <details>
   useEffect(() => {
@@ -769,12 +803,13 @@ export function AppShell() {
         страницей, уходил вместе с ней. */}
     <UndoDeleteProvider>
     <MapWorkspaceContext.Provider value={isMapWorkspace ? { rail: mapRail, placement: mapPlacement, setPlacement: setMapPlacement } : null}>
-    <div className={`app-shell${isPdfReader ? " app-shell-pdf" : ""}${isMarkdownReader ? " app-shell-markdown" : ""}${isLivePult ? " app-shell-live" : ""}${isMapWorkspace ? " app-shell-maps" : ""}${panelsHidden && (isLivePult || isMapWorkspace) ? " app-shell-panels-hidden" : ""}`} data-workspace={mode}>
+    <div className={`app-shell${isPdfReader ? " app-shell-pdf" : ""}${isMarkdownReader ? " app-shell-markdown" : ""}${isLivePult ? " app-shell-live" : ""}${isMapWorkspace ? " app-shell-maps" : ""}${panelsHidden && (isLivePult || isMapWorkspace) ? " app-shell-panels-hidden" : ""}`} data-workspace={mode} data-role={user?.role} data-surface={surface}>
       <div className="mobile-topbar">
         <button className="mobile-topbar-button" onClick={() => setNavOpen(true)} aria-label="Меню" aria-expanded={navOpen} aria-controls="app-nav">
           <NavIcon name="menu" />
         </button>
-        <img src={brandLogo} alt="SoyMan" className="mobile-topbar-logo" />
+        <img src={brandMascot} alt="SoyMan" className="mobile-topbar-logo" />
+        {gm && drawer && !isMapWorkspace && <WorkTabs />}
         {/* Плеер toggle used to live here too — it's now one of the bottom
             nav's own buttons (see bottomNavItems above), so this row is just
             search. */}
@@ -799,9 +834,9 @@ export function AppShell() {
       {isMapWorkspace ? (
         <MapWorkspaceRail returnTo={returnTo.current} setRail={setMapRail} searchOpen={searchOpen} onSearch={() => setSearchOpen((open) => !open)} />
       ) : isLivePult ? (
-        <PreviewDock open={navOpen} />
+        <PreviewDock open={navOpen} inert={drawer && !navOpen} />
       ) : userLoading ? (
-        <nav id="app-nav" className={`app-nav${navOpen ? " open" : ""}`} aria-busy="true" aria-label="Загрузка навигации">
+        <nav id="app-nav" inert={drawer && !navOpen} className={`app-nav${navOpen ? " open" : ""}`} aria-busy="true" aria-label="Загрузка навигации">
           <div className="brand-logo" style={{ height: 48, background: "var(--bg-elevated)", borderRadius: "var(--card-radius)", opacity: 0.5 }} />
           <div className="stack" style={{ gap: 6, marginTop: 12 }}>
             <div className="card" style={{ height: 36, opacity: 0.35 }} />
@@ -812,9 +847,9 @@ export function AppShell() {
           </div>
         </nav>
       ) : (
-        <nav id="app-nav" className={`app-nav${navOpen ? " open" : ""}${navNarrow ? " is-narrow" : ""}`} {...navTip.handlers}>
+        <nav id="app-nav" inert={drawer && !navOpen} className={`app-nav${navOpen ? " open" : ""}${navNarrow ? " is-narrow" : ""}`} {...navTip.handlers}>
           <ParticleField count={2} className="header-particles" />
-          <img src={brandLogo} alt="SoyMan — TTRPG Manager" className="brand-logo" />
+          <span className="brand-logo work-logo"><img src={brandMascot} alt="" /><span>SoyMan<small>{isPlayer ? "Игрок" : "Мастер"}</small></span></span>
           <img src={brandMascot} alt="SoyMan" className="brand-mascot" />
           {navItems.map((item) => {
             const key = item.to?.replace(/^\//, "") ?? "";
@@ -828,6 +863,7 @@ export function AppShell() {
             return (
               <NavLink
                 key={item.to}
+                data-group={item.to === "/canvas" || item.to === "/mastering" || undefined}
                 to={item.to!}
                 end={item.end}
                 className={({ isActive }) => [isActive ? "active" : "", isEmpty && !isActive ? "nav-empty" : ""].filter(Boolean).join(" ")}
@@ -878,7 +914,7 @@ export function AppShell() {
             <button
               type="button"
               className="nav-bottom-button nav-narrow-toggle"
-              onClick={toggleNavNarrow}
+              onClick={() => setLeft(!navNarrow)}
               aria-pressed={navNarrow}
               data-tip="Развернуть меню"
             >
@@ -889,8 +925,14 @@ export function AppShell() {
           {navTip.node}
         </nav>
       )}
-      <main className={`app-content${userLoading ? "" : isPlayer ? "" : " has-player"}`}>
+      <main tabIndex={-1} className={`app-content${userLoading ? "" : isPlayer ? "" : " has-player"}`}>
         {!userLoading && !isPlayer && <RehearsalStrip />}
+        {!drawer && !isMapWorkspace && !isPdfReader && !isMarkdownReader && (
+          <div className="desk-bar">
+            {gm && <WorkTabs />}
+            <NavWidget />
+          </div>
+        )}
         {/* У листа персонажа своя полноэкранная полоса, у редактора карты —
             крошки с названием карты. Общие крошки там дублировали бы шапку. */}
         {!userLoading &&
@@ -917,12 +959,15 @@ export function AppShell() {
         )}
         {user && <Outlet />}
       </main>
-      <div id="search-panel" className={`search-panel-slot${searchOpen ? " open" : ""}`}>
+      <div id="search-panel" inert={drawer && !searchOpen && !isMapWorkspace} className={`search-panel-slot${searchOpen ? " open" : ""}`}>
+        {drawer && searchOpen && !isMapWorkspace && <button className="work-close" onClick={() => setSearchOpen(false)}>Закрыть поиск</button>}
         {isMapWorkspace && <button type="button" className="map-workspace-search-tab" aria-controls="search-panel" aria-expanded={false} onClick={() => setSearchOpen(true)}>Поиск и мешок</button>}
         {isMapWorkspace && <button type="button" className="map-workspace-search-close" aria-label="Закрыть поиск и мешок" onClick={() => setSearchOpen(false)}><NavIcon name="close" /></button>}
-        <SearchPanel workspace={isMapWorkspace} onNavigate={() => setSearchOpen(false)} />
+        <SearchPanel tool={toolPanel} revealed={searchOpen} workspace={isMapWorkspace} onNavigate={() => {
+          setSearchOpen(false);
+          requestAnimationFrame(() => document.querySelector<HTMLElement>("main.app-content")?.focus({ preventScroll: true }));
+        }} />
       </div>
-      {!isPdfReader && !isMarkdownReader && <NavWidget />}
       {/* Players never had a reason to control music — only the GM runs the
           session soundtrack. The full bar is desktop-only (hidden on mobile
           via CSS, see index.css); mobile gets MiniPlayerBar below instead —

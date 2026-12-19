@@ -1,3 +1,4 @@
+import { useViewField } from "../../hooks/useViewField";
 import { useMemo, useState, type ReactNode } from "react";
 import { useResource } from "../../data/hooks";
 import { settingPaths } from "../../data/settingEntities";
@@ -45,8 +46,8 @@ export function GeographyRegistry({
   const state = useResource<SettingLocation[]>(settingPaths.inSetting("location", settingId));
   const locations = state.data ?? NO_LOCATIONS;
   const counts = useResource<Record<string, number>>(`/setting-locations/inhabitant-counts?setting_id=${settingId}`).data ?? {};
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<Filter>("all");
+  const [query, setQuery] = useViewField<string>(`geography:${settingId}:query`, "");
+  const [filter, setFilter] = useViewField<Filter>(`geography:${settingId}:filter`, "all");
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [full, setFull] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<number | null>(null);
@@ -159,6 +160,7 @@ export function GeographyRegistry({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && setQuery("")}
         />
+        {narrowing && <button type="button" className="d-btn" onClick={() => { setQuery(""); setFilter("all"); }}>Сбросить отбор</button>}
         <span className="population__spacer" />
         <button
           type="button"

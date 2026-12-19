@@ -266,6 +266,18 @@ describe("перетаскивание в графе связей", () => {
     } finally { vi.useRealTimers(); }
   });
 
+  it("при переходе из списка сохраняет в кадре оба конца единственной связи", () => {
+    mocks.simulate.mockImplementation(() => new Map([
+      ["being:1", { x: 225, y: 320, vx: 0, vy: 0 }],
+      ["being:2", { x: 675, y: 320, vx: 0, vy: 0 }],
+    ]));
+    const view = mount();
+    fireEvent.click(view.container.querySelector(".rg-node-list button")!);
+    const found = mocks.draw.mock.lastCall![0] as DrawInput;
+    expect(found.focusedKey).toBe("being:1");
+    expect(450 * found.zoom * found.fitScale + found.panX).toBeCloseTo(450);
+  });
+
   it("оставляет граф приключений в ярусах при сохранённом выборе колец для миров", () => {
     localStorage.setItem("rpgManagerGraphLayoutMode:world", "concentric");
     const view = mount(true);

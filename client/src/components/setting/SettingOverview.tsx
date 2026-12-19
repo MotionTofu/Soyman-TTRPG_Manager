@@ -1,3 +1,4 @@
+import { AtlasPlate } from "../AtlasPlate";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAction, useResource, write } from "../../data/hooks";
@@ -191,6 +192,7 @@ export function SettingOverview({
           </div>
         </div>
         <figure className={`set-hero__cover${coverSrc ? "" : " is-empty"}`}>
+          {!coverSrc && <AtlasPlate />}
           {coverSrc && <img src={coverSrc} alt={`Обложка: ${setting.name}`} />}
           <button type="button" className="set-hero__chg" onClick={onGallery}>
             {coverSrc ? "Обложка · из галереи" : "Обложка — в «Галерее»"}

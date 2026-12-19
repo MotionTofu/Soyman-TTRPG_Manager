@@ -1,3 +1,5 @@
+import { addToBag } from "../bag";
+import { useViewField } from "../hooks/useViewField";
 import { useState } from "react";
 import { getAuthToken } from "../api/client";
 import { useResource, write } from "../data/hooks";
@@ -9,7 +11,7 @@ type Card = {
 };
 
 export function ResourceCatalog() {
-  const [query, search] = useState("");
+  const [query, search] = useViewField<string>("catalog:query", "");
   const [page, go] = useState(0);
   const [expanded, expand] = useState(false);
   const [path, setPath] = useState("");
@@ -67,6 +69,10 @@ export function ResourceCatalog() {
       <strong>{card.name} · №{card.id}{card.primary_id && " → №" + card.primary_id}</strong>
       <span>{labels[card.kind]} · {[card.label,card.member].filter(Boolean).join(" / ")} {card.kind!=="link" && (card.available?"Доступен":"Оригинал недоступен")}</span>
       <div className="media-chips">
+        {card.available && <button className="d-btn" aria-label={"В мешок · " + card.name} onClick={() => {
+          const result = addToBag({ type: "resource", id: card.id, title: card.name });
+          report({ ok: "В мешке · " + card.name, duplicate: "Уже в мешке", full: "Мешок заполнен", invalid: "Не удалось добавить карточку" }[result]);
+        }}>В мешок</button>}
         {card.available && (card.url || card.source) && <button className="d-btn" disabled={busy} onClick={()=>void act(async()=>{
           const response=await fetch(card.url || "/api/catalog/"+card.id+"/file",{headers:{Authorization:"Bearer "+getAuthToken()}});
           if(!response.ok) throw Error("Оригинал изменился или недоступен");

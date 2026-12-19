@@ -66,7 +66,6 @@ import { ChronicleMonthStrip } from "../components/chronicle/ChronicleMonthStrip
 import { seasonAt, timeTone, type TimeTone } from "../components/chronicle/time";
 import { importSettingFile } from "../components/setting/importSetting";
 import { plural } from "../sceneKinds";
-import { loadSideLayout, SIDE_NARROW_EVENT } from "../layout/sideLayout";
 import type { InstanceSummary } from "../components/workbooks/model";
 import "./setting-profile.css";
 import "./setting-d.css";
@@ -134,19 +133,6 @@ export function SettingDetailPage() {
   // заливаются сразу по выбору файла — не откладываются до «Сохранить» рядом с
   // именем, как было раньше.
   const [tab, selectTab] = useTabState(TABS, "Обзор", TAB_ALIASES);
-  // Хронике (ось и полоса месяцев) нужна ширина — правая панель приложения
-  // свёрнута, пока вкладка открыта; уходя, возвращаем как было.
-  const wideTab = tab === "Хроника" || tab === "География" || tab === "Население";
-  useEffect(() => {
-    if (!wideTab || loadSideLayout().narrow) return;
-    // Такт отсрочки: при открытии страницы сразу на Хронике панель ещё не
-    // подписалась на событие.
-    const t = setTimeout(() => window.dispatchEvent(new CustomEvent(SIDE_NARROW_EVENT, { detail: true })));
-    return () => {
-      clearTimeout(t);
-      window.dispatchEvent(new CustomEvent(SIDE_NARROW_EVENT, { detail: false }));
-    };
-  }, [wideTab]);
   const [showExport, setShowExport] = useState(false);
   // Редкие действия «Обзора» переехали под «…» (Q2): окна по пунктам меню.
   const [dialog, setDialog] = useState<"name" | "groups" | "links" | null>(null);

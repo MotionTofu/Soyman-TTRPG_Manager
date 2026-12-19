@@ -1,3 +1,4 @@
+import { WorkStyleSettings } from "../layout/WorkStyleSettings";
 import { ProfileAccess } from "../components/ProfileAccess";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -738,6 +739,7 @@ export function StoragesSettingsPage() {
             </div>
           </details>
 
+          <WorkStyleSettings />
           <details className="card res-group" open={themesOpen} onToggle={(e) => { const o = (e.currentTarget as HTMLDetailsElement).open; setThemesOpen(o); saveSectionOpen("themes", o); }}>
             <summary className="res-group__band">
               <span className="res-group__title">Темы</span>

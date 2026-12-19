@@ -1,3 +1,4 @@
+import { LocalDraft } from "../DraftNotice";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useConfirm } from "../../hooks/useConfirm";
@@ -48,6 +49,7 @@ function useContentBounds(): CSSProperties {
 
 export function SheetOverlay({ docKey, caption, value, onSave, onClose, initialMode, defaultSettingId, editorToolbar = false }: Props) {
   const draftKey = `sheet:${docKey}`;
+  const [stored, setStored] = useState(true);
   const [saved, setSaved] = useState(value);
   const [draft, setDraftState] = useState(() => loadFieldDraft(draftKey) ?? value);
   const [mode, setMode] = useState<SheetMode>(() => (loadFieldDraft(draftKey) != null && initialMode === "reading" ? "hybrid" : initialMode));
@@ -65,7 +67,7 @@ export function SheetOverlay({ docKey, caption, value, onSave, onClose, initialM
   function setDraft(next: string) {
     setDraftState(next);
     if (next === saved) clearFieldDraft(draftKey);
-    else saveFieldDraft(draftKey, next);
+    else setStored(saveFieldDraft(draftKey, next));
   }
 
   async function save(): Promise<boolean> {
@@ -75,7 +77,7 @@ export function SheetOverlay({ docKey, caption, value, onSave, onClose, initialM
     try {
       await onSave(draft);
       setSaved(draft);
-      clearFieldDraft(draftKey);
+      clearFieldDraft(draftKey, draft);
       restored.current = false;
       return true;
     } catch (e) {
@@ -124,7 +126,7 @@ export function SheetOverlay({ docKey, caption, value, onSave, onClose, initialM
         </>}
         notice={<>
           <p className="sheet-caption">{caption}</p>
-          {restored.current && dirty && <p className="sheet-caption" role="status">Черновик восстановлен — он не сохранён, пока не нажать ✓.</p>}
+          {dirty && <LocalDraft stored={stored} restored={restored.current} />}
           {error && <p role="alert" className="sheet-caption">{error}</p>}
         </>}>
         {editing

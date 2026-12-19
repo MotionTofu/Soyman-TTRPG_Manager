@@ -1,3 +1,4 @@
+import { localProfile } from "./localProfile";
 // Theme registry + application logic for SoyMan_ttrpg.
 //
 // Every theme is a flat map of CSS custom properties. `applyTheme()` writes
@@ -264,7 +265,7 @@ export const BUILTIN_THEMES: Theme[] = [LIGHT_THEME, DARK_THEME];
 export const DEFAULT_THEME_ID = "light";
 
 // ---------- persistence + application ----------
-const STORAGE_KEY = "rpgManagerTheme";
+const STORAGE_KEY = localProfile ? "rpgManagerTheme:" + localProfile : "rpgManagerTheme";
 
 export interface StoredThemePrefs {
   themeId: string;
@@ -288,7 +289,7 @@ export function migrateThemeId(themeId: unknown, customThemes: unknown): string 
 
 export function loadThemePrefs(): StoredThemePrefs {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem("rpgManagerTheme");
     if (raw) {
       const parsed = JSON.parse(raw) as { themeId?: unknown; customThemes?: unknown } | null;
       return { themeId: migrateThemeId(parsed?.themeId, parsed?.customThemes) };

@@ -34,7 +34,7 @@ export const ACCEPT_TYPES = ["being", "character", "location", "artifact", "reso
 // off-canvas ".open" class the regular <nav class="app-nav"> gets — without
 // it, this nav's own hamburger button on mobile is a dead button (the drawer
 // stays translated off-screen since nothing ever adds "open" to it).
-export function PreviewDock({ open }: { open?: boolean }) {
+export function PreviewDock({ open, inert }: { open?: boolean; inert?: boolean }) {
   const cards = usePreviewDockCards();
   const [dragOver, setDragOver] = useState(false);
   // Свёрнутые карточки. Колонка одна, а карточек Мастер держит несколько:
@@ -97,7 +97,7 @@ export function PreviewDock({ open }: { open?: boolean }) {
   }
 
   return (
-    <nav
+    <nav id="app-nav" inert={inert} tabIndex={-1}
       className={`app-nav preview-dock${open ? " open" : ""}${dragOver ? " drag-over" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();

@@ -1,3 +1,5 @@
+import { AtlasPlate } from "../AtlasPlate";
+import { useLocalDraft } from "../LocalDraft";
 import { useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { TYPE_COLORS } from "../../graphTypes";
@@ -45,7 +47,7 @@ export function ProfileHero({ type, typeLabel, name, subtype, createdAt, labels,
       {children}
     </div>
     {cover ?? <button type="button" className={`profile-cover${image ? "" : " profile-cover--ph"}`} onClick={onGallery} aria-label={coverLabel ?? (onGallery ? (type.endsWith("_event") ? "Сменить картинку события" : "Открыть галерею") : "Картинка не задана")} disabled={!onGallery}>
-      {image ? <img src={image} alt={name} /> : <ProfileTypeGlyph type={type} />}
+      {image ? <img src={image} alt={name} /> : type === "location" ? <AtlasPlate /> : <ProfileTypeGlyph type={type} />}
       {onGallery && !coverLabel && !type.endsWith("_event") && <span className="profile-cover__from">Из галереи</span>}
       <span className="profile-cover__caption">{coverLabel ?? (type.endsWith("_event") ? "Картинка события · щелчок — сменить" : <>{type === "being" ? "Портрет" : "Картинка"}{onGallery ? " · открыть галерею" : " · не задана"}</>)}</span>
     </button>}
@@ -60,16 +62,17 @@ export function ProfileBlock({ title, count, actions, children, focal = false }:
 }
 
 /** Только профили Мастера: общий EditableTextCard и вид игрока остаются прежними. */
-export function ProfileText({ title, value, onSave, emptyLabel, help, rows = 5, defaultSettingId, children, fields, onSaveFields, focal = false, searchField }: ComponentProps<typeof EditableTextCard> & { focal?: boolean; searchField?: string }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
+export function ProfileText({ draftKey, title, value, onSave, emptyLabel, help, rows = 5, defaultSettingId, children, fields, onSaveFields, focal = false, searchField }: ComponentProps<typeof EditableTextCard> & { focal?: boolean; searchField?: string }) {
+  const local = useLocalDraft(draftKey, { text: value });
+  const [editing, setEditing] = useState(!!local.initial);
+  const [draft, setDraft] = useState(local.initial?.text ?? value);
   const [values, setValues] = useState(() => toFieldValues(fields ?? []));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const start = () => { setDraft(value); setValues(toFieldValues(fields ?? [])); setError(""); setEditing(true); };
   async function save() {
     setSaving(true); setError("");
-    try { if (onSaveFields) await onSaveFields(values); await onSave(draft); setEditing(false); }
+    try { if (onSaveFields) await onSaveFields(values); await onSave(draft); local.clear(); setEditing(false); }
     catch (e) { setError(e instanceof Error ? e.message : "Не сохранилось"); }
     finally { setSaving(false); }
   }
@@ -77,9 +80,10 @@ export function ProfileText({ title, value, onSave, emptyLabel, help, rows = 5, 
     {editing ? <div className="stack">
       {help && <span className="muted">{help}</span>}
       {!!fields?.length && <EntityFieldInputs fields={fields} values={values} onChange={(key, v) => setValues((prev) => ({ ...prev, [key]: v }))} />}
-      <MentionTextarea value={draft} onChange={setDraft} rows={rows} defaultSettingId={defaultSettingId} />
+      {local.notice}
+      <div inert={saving}><MentionTextarea ariaLabel={title} value={draft} onChange={text => { setDraft(text); local.write({ text }); }} rows={rows} defaultSettingId={defaultSettingId} /></div>
       {error && <span role="alert">{error}</span>}
-      <div className="row"><button type="button" className="d-btn" onClick={save} disabled={saving}>Сохранить</button><button type="button" className="d-btn d-btn--ghost" onClick={() => setEditing(false)} disabled={saving}>Отмена</button></div>
+      <div className="row"><button type="button" className="d-btn" onClick={save} disabled={saving || local.conflict}>Сохранить</button><button type="button" className="d-btn d-btn--ghost" onClick={() => { local.clear(); setEditing(false); }} disabled={saving}>Отмена</button></div>
     </div> : value ? <div className="profile-prose" data-scene-search={searchField}><MentionText text={value} /></div> : <div className="profile-invitation"><NavIcon name="edit" /><span>{emptyLabel ?? `Добавьте ${title.toLocaleLowerCase()}.`}</span><button type="button" className="d-btn d-btn--sm" onClick={start}>+ {title}</button></div>}
     {children}
   </ProfileBlock>;

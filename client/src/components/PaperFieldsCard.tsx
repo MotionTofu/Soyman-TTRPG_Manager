@@ -1,3 +1,4 @@
+import { useLocalDraft } from "./LocalDraft";
 import { useState, type ReactNode } from "react";
 import { MentionText } from "./mentions/MentionText";
 import { MentionTextarea } from "./mentions/MentionTextarea";
@@ -13,6 +14,7 @@ export type PaperField = { key: string; label: string; hint?: string };
  * «За столом» существа и предмета. Пустые значения в просмотре не видны.
  */
 export function PaperFieldsCard({
+  draftKey,
   label,
   fields,
   values,
@@ -25,6 +27,7 @@ export function PaperFieldsCard({
   mentionSettingId,
   externalHeading = false,
 }: {
+  draftKey?: string;
   label: string;
   fields: readonly PaperField[];
   values: Record<string, string>;
@@ -45,8 +48,15 @@ export function PaperFieldsCard({
   externalHeading?: boolean;
 }) {
   const mentions = mentionSettingId !== undefined;
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<Record<string, string>>({});
+  const source = Object.fromEntries(fields.map(f => [f.key, values[f.key] ?? ""]));
+  const local = useLocalDraft(draftKey, source);
+  const [editing, setEditing] = useState(!!local.initial);
+  const [draft, setDraft] = useState<Record<string, string>>(local.initial ?? {});
+  function change(key: string, value: string) {
+    const next = { ...draft, [key]: value };
+    setDraft(next);
+    local.write(next);
+  }
   const [saving, setSaving] = useState(false);
   const filled = fields.filter((f) => values[f.key]?.trim());
 
@@ -58,6 +68,7 @@ export function PaperFieldsCard({
     setSaving(true);
     try {
       await onSave(draft);
+      local.clear();
       setEditing(false);
     } catch {
       // Плашку показал слой; набранное остаётся.
@@ -73,7 +84,8 @@ export function PaperFieldsCard({
       <div className="creature-card-editor is-inline">
         <div className="card stack">
           {!externalHeading && <span className="editable-card-field-label">{label}</span>}
-          <div className="scene-head__grid">
+          {local.notice}
+          <div className="scene-head__grid" inert={saving}>
             {fields.map((f) => (
               <label key={f.key} className="stack editable-card-field">
                 <span>{f.label}{externalHeading ? ":" : ""}</span>
@@ -83,24 +95,25 @@ export function PaperFieldsCard({
                     value={draft[f.key] ?? ""}
                     placeholder={f.hint}
                     defaultSettingId={mentionSettingId ?? undefined}
-                    onChange={(v) => setDraft((d) => ({ ...d, [f.key]: v }))}
+                    ariaLabel={f.label}
+                    onChange={(v) => change(f.key, v)}
                   />
                 ) : (
                   <textarea
                     rows={2}
                     value={draft[f.key] ?? ""}
                     placeholder={f.hint}
-                    onChange={(e) => setDraft({ ...draft, [f.key]: e.target.value })}
+                    onChange={(e) => change(f.key, e.target.value)}
                   />
                 )}
               </label>
             ))}
           </div>
           <div className="row">
-            <button type="button" className="primary" onClick={submit} disabled={saving}>
+            <button type="button" className="primary" onClick={submit} disabled={saving || local.conflict}>
               Сохранить
             </button>
-            <button type="button" onClick={() => setEditing(false)} disabled={saving}>
+            <button type="button" onClick={() => { local.clear(); setEditing(false); }} disabled={saving}>
               Отмена
             </button>
           </div>

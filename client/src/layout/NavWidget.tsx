@@ -1,3 +1,4 @@
+import { reducedMotion } from "./workStyle";
 import { useLocation, useNavigate } from "react-router-dom";
 import { NavIcon } from "../components/NavIcons";
 import { useNavWidgetPrefs } from "../navWidgetPrefs";
@@ -17,11 +18,11 @@ export function NavWidget() {
   const cockpitId = useNearestSessionCockpitId();
 
   function scrollTop() {
-    document.querySelector(".app-content")?.scrollTo({ top: 0, behavior: "smooth" });
+    document.querySelector(".app-content")?.scrollTo({ top: 0, behavior: reducedMotion() ? "instant" : "smooth" });
   }
   function scrollBottom() {
     const el = document.querySelector(".app-content");
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion() ? "instant" : "smooth" });
   }
   function goBack() {
     // Прямой заход по ссылке — history пуст, navigate(-1) ничего не делает.
@@ -98,6 +99,7 @@ export function NavWidget() {
             className={`nav-widget-button${it.className ? ` ${it.className}` : ""}`}
             onClick={it.onClick}
             disabled={it.disabled}
+            aria-label={it.label}
             title={it.title ?? it.label}
           >
             <NavIcon name={it.icon} />

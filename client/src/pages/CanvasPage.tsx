@@ -1,3 +1,5 @@
+import { ViewportControls } from "../components/ViewportControls";
+import { reducedMotion } from "../layout/workStyle";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { TypeGlyph } from "../components/TypeGlyph";
@@ -1499,13 +1501,13 @@ function fitWhenMeasured(
   const flowNodes = inst?.getNodes() ?? [];
   const ready = inst && flowNodes.length > 0 && flowNodes.every((n) => n.hidden || !!n.measured?.width);
   if (ready) {
-    inst.fitView({ padding: 0.2, duration: 300 });
+    inst.fitView({ padding: 0.2, duration: reducedMotion() ? 0 : 300 });
     return;
   }
   // Потолок — полсекунды: если что-то пошло не так, лучше неточный вид,
   // чем вечный таймер.
   if (tries >= 20) {
-    inst?.fitView({ padding: 0.2, duration: 300 });
+    inst?.fitView({ padding: 0.2, duration: reducedMotion() ? 0 : 300 });
     return;
   }
   setTimeout(() => fitWhenMeasured(ref, tries + 1), 25);
@@ -3529,7 +3531,7 @@ export function CanvasPage() {
 
   const filteredSearch = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return [] as Node<CanvasNodeData>[];
+    if (!q) return nodes;
     return nodes.filter((n) => {
       const d = n.data as Record<string, unknown>;
       const name = String((d.name as string) ?? (d.title as string) ?? (d.what as string) ?? "");
@@ -5517,7 +5519,7 @@ export function CanvasPage() {
   /** Найденное поиском — в центр экрана и в панель свойств. */
   const focusFound = useCallback(
     (n: Node<CanvasNodeData>) => {
-      flowRef.current?.fitView({ nodes: [n], padding: 0.35, duration: 300 });
+      flowRef.current?.fitView({ nodes: [n], padding: 0.35, duration: reducedMotion() ? 0 : 300 });
       const [t, id] = splitKey(n.id);
       selectOnly(t, id);
     },
@@ -5543,7 +5545,7 @@ export function CanvasPage() {
       if (done === undefined) return;
       // С задержкой: ноды приезжают загрузкой доски, и fitView, вызванный
       // сейчас, мерил бы ещё пустой холст.
-      setTimeout(() => flowRef.current?.fitView({ padding: 0.3, duration: 300 }), 260);
+      setTimeout(() => flowRef.current?.fitView({ padding: 0.3, duration: reducedMotion() ? 0 : 300 }), 260);
     } finally {
       setStartingPreset(null);
     }
@@ -5798,7 +5800,7 @@ export function CanvasPage() {
                 id="canvas-search"
                 name="canvas-search"
                 autoComplete="off"
-                placeholder="Поиск по имени — Enter для фокуса"
+                aria-label="Узлы холста" placeholder="Поиск по имени — Enter для фокуса"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={(e) => {
@@ -5807,7 +5809,7 @@ export function CanvasPage() {
                 }}
               />
               <div className="canvas-search__list">
-                {filteredSearch.slice(0, 8).map((n) => (
+                {filteredSearch.map((n) => (
                   <button key={n.id} className="canvas-search__item" onClick={() => focusFound(n)}>
                     {nodeTitle(n.data) ?? n.id}
                   </button>
@@ -6137,11 +6139,11 @@ export function CanvasPage() {
             <span className="canvas-tool__end">
               <button className="d-btn d-btn--sm" disabled={!canUndo} onClick={undoLayout} aria-label="Отменить последнюю правку раскладки" title="Отменить (Ctrl+Z)">←</button>
               <button className="d-btn d-btn--sm" disabled={!canRedo} onClick={redoLayout} aria-label="Повторить отменённую правку раскладки" title="Повторить (Ctrl+Y)">→</button>
-              <button className="d-btn d-btn--sm" onClick={() => setSearchOpen((v) => !v)} title="Поиск по узлам (Ctrl+K)">Поиск</button>
-              <button className="d-btn d-btn--sm" onClick={() => flowRef.current?.fitView({ padding: 0.2, duration: 300 })} title="Вписать доску в экран">Вписать</button>
-              <button className="d-btn d-btn--sm" onClick={() => flowRef.current?.zoomOut()} aria-label="Масштаб −" title="Масштаб −">−</button>
-              <button className="canvas-tool__zoom d-mono" onClick={() => flowRef.current?.zoomTo(1, { duration: 200 })} title="Масштаб 100 %">{zoomPct} %</button>
-              <button className="d-btn d-btn--sm" onClick={() => flowRef.current?.zoomIn()} aria-label="Масштаб +" title="Масштаб +">+</button>
+              <button className="d-btn d-btn--sm" aria-expanded={searchOpen} onClick={() => setSearchOpen((v) => !v)} title="Поиск по узлам (Ctrl+K)">Поиск</button>
+              <ViewportControls out={() => flowRef.current?.zoomOut()} into={() => flowRef.current?.zoomIn()}
+                fit={() => flowRef.current?.fitView({ padding: 0.2, duration: reducedMotion() ? 0 : 300 })}>
+                <button className="canvas-tool__zoom d-mono" onClick={() => flowRef.current?.zoomTo(1, { duration: reducedMotion() ? 0 : 200 })} title="Масштаб 100 %">{zoomPct} %</button>
+              </ViewportControls>
               <button className="d-btn d-btn--sm" aria-label="Действия с холстом" aria-haspopup="menu" aria-expanded={!!canvasMenuOpen}
                 onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); setCanvasMenuOpen((current) => current ? null : { x: rect.left, y: rect.bottom }); }}>⋯</button>
               {canvasMenuOpen && <ContextMenu x={canvasMenuOpen.x} y={canvasMenuOpen.y} title={boardTitle} ariaLabel="Действия с холстом"

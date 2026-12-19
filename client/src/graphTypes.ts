@@ -894,9 +894,15 @@ export function simulateGraph(
       const spread = ps.reduce((sum, p) => sum + Math.hypot(p.x - x, p.y - y), 0) / ps.length;
       const p = pos.get(n.key)!;
       const distance = Math.hypot(p.x - x, p.y - y);
-      const limit = IDEAL_EDGE_LENGTH + spread;
+      // Два свободных конца изолированного ребра движутся одновременно.
+      // Если каждый заберёт весь избыток длины, подписи наложатся друг на друга.
+      const other = neighbours[0];
+      const pair = neighbours.length === 1 && !pinned?.has(other) && adjacency.get(other)?.length === 1;
+      // Для единственной пары отводим половину ширины под расстояние
+      // между центрами. На карте мира карточки удвоены, между ними нужна подпись.
+      const limit = pair && nodes.length === 2 ? width / 2 : IDEAL_EDGE_LENGTH + spread;
       if (distance <= limit * 1.25) continue;
-      const ratio = limit / distance;
+      const ratio = pair ? (1 + limit / distance) / 2 : limit / distance;
       moves.push([n.key, x + (p.x - x) * ratio, y + (p.y - y) * ratio]);
     }
     if (!moves.length) break;

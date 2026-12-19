@@ -1,3 +1,4 @@
+import { ViewportControls } from "../components/ViewportControls";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { randomUUID } from "../utils/uuid";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -518,7 +519,19 @@ export function MapWorkspacePage() {
       {CATALOG_TOOLS.includes(tool) && <CatalogPanel tool={tool} local={!hasRooms} kind={mapKind(map.scale)} packs={packs} onPacks={onPacks} ownPacks={ownPacks} used={used} genres={genres} comicPunk={document.appearance?.style === "comic-punk"} symbol={settings.symbol} material={settings.material} scatterProfile={settings.scatterProfile} lineStyle={(tool === "wall" ? settings.wallStyle : tool === "river" ? settings.riverStyle : settings.roadStyle) ?? ""}
         onSymbol={onSymbol} onMaterial={onMaterial} onScatter={onScatter} onLine={onLine} doorStyle={settings.door?.style ?? ""} onDoor={onDoor} />}
 
-      <div className="workspace-editor-stage" ref={wrapRef}>
+      <div className="workspace-editor-stage" ref={wrapRef} role="group" tabIndex={0}
+        aria-label="Поле карты. Стрелки сдвигают вид, плюс и минус меняют масштаб"
+        onKeyDown={event => {
+          if (event.target !== event.currentTarget || placement.pending || event.ctrlKey || event.metaKey || event.altKey) return;
+          const key = event.key;
+          if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "+", "=", "-"].includes(key)) return;
+          event.preventDefault();
+          event.stopPropagation();
+          if (!key.startsWith("Arrow")) camera.zoomBy(key === "-" ? 0.8 : 1.25);
+          else camera.setCam(c => ({ ...c,
+            ox: c.ox + (key === "ArrowLeft" ? 48 : key === "ArrowRight" ? -48 : 0),
+            oy: c.oy + (key === "ArrowUp" ? 48 : key === "ArrowDown" ? -48 : 0) }));
+        }}>
         <WorkspaceCanvas gl={gl} liquidDraft={liquidDraft} onGlFail={onGlFail} effects={effects} map={map} document={canvasDocument ?? document} camera={camera.cam}
           reference={referenceFrame}
           objectKnob={knob} ruler={ruler.line} canvasRef={canvasRef} wrapRef={wrapRef} showGrid={showGrid} gridColor={gridColor} gridOpacity={gridOpacity} gridLineWidth={gridLineWidth} gridLineStyle={gridLineStyle} selectedId={selection?.id ?? null} selectedNodes={gestures.selectedNodes} preview={gestures.preview}
@@ -531,11 +544,8 @@ export function MapWorkspacePage() {
         {tool === "liquid" && <LiquidSlots used={liquids} own={liquidDraft ?? document.appearance?.liquids ?? NO_LIQUIDS} material={liquidMaterial} live={!!document.appearance?.water} onLive={onLiveWater} onMaterial={onLiquid} onOwn={onOwnLiquids} onSettle={onSettleLiquid} onRelease={onReleaseLiquid}
           offered={offeredLiquids} packs={saveTargets} onSaveToPack={onSaveLiquid} />}
         {viewOnly && <div className="workspace-view-only" role="status"><div><b>Только просмотр</b><span>Правка — на компьютере</span></div>{map.cell_lore && <span className="d-mono">1 клетка = {map.cell_lore}</span>}</div>}
-        <div className="workspace-editor-camera">
-          <button type="button" aria-label="Уменьшить" onClick={() => camera.zoomBy(1 / 1.25)}>−</button>
-          <button type="button" aria-label="Увеличить" onClick={() => camera.zoomBy(1.25)}>+</button>
-          <button type="button" onClick={() => camera.fitCamera(true)}>Вписать</button>
-        </div>
+        <ViewportControls className="workspace-editor-camera"
+          out={() => camera.zoomBy(1 / 1.25)} into={() => camera.zoomBy(1.25)} fit={() => camera.fitCamera(true)} />
         {placement.pending && <div className="workspace-editor-placement" role="status">
           <span>{placement.pending.source ? `${placement.pending.source.name}: выберите точку · стрелки и Enter` : "Загрузка источника…"}</span>
           <button disabled={!placement.pending.source} onClick={() => placement.confirm()}>Поставить здесь</button><button onClick={placement.cancel}>Отмена</button>

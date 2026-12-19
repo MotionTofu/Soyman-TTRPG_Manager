@@ -4336,3 +4336,13 @@ span.dnd-tab-btn {
   text-transform: inherit;
   letter-spacing: inherit;
 }
+
+/* Область касания общая у автономного и встроенного листа. */
+@media screen and (max-width: 860px), screen and (pointer: coarse) {
+  button.dnd-card-text-link,
+  .dnd-attune-pips + .row button.comp-mini,
+  .dnd-purse-coin button.dnd-purse-num {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+}

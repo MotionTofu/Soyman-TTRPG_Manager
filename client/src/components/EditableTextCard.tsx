@@ -1,9 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useLocalDraft } from "./LocalDraft";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePultGridForceOpen } from "../pultForceOpen";
 import { MentionTextarea } from "./mentions/MentionTextarea";
 import { MentionText } from "./mentions/MentionText";
 import { syncMentionLinks } from "../mentions";
-import { clearFieldDraft, loadFieldDraft, saveFieldDraft } from "../fieldDrafts";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { SheetOverlay } from "./sheet/SheetOverlay";
 import type { SheetMode } from "./sheet/SheetView";
@@ -87,26 +87,18 @@ export function EditableTextCard({
   summaryClassName,
   emptyLabel,
 }: Props) {
+  const cardRef = useRef<HTMLDivElement>(null);
   const forceOpen = usePultGridForceOpen();
   // Черновик, оставшийся с прошлого захода: он и открывает карточку в правке,
   // иначе набранный текст лежал бы невидимым под кнопкой «Редактировать».
-  const [restored] = useState<string | null>(() => {
-    if (!draftKey) return null;
-    const stored = loadFieldDraft(draftKey);
-    return stored != null && stored !== value ? stored : null;
-  });
-  const [draftRestored, setDraftRestored] = useState(restored != null);
-  const [editMode, setEditMode] = useState(() => restored != null || (!value && !emptyLabel));
-  const [draftText, setDraftText] = useState(restored ?? value);
-  const draft = draftText;
-
-  // Единственная точка записи черновика: и ввод, и «Отмена», и открытие
-  // правки идут через неё, поэтому хранилище не расходится с полем.
-  function setDraft(next: string) {
-    setDraftText(next);
-    if (!draftKey) return;
-    if (next === value) clearFieldDraft(draftKey);
-    else saveFieldDraft(draftKey, next);
+  const local = useLocalDraft(draftKey, { text: value });
+  const [editMode, setEditMode] = useState(!!local.initial || (!value && !emptyLabel));
+  const [draft, setDraftText] = useState(local.initial?.text ?? value);
+  const [saving, setSaving] = useState(false);
+  const [failure, setFailure] = useState("");
+  function setDraft(text: string) {
+    setDraftText(text);
+    local.write({ text });
   }
   const [fieldValues, setFieldValues] = useState<EntityFieldValues>(() =>
     toFieldValues(fields ?? [])
@@ -124,6 +116,7 @@ export function EditableTextCard({
   useEffect(() => {
     if (!editMode) return;
     const handler = (e: KeyboardEvent) => {
+      if (!(e.target instanceof Element) || !cardRef.current?.contains(e.target)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
         e.preventDefault();
         void handleSave();
@@ -134,16 +127,16 @@ export function EditableTextCard({
   });
 
   function startEdit() {
-    setDraftRestored(false);
-    setDraft(value);
+    setFailure("");
+    setDraftText(value);
     setFieldValues(toFieldValues(fields ?? []));
     setEditMode(true);
   }
 
   function cancelEdit() {
-    setDraftRestored(false);
-    if (draftKey) clearFieldDraft(draftKey);
-    setDraft(value);
+    setFailure("");
+    local.clear();
+    setDraftText(value);
     setFieldValues(toFieldValues(fields ?? []));
     setEditMode(false);
   }
@@ -153,12 +146,20 @@ export function EditableTextCard({
     await onSave(draft);
     if (entityType && entityId && !serverSyncsMentions) syncMentionLinks(entityType, entityId, value, draft);
     await extraAction.onAct(draft);
-    if (draftKey) clearFieldDraft(draftKey);
-    setDraftRestored(false);
+    local.clear();
+    setFailure("");
     setEditMode(false);
   }
 
   async function handleSave() {
+    if (saving || local.conflict) return;
+    setSaving(true);
+    try { await submit(); }
+    catch (error) { setFailure(error instanceof Error ? error.message : "Не удалось сохранить"); }
+    finally { setSaving(false); }
+  }
+
+  async function submit() {
     if (fields && onSaveFields) {
       // Пустое имя молча не сохраняем — иначе сущность потеряет заголовок.
       if (hasEmptyRequired(fields, fieldValues)) return;
@@ -168,19 +169,16 @@ export function EditableTextCard({
     if (entityType && entityId && !serverSyncsMentions) {
       syncMentionLinks(entityType, entityId, value, draft);
     }
-    if (draftKey) clearFieldDraft(draftKey);
-    setDraftRestored(false);
+    local.clear();
+    setFailure("");
     setEditMode(false);
   }
 
   const body = (
     <>
       {help && <span className="muted">{help}</span>}
-      {draftRestored && editMode && (
-        <span className="muted" style={{ fontSize: "var(--fs-micro)" }}>
-          Черновик восстановлен — он не сохранён, пока не нажать «Сохранить».
-        </span>
-      )}
+      {editMode && local.notice}
+      {failure && <p role="alert">{failure}</p>}
       {editMode ? (
         <>
           {fields && fields.length > 0 && (
@@ -193,18 +191,18 @@ export function EditableTextCard({
           {/* Подпись у текста нужна только когда над ним есть другие поля —
               иначе заголовок карточки её уже дал. */}
           {fields && fields.length > 0 && <span className="editable-card-field-label">{title}</span>}
-          <div className="reading-text">
+          <div ref={cardRef} inert={saving} className="reading-text">
             {entityType && entityId ? (
-              <MentionTextarea value={draft} onChange={setDraft} rows={rows} defaultSettingId={defaultSettingId} />
+              <MentionTextarea ariaLabel={title} value={draft} onChange={setDraft} rows={rows} defaultSettingId={defaultSettingId} />
             ) : (
-              <textarea rows={rows} value={draft} onChange={(e) => setDraft(e.target.value)} />
+              <textarea aria-label={title} rows={rows} value={draft} onChange={(e) => setDraft(e.target.value)} />
             )}
           </div>
           <div className="row">
-            <button className="primary" onClick={handleSave}>
+            <button className="primary" disabled={saving || local.conflict} onClick={handleSave}>
               Сохранить
             </button>
-            <button onClick={cancelEdit}>Отмена</button>
+            <button disabled={saving} onClick={cancelEdit}>Отмена</button>
             {extraAction && (
               <>
                 <span style={{ flex: 1 }} />
@@ -278,7 +276,7 @@ export function EditableTextCard({
 
   if (collapsible) {
     return (
-      <details className="card" open={defaultOpen || draftRestored || forceOpen}>
+      <details className="card" open={defaultOpen || !!local.initial || forceOpen}>
         <summary
           className={`campaign-overview-header${summaryClassName ? ` ${summaryClassName}` : ""}`}
           onClick={forceOpen ? (e) => e.preventDefault() : undefined}

@@ -56,6 +56,7 @@ import { concentricLayout, type ConcentricLayout } from "../concentricGraph";
 import {
   drawGraph,
   clearColorCache,
+  graphCardWidth,
   hitTestEdge,
   hitTestNode,
   edgeTooltip,
@@ -108,6 +109,8 @@ function centeredPan(
   const panY = canvasH / 2 - wy * zoom * fs;
   return clampPan(zoom, panX, panY, canvasW, canvasH, worldW, worldH, fs);
 }
+
+type FocusRequest = { key: string; fromList: boolean };
 
 interface Props {
   data: GraphData | null;
@@ -231,7 +234,7 @@ function GraphCanvas({
   bands?: LayerBand[] | null;
   concentric?: ConcentricLayout | null;
   clipTitles?: boolean;
-  focusRequest: { key: string } | null;
+  focusRequest: FocusRequest | null;
   selectedKeys: Set<string>;
   onSelect: (keys: string[], mode: SelectMode) => void;
 }) {
@@ -361,11 +364,26 @@ function GraphCanvas({
     if (!r.width || !r.height) return;
     const fs = Math.min(r.width / worldWidth, r.height / worldHeight);
     const zoom = Math.min(maxGraphZoom(fs, clipTitles), Math.max(viewRef.current.zoom, (clipTitles ? WORLD_READING_SCALE : 0.9) / fs));
-    const pan = centeredPan(zoom, pos.x, pos.y, r.width, r.height, worldWidth, worldHeight, fs);
+    // При выборе из списка оставляем в кадре и соседнюю карточку, если
+    // видна одна пара и для обеих хватает места без уменьшения масштаба.
+    let center = pos;
+    if (focusRequest.fromList && visibleNodes.length === 2 && visibleEdges.length) {
+      const other = visibleNodes.find(n => n.key !== focusRequest.key);
+      const peer = other && positions.get(other.key);
+      if (peer) {
+        const widest = Math.max(...visibleNodes.map(n => graphCardWidth(n, nodeScales.get(n.key) ?? 1)));
+        const tallest = 22 * Math.max(...visibleNodes.map(n => nodeScales.get(n.key) ?? 1));
+        if ((Math.abs(pos.x - peer.x) + widest) * zoom * fs < r.width &&
+            (Math.abs(pos.y - peer.y) + tallest) * zoom * fs < r.height) {
+          center = { ...pos, x: (pos.x + peer.x) / 2, y: (pos.y + peer.y) / 2 };
+        }
+      }
+    }
+    const pan = centeredPan(zoom, center.x, center.y, r.width, r.height, worldWidth, worldHeight, fs);
     viewRef.current = { zoom, panX: pan.x, panY: pan.y };
     shownFocusRequest.current = focusRequest;
     draw();
-  }, [focusRequest, positions, worldWidth, worldHeight, draw, clipTitles]);
+  }, [focusRequest, positions, worldWidth, worldHeight, draw, clipTitles, visibleNodes, visibleEdges, nodeScales]);
 
   // Открываем карточки в читаемом экранном размере, а не сжимаем весь
   // растущий холст. Обзор всего графа доступен отдельной кнопкой.
@@ -838,6 +856,7 @@ function GraphCanvas({
 
 export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layoutKey, scopeBar, edgeKinds, activeKinds: activeKindsProp, onActiveKindsChange, defaultHiddenTypes = GRAPH_VIEW_HIDDEN_TYPES.world, view = "world", layered: layeredMode = false, focusKey = null, typesExtra, fill = false }: Props) {
   const [focusedKey, setFocusedKey] = useState<string | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [fullscreen, setFullscreen] = useState(false);
@@ -847,7 +866,7 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
   const [manualKey, setManualKey] = useState(storageKey);
   const [storedManual, setManual] = useState<ManualLayout>(() => loadLayout(storageKey));
   const manual = manualKey === storageKey ? storedManual : EMPTY_MANUAL;
-  const [focusRequest, setFocusRequest] = useState<{ key: string } | null>(null);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => new Set());
   const [pathFrom, setPathFrom] = useState<string | null>(null);
   const [pathTo, setPathTo] = useState<string | null>(null);
@@ -1080,9 +1099,9 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
   const path = pathFrom && pathTo ? findPath(visibleEdgesList, pathFrom, pathTo) : null;
 
   // ── Handlers ──────────────────────────────────────────────────
-  function focusNode(key: string, reveal = false) {
+  function focusNode(key: string, reveal?: 'search' | 'list') {
     setFocusedKey(key); setQuery("");
-    if (reveal) setFocusRequest({ key });
+    if (reveal) setFocusRequest({ key, fromList: reveal === 'list' });
   }
   function changeWorldLayoutMode(next: WorldLayoutMode) {
     setWorldLayoutMode(next);
@@ -1190,7 +1209,7 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
               if (shownMatches.length === 0) return;
               if (e.key === "ArrowDown") { e.preventDefault(); setHighlightIdx((v) => Math.min(shownMatches.length - 1, v + 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setHighlightIdx((v) => Math.max(0, v - 1)); }
-              else if (e.key === "Enter" && highlightIdx >= 0) { e.preventDefault(); const pick = shownMatches[highlightIdx]; if (pick) { if (pathFrom && !pathTo) pickPathTo(pick.key); else focusNode(pick.key, true); } }
+              else if (e.key === "Enter" && highlightIdx >= 0) { e.preventDefault(); const pick = shownMatches[highlightIdx]; if (pick) { if (pathFrom && !pathTo) pickPathTo(pick.key); else focusNode(pick.key, "search"); } }
             }}
           />
           {debouncedQuery.trim() && shownMatches.length === 0 && (
@@ -1207,7 +1226,7 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
                 const after = pos >= 0 ? title.slice(pos + q.length) : "";
                 return (
                   <div key={n.key} className={`entity-search-item${idx === highlightIdx ? " highlighted" : ""}`}
-                    onClick={() => (pathFrom && !pathTo ? pickPathTo(n.key) : focusNode(n.key, true))}
+                    onClick={() => (pathFrom && !pathTo ? pickPathTo(n.key) : focusNode(n.key, "search"))}
                     onMouseEnter={() => setHighlightIdx(idx)}>
                     <span className={`entity-type-chip ${n.type}`}>{TYPE_LABELS[n.type] ?? n.type}</span>
                     <span>{before}{match && <mark style={{ background: "var(--accent-soft)", padding: 0 }}>{match}</mark>}{after}</span>
@@ -1435,7 +1454,8 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
         </span>
       )}
       {/* Масштаб — в углу холста, как на картах; рядом «Весь экран» (Q13). */}
-      <div className="rg-zoom">
+      <div className="rg-zoom" role="group" aria-label="Масштаб и узлы">
+        <button type="button" className="d-btn d-btn--sm" aria-expanded={listOpen} onClick={() => setListOpen(v => !v)}>Узлы</button>
         {view === "world" && <button type="button" className="d-btn d-btn--sm" onClick={() => dispatchCommand("resetView")} title="Показать весь граф">Обзор</button>}
         <button type="button" className="d-btn d-btn--sm" onClick={() => dispatchCommand("zoomBy", { factor: 1 / 1.3 })} title="Отдалить"><NavIcon name="minus" /></button>
         <button type="button" className="d-btn d-btn--sm" onClick={() => dispatchCommand("zoomBy", { factor: 1.3 })} title="Приблизить"><NavIcon name="plus" /></button>
@@ -1450,12 +1470,12 @@ export function RelationGraph({ data, height = GRAPH_HEIGHT, emptyMessage, layou
     <div className={`rg-body${fill || fullscreen ? " rg-body--fill" : ""}`}>
       {graphFrame}
       {legend}
-      <ul className="sr-only rg-node-list" aria-label="Видимые узлы графа">
+      <ul className={listOpen ? "rg-node-list is-open" : "sr-only rg-node-list"} aria-label="Видимые узлы графа">
         {visibleNodesList.map((node) => {
           const count = visibleLinkCounts.get(node.key) ?? 0;
           return <li key={node.key}><button type="button" {...entityMark(node.type, node.id, node.title)}
             aria-pressed={focusedKey === node.key}
-            onClick={() => focusNode(node.key, true)}
+            onClick={() => focusNode(node.key, "list")}
             onContextMenu={(e) => { if (e.shiftKey) return; e.preventDefault(); handleNodeContextMenu(e, node); }}>
             {ENTITY_TYPE_SINGULAR[node.type] ?? TYPE_LABELS[node.type] ?? node.type}: {node.title} · {count} {plural(count, "связь", "связи", "связей")}
           </button></li>;

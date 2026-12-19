@@ -1,3 +1,4 @@
+import { localProfile } from "./localProfile";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { dataKeys } from "./data/entities";
 import { queryClient } from "./data/queryClient";
@@ -9,7 +10,7 @@ import type { SearchResult } from "./types";
 // LinkDropZone, playlists, …) without re-searching for it. Persisted like
 // pinned pages (localStorage) — a personal, disposable staging area, not
 // campaign data, so it doesn't belong in the DB.
-const ITEMS_KEY = "rpg-manager-bag-items";
+const ITEMS_KEY = localProfile ? "rpg-manager-bag-items:" + localProfile : "rpg-manager-bag-items";
 const SIZE_KEY = "rpg-manager-bag-size";
 const BAG_EVENT = "rpg-manager-bag-changed";
 const BAG_TOAST_EVENT = "rpg-manager-bag-toast";

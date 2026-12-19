@@ -1,3 +1,4 @@
+import { localProfile } from "./localProfile";
 import { useEffect, useState } from "react";
 
 // Pinned pages are a view-only preference (localStorage), shared between the
@@ -9,7 +10,7 @@ export interface PinnedPage {
 }
 
 export const MAX_PINS = 7;
-const PINS_KEY = "pinned-pages";
+const PINS_KEY = localProfile ? "pinned-pages:" + localProfile : "pinned-pages";
 const PINS_EVENT = "pinned-pages-changed";
 
 function loadPins(): PinnedPage[] {

@@ -1,3 +1,4 @@
+import { AtlasPlate } from "./AtlasPlate";
 import { Link } from "react-router-dom";
 import { useEntity, useResource } from "../data/hooks";
 import { campaignPaths } from "../data/campaigns";
@@ -113,7 +114,7 @@ export function HomeHero({
             <span className="cover-art-image" style={{ backgroundImage: cover }} />
           </span>
         ) : (
-          <span className="home-hero2__cover-empty">{campaign?.system_name || "Обложка"}</span>
+          <><AtlasPlate /><span className="home-hero2__cover-empty">{campaign?.system_name || "Обложка"}</span></>
         )}
       </Link>
     </section>

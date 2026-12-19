@@ -39,7 +39,7 @@ function WorkbookEditor({id,popout,embedded=false}:{id:string;popout:boolean;emb
  }
  // Шаблон и сохранность — строкой под названием (макет Camp-Workbook), в окне страницы — рядом с действиями.
  const meta=<><span className="wb-template">по шаблону «{template.title}»</span>
-  <span className={`wb-status${saved?"":" is-pending"}`}><span aria-hidden="true"/>{status||"Сохранено"}</span></>;
+  <span role="status" className={`wb-status${saved?"":" is-pending"}`}><span aria-hidden="true"/>{status||"Сохранено"}{!saved && (editor.localCopy ? " · Копия в этой вкладке браузера" : " · Только в открытой форме")}</span></>;
  const actions=<div className="wb-toolbar">
   {!popout&&!embedded&&meta}
   {!popout&&<button type="button" className="d-btn d-btn--sm" onClick={()=>openSecondWindow(`/workbook-window/${id}?sheet=${sheetKey??""}`)}>Отдельное окно</button>}

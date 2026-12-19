@@ -590,28 +590,33 @@ export function SessionDetailPage() {
       title={sessionLabel(session)}
       badges={
         <>
-          {/* Переход к соседней сессии кампании. */}
-          <button
-            type="button"
-            className="comp-mini"
-            disabled={!prevSession}
-            title={prevSession ? `${sessionLabel(prevSession)} — ${prevSession.date}` : "Это первая сессия кампании"}
-            onClick={() => prevSession && navigate(`/sessions/${prevSession.id}`)}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            className="comp-mini"
-            disabled={!nextSession}
-            title={nextSession ? `${sessionLabel(nextSession)} — ${nextSession.date}` : "Это последняя сессия кампании"}
-            onClick={() => nextSession && navigate(`/sessions/${nextSession.id}`)}
-          >
-            →
-          </button>
+          <span className="sp-campaign">{campaign.name}</span>
+          <span className="sp-neighbours">
+            {/* Переход к соседней сессии кампании. */}
+            <button
+              type="button"
+              className="comp-mini"
+              aria-label="Предыдущая сессия"
+              disabled={!prevSession}
+              title={prevSession ? `${sessionLabel(prevSession)} — ${prevSession.date}` : "Это первая сессия кампании"}
+              onClick={() => prevSession && navigate(`/sessions/${prevSession.id}`)}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="comp-mini"
+              aria-label="Следующая сессия"
+              disabled={!nextSession}
+              title={nextSession ? `${sessionLabel(nextSession)} — ${nextSession.date}` : "Это последняя сессия кампании"}
+              onClick={() => nextSession && navigate(`/sessions/${nextSession.id}`)}
+            >
+              →
+            </button>
+          </span>
           {/* Статус — штампом вместо плашки (макет Roll-Prep, Q1); ставка
               переехала в полосу. */}
-          <span className="d-stamp sp-stamp">{STATUS_LABELS[session.status] ?? session.status}</span>
+          <span className="d-stamp sp-stamp" data-status={session.status}>{STATUS_LABELS[session.status] ?? session.status}</span>
         </>
       }
       meta={

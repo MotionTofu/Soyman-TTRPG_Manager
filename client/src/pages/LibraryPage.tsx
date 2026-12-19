@@ -1,3 +1,4 @@
+import { NavIcon } from "../components/NavIcons";
 import { Link, useNavigate } from "react-router-dom";
 import { useResource } from "../data/hooks";
 import { PageFrame } from "../components/PageFrame";
@@ -27,7 +28,7 @@ function ListAvatar({ url }: { url: string | null | undefined }) {
   return src ? (
     <img src={src} alt="" className="player-list-avatar" />
   ) : (
-    <div className="player-list-avatar player-list-avatar-placeholder" />
+    <div className="player-list-avatar player-list-avatar-placeholder"><NavIcon name="book" /></div>
   );
 }
 
@@ -47,9 +48,13 @@ export function LibraryPage() {
   const upcoming = campaigns.filter((c) => c.next_planned_date);
 
   return (
-    <PageFrame title="Обзор">
-      <Link to="/mastering" className="button">Книжная библиотека →</Link>
-      <Link to="/media" className="button">Медиатека →</Link>
+    <PageFrame title="Обзор" className="material-index">
+      <nav className="work-links" aria-label="Материалы для встречи">
+        <Link to="/mastering" className="button"><NavIcon name="book" />Книжная библиотека</Link>
+        <Link to="/media" className="button"><NavIcon name="image" />Медиатека</Link>
+        <Link to="/mastering?tab=workbooks" className="button"><NavIcon name="document" />Тетради</Link>
+        <Link to="/media?tab=catalog" className="button"><NavIcon name="storages" />Каталог файлов</Link>
+      </nav>
 
       {upcoming.length > 0 && (
         <div className="stack" style={{ gap: 4 }}>

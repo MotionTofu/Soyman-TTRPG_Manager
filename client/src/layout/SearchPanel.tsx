@@ -21,7 +21,7 @@ import { sessionPaths } from "../data/sessions";
 import { SideModules, type SideModule, type SideModuleId } from "./SideModules";
 import { SideRail } from "./SideRail";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { loadSideLayout, saveSideLayout, SIDE_NARROW_EVENT, type SideLayout } from "./sideLayout";
+import { panelNarrow, loadSideLayout, saveSideLayout, SIDE_NARROW_EVENT, type SideLayout } from "./sideLayout";
 import { SearchFilters } from "./SearchFilters";
 import { SearchResultFragments } from "./SearchResultFragments";
 import { DEFAULT_SEARCH_FILTERS, panelSearchPaths, scopeLabel, searchFilterCount, searchResultLink } from "./searchPanelModel";
@@ -29,6 +29,8 @@ import { useSearchScopes } from "./useSearchScopes";
 import "./search-panel.css";
 
 interface Props {
+  tool?: boolean;
+  revealed?: boolean;
   workspace?: boolean;
   horizontal?: boolean;
   // Панель живёт в слоте AppShell и сама не знает, открыта ли она оверлеем:
@@ -44,7 +46,7 @@ const LIVE_SESSION_PATH = /^\/sessions\/(\d+)\/live$/;
 // одним лишь именем, которое ты уже прочёл в строке, обещает больше, чем даёт.
 const CARD_TYPES = ["being", "character", "location", "artifact", "resource", "compendium_entry"];
 
-export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props = {}) {
+export function SearchPanel({ revealed, horizontal, workspace = false, tool = false, onNavigate }: Props = {}) {
   const location = useLocation();
   const liveMatch = location.pathname.match(LIVE_SESSION_PATH);
   const { user } = useCurrentUser();
@@ -68,13 +70,19 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
   // Узкий вид — везде, кроме Пульта: там панели свои и не меняются (Q12′).
   // На телефоне панель — шторка, там узкий вид не нужен.
   const desktop = useMediaQuery("(min-width: 861px)");
-  const narrow = !!layout.narrow && desktop && !liveMatch && !horizontal && !workspace;
+  const narrow = panelNarrow(layout, tool) && desktop && !liveMatch && !horizontal && !workspace;
   const [railOpen, setRailOpen] = useState<SideModuleId | null>(null);
+
+  useEffect(() => {
+    if (!revealed) return;
+    setLayout(prev => prev.collapsed.includes("search")
+      ? { ...prev, collapsed: prev.collapsed.filter(id => id !== "search") } : prev);
+  }, [revealed]);
 
   function setNarrow(value: boolean) {
     setRailOpen(null);
     setLayout((prev) => {
-      const next = { ...prev, narrow: value };
+      const next = { ...prev, [tool ? "toolNarrow" : "narrow"]: value };
       saveSideLayout(next);
       return next;
     });
@@ -114,7 +122,7 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
         const ae = document.activeElement as HTMLElement | null;
         if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)) return;
         // Не перехватывать "/" внутри набора механик/описаний — только когда фокус на body
-        if (ae && ae !== document.body) return;
+        if (ae && ae !== document.body && !ae.matches("main.app-content")) return;
         e.preventDefault();
         reveal();
       }
@@ -139,14 +147,15 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
       const want = (e as CustomEvent<boolean | undefined>).detail;
       setRailOpen(null);
       setLayout((prev) => {
-        const next = { ...prev, narrow: want ?? !prev.narrow };
+        const next = { ...prev, [tool ? "toolNarrow" : "narrow"]: want ?? !panelNarrow(prev, tool) };
         saveSideLayout(next);
         return next;
       });
     };
     window.addEventListener(SIDE_NARROW_EVENT, onNarrow);
     return () => window.removeEventListener(SIDE_NARROW_EVENT, onNarrow);
-  }, [horizontal]);
+  }, [horizontal, tool]);
+  useEffect(() => setRailOpen(null), [tool]);
 
   function pinCurrentPage() {
     const path = location.pathname + location.search;
@@ -180,7 +189,10 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
     }}>
       <div className="search-heading">
         <div className="side-search-heading-title"><NavIcon name="search" />{titleOf("search", "Поиск")}</div>
+        {desktop && !workspace && !horizontal && <kbd aria-label="Клавиша поиска">/</kbd>}
       </div>
+      <div className="work-scope">{isPlayer ? "Доступные мне материалы" :
+        filters.scope ? scopeLabel(filters.scope) + " · " + filters.scope.name : "Все доступные материалы"}</div>
       <div className="row search-input-row">
         <div className="search-input-wrap">
           <input
@@ -188,6 +200,10 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
             ref={inputRef}
             placeholder="Имя, правило или фраза"
             aria-label="Поиск"
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && !isSearching)
+                e.currentTarget.closest(".side-search")?.querySelector<HTMLAnchorElement>(".side-search-title[href]")?.focus();
+            }}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -218,6 +234,13 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
       </div>
       {!isPlayer && filtersOpen && (
         <SearchFilters id={filtersId} value={filters} scopes={scopes} onChange={setFilters} />
+      )}
+      {!query.trim() && !filtersOpen && desktop && !workspace && !liveMatch && !horizontal && !narrow && (
+        <div className="search-guide">
+          <NavIcon name="search" />
+          <strong>Поиск по материалам</strong>
+          <span>{isPlayer ? "Ищите по названию или фразе в доступных вам записях." : "Введите имя, место или фразу из книги. Фильтры сузят поиск до нужного мира или кампании."}</span>
+        </div>
       )}
       <div className="side-search-results">
         {entitySearch.searching && (
@@ -308,7 +331,7 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
                 </div>
               </div>
               {r.fragments?.length ? <SearchResultFragments result={r} onNavigate={onNavigate} />
-                : r.subtitle && !(r.type === "compendium_entry" && r.context) && <div className="side-search-subtitle">{r.subtitle}</div>}
+                : r.subtitle && r.subtitle !== r.type && !(r.type === "compendium_entry" && r.context) && <div className="side-search-subtitle">{r.subtitle}</div>}
             </div>
           );
         })}
@@ -418,7 +441,7 @@ export function SearchPanel({ horizontal, workspace = false, onNavigate }: Props
       layout={layout}
       setLayout={setLayout}
       flexId={live ? "chat" : null}
-      onNarrow={liveMatch ? undefined : () => setNarrow(true)}
+      onNarrow={liveMatch || !desktop ? undefined : () => setNarrow(true)}
     />
   );
 }

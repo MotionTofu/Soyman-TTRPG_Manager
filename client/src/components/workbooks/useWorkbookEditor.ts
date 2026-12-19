@@ -1,3 +1,4 @@
+import {localProfile} from "../../localProfile";
 import { randomUUID } from "../../utils/uuid";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {useAfterWrite,useResource,write} from "../../data/hooks";
@@ -23,7 +24,15 @@ export function useWorkbookEditor(id:string|number){
  const recoveryKey=useRef("");
  const windowKey=useRef(sessionStorage.getItem("workbookDraftWindow")??randomUUID());
  sessionStorage.setItem("workbookDraftWindow",windowKey.current);
- const remember=()=>{if(!recoveryKey.current)return;if(!state.current.dirty){localStorage.removeItem(recoveryKey.current);return;}try{localStorage.setItem(recoveryKey.current,JSON.stringify({answers:state.current.answers,base:state.current.base,revision:state.current.doc?.revision}));}catch{/* введённые ответы остаются в окне */}};
+ const [localCopy,setLocalCopy]=useState(false);
+ const remember=()=>{
+  if(!recoveryKey.current)return;
+  try {
+   if(!state.current.dirty){localStorage.removeItem(recoveryKey.current);return;}
+   localStorage.setItem(recoveryKey.current, JSON.stringify({answers:state.current.answers,base:state.current.base,revision:state.current.doc?.revision}));
+   setLocalCopy(true);
+  }catch{setLocalCopy(false);}
+ };
  const save=useCallback(async()=>{
   const current=state.current;if(!current.doc||!current.dirty||current.saving||current.paused)return;
   const snapshot=structuredClone(current.answers),generation=current.generation,doc=current.doc;current.saving=true;setStatus("Сохраняю…");
@@ -39,8 +48,8 @@ export function useWorkbookEditor(id:string|number){
   const pending=inflight.get(String(id));if(pending&&!state.current.doc){void pending.then(()=>reload());return;}
   const incoming=query.data;if(!incoming||state.current.dirty||state.current.saving||state.current.doc&&incoming.revision<state.current.doc.revision)return;
   state.current.doc=incoming;state.current.answers=incoming.answers;state.current.base=incoming.answers;setDocument(incoming);setAnswers(incoming.answers);
-  recoveryKey.current=`workbookDraft:${getCachedUser()?.id??"gm"}:${incoming.uid}:${windowKey.current}`;
-  try{const cached=JSON.parse(localStorage.getItem(recoveryKey.current)??"null");if(cached){state.current.answers=cached.answers;state.current.base=cached.base;state.current.dirty=true;state.current.generation++;setAnswers(cached.answers);if(cached.revision!==incoming.revision){state.current.paused=true;setConflict({server:incoming,merge:mergeWorkbookAnswers(cached.base,cached.answers,incoming.answers)});setError("Найдены несохранённые ответы. Тетрадь также изменилась в другом окне.");}else timer.current=setTimeout(()=>void save(),600);}}
+  recoveryKey.current=`workbookDraft:${localProfile ?? getCachedUser()?.id ?? "gm"}:${incoming.uid}:${windowKey.current}`;
+  try{const cached=JSON.parse(localStorage.getItem(recoveryKey.current)??"null");if(cached){state.current.answers=cached.answers;state.current.base=cached.base;state.current.dirty=true;state.current.generation++;setAnswers(cached.answers);setLocalCopy(true);setStatus("Черновик восстановлен");if(cached.revision!==incoming.revision){state.current.paused=true;setConflict({server:incoming,merge:mergeWorkbookAnswers(cached.base,cached.answers,incoming.answers)});setError("Найдены несохранённые ответы. Тетрадь также изменилась в другом окне.");}else timer.current=setTimeout(()=>void save(),600);}}
   catch{/* повреждённая локальная копия не заменяет документ */}
  },[query.data,save,id,reload]);
  // Закрывают тетрадь (или переходят к другой книге) — несохранённое уходит сразу, черновик остаётся на случай ошибки.
@@ -54,5 +63,5 @@ export function useWorkbookEditor(id:string|number){
   const current=state.current;current.doc=saved;current.answers=saved.answers;current.base=saved.answers;current.dirty=false;current.paused=false;current.generation++;
   localStorage.removeItem(recoveryKey.current);setDocument(saved);setAnswers(saved.answers);setError("");setConflict(null);setStatus("Сохранено");afterWrite(WORKBOOK_AFFECTS);query.reload();
  }
- return {query,document,answers,status,error,setError,conflict,setConflict,change,retry,resolve,replace,dirty:()=>state.current.dirty||state.current.saving,current:()=>state.current.answers};
+ return {query,document,answers,status,localCopy,error,setError,conflict,setConflict,change,retry,resolve,replace,dirty:()=>state.current.dirty||state.current.saving,current:()=>state.current.answers};
 }

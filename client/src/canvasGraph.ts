@@ -13,6 +13,11 @@ import type { RelationTone } from "./types";
 import { tintedGlyph, typeTint } from "./typeGlyphs";
 import type { ConcentricLayout } from "./concentricGraph";
 
+export function graphCardWidth(n: GraphNode, scale: number) {
+  const title = Math.min((n.title ?? "").length * 6.6, 180);
+  return Math.max(48, (title + 10 * scale + 16) * scale);
+}
+
 const EDGE_LABEL_FONT_SIZE = 16;
 const EDGE_LABEL_MAX_FONT_SIZE = 24;
 const RELATION_ARROW_OFFSET = 5;
@@ -286,8 +291,7 @@ export function drawNode(
   const s = options.scale;
 
   const shapeIconSize = 5 * s;
-  const estTitleW = Math.min(n.title.length * 6.6, 180);
-  const chipW = Math.max(48, (estTitleW + shapeIconSize * 2 + 16) * s);
+  const chipW = graphCardWidth(n, s);
   const chipH = 22 * s;
   const fontSize = 10 * s;
   const padX = 6 * s;
@@ -671,9 +675,7 @@ export function hitTestNode(
     const p = positions.get(n.key);
     if (!p) continue;
     const s = nodeScales.get(n.key) ?? 1;
-    const shapeIconSize = 5 * s;
-  const estTitleW = Math.min((n.title ?? "").length * 6.6, 180);
-    const chipW = Math.max(48, (estTitleW + shapeIconSize * 2 + 16) * s);
+    const chipW = graphCardWidth(n, s);
     const chipH = 22 * s;
     if (
       worldX >= p.x - chipW / 2 &&

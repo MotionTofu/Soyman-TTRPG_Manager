@@ -184,6 +184,14 @@ describe("размещение по видимым связям", () => {
     expect(distance(right, "being:1", "being:8")).toBeLessThan(distance(right, "being:1", "being:3"));
   });
 
+  it("два свободных конца одной связи делят перемещение", () => {
+    const points = simulateGraph([n("location:1"), n("location:2")], [e("location:1", "location:2")]);
+    const a = points.get("location:1")!;
+    const b = points.get("location:2")!;
+    expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeCloseTo(450);
+    expect((a.x + b.x) / 2).toBeCloseTo(450);
+  });
+
   it("ручные координаты не сжимаются вместе с холстом", () => {
     const nodes = [n("being:1"), n("being:2")];
     const seed = new Map([["being:1", { x: 1500, y: 1000, vx: 0, vy: 0 }]]);
