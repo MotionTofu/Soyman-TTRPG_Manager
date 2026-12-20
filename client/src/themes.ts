@@ -126,7 +126,7 @@ function skillSourceVars(_mode: ThemeMode, _paper: string, _ink: string): Record
 // `--acid`, который экраны берут только для главного действия и активного
 // состояния.
 
-// Fills in everything buildTheme would derive, from an explicit palette.
+export const DEFAULT_CARD_RADIUS = 6;
 function skinTheme(
   id: string,
   name: string,
@@ -135,7 +135,7 @@ function skinTheme(
     paper: string; paper2: string; ink: string; ink2: string; muted: string;
     accent: string; accent2: string; surface: string; onSurface: string;
     line: string; elevated: string;
-    fontDisplay: string; fontBody: string;
+    fontBody: string;
     bandBg: string; pageTexture: string; playerBarText: string;
     semantic: SemanticSet;
     v2: Record<string, string>;
@@ -170,12 +170,11 @@ function skinTheme(
       "--primary-bg": d.bandBg,
       "--primary-text": pickTextOn(d.bandBg),
       "--player-bar-text": d.playerBarText,
-      "--font-display": d.fontDisplay,
+      "--font-display": d.fontBody,
       "--font-body": d.fontBody,
-      "--font-ui": "'Oswald', var(--font-body)",
-      "--font-mono": "'JetBrains Mono', ui-monospace, 'PT Mono', monospace",
-      // Радиус 0; пользовательская настройка — поверх (§4.3).
-      "--card-radius": "0px",
+      "--font-ui": d.fontBody,
+      "--font-mono": "Consolas, monospace",
+      "--card-radius": DEFAULT_CARD_RADIUS + "px",
       "--card-border-width": "1px",
       "--card-clip": "none",
       "--card-band-bg": d.bandBg,
@@ -210,12 +209,12 @@ function skinTheme(
 
 // Светлая — бумага, тушь, кислота у главного, малиновый мелкими метками.
 const LIGHT_THEME = skinTheme("light", "Светлая", "light", {
-  paper: "#E4E1D9", paper2: mixHex("#E4E1D9", "#000000", 0.035), elevated: mixHex("#E4E1D9", "#000000", 0.06),
-  ink: "#151515", ink2: "#34322F", muted: "#5A5650",
-  accent: "#151515", accent2: "#34322F",
-  surface: "#151515", onSurface: "#F1EEDF",
-  line: "rgba(21,21,21,.16)",
-  fontDisplay: "'Oswald', 'Sofia Sans Semi Condensed', sans-serif", fontBody: "'Sofia Sans Semi Condensed', sans-serif",
+  paper: "#eae8e2", paper2: "#e9e7df", elevated: "#e9e7df",
+  ink: "#1a1a1c", ink2: "#1a1a1c", muted: "#625e59",
+  accent: "#242321", accent2: "#34322F",
+  surface: "#191918", onSurface: "#f6f5ea",
+  line: "rgba(26,26,28,.14)",
+  fontBody: "'Sofia Sans Semi Condensed', sans-serif",
   bandBg: "#151515",
   pageTexture: "radial-gradient(rgba(21,21,21,.05) 1px, transparent 1px) 0 0/3px 3px",
   playerBarText: "#F1EEDF",
@@ -223,13 +222,15 @@ const LIGHT_THEME = skinTheme("light", "Светлая", "light", {
   // у требующего внимания, и это малиновый.
   semantic: { gm: "#151515", player: "#C2105A", paid: "#151515", free: "#5A5650", active: "#151515", hold: "#5A5650", danger: "#C2105A" },
   v2: {
-    "--sheet": "#F4F2EC", "--edge": "#151515",
-    "--acid": "#F3FF3A", "--acid-text": "#151515",
-    "--mark": "#C2105A", "--on-mark": "#FFFFFF",
+    "--sheet": "#fbfaf6", "--edge": "#1a1a1c",
+    "--accent-text": "#fbfaf6", "--accent-soft": "#e9e7df",
+    "--primary-bg": "#edfa39", "--primary-text": "#181810",
+    "--acid": "#edfa39", "--acid-text": "#181810",
+    "--mark": "#ba1651", "--on-mark": "#FFFFFF",
     "--danger-bg": "#C2105A", "--danger-bg-hover": "#D8236C", "--danger-text": "#FFFFFF",
-    "--nav": "#151515", "--nav-ink": "#EEECE6", "--nav-muted": "#9C988F",
+    "--nav": "#191918", "--nav-ink": "#f6f5ea", "--nav-muted": "#b4b3ab",
     "--nav-edge": "transparent", "--nav-blend": "normal",
-    "--tab": "#D8D4CA", "--field": "#FFFFFF", "--ph": "#E9E6DE",
+    "--tab": "#e9e7df", "--field": "#fbfaf6", "--ph": "#e9e7df",
   },
 });
 
@@ -242,7 +243,7 @@ const DARK_THEME = skinTheme("dark", "Тёмная", "dark", {
   // слишком ярко били с тёмной страницы (владелец, 2026-10-29).
   surface: "#041215", onSurface: "#DCE6DF",
   line: "rgba(206,218,208,.16)",
-  fontDisplay: "'Oswald', 'Sofia Sans Semi Condensed', sans-serif", fontBody: "'Sofia Sans Semi Condensed', sans-serif",
+  fontBody: "'Sofia Sans Semi Condensed', sans-serif",
   bandBg: "#041215",
   pageTexture: "radial-gradient(rgba(139,187,146,.06) 1px, transparent 1px) 0 0/3px 3px",
   playerBarText: "#DCE6DF",
@@ -313,9 +314,7 @@ export function findTheme(id: string): Theme {
   return BUILTIN_THEMES.find((t) => t.id === id) || BUILTIN_THEMES[0];
 }
 
-// Personal corner-radius override (px), independent of the active theme —
-// every built-in theme now ships the same default (0px, П1.6+Н18); this lets
-// a user dial it up/down without needing a custom theme.
+// Personal corner radius applies to both themes.
 const RADIUS_STORAGE_KEY = "rpgManagerRadiusOverride";
 
 export function loadRadiusOverride(): number | null {

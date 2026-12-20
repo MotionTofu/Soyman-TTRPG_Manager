@@ -1,0 +1,331 @@
+/* «Основа». Компоновка следует за настройками плотности, кегля и размера целей. */
+.app-shell {
+  --desk-pad: calc(var(--work-gap) + var(--sp-2));
+  --desk-title: calc(var(--fs-h2) + var(--sp-3) + var(--work-step));
+  --desk-section: calc(var(--fs-h3) + var(--work-step));
+  --desk-column-gap: calc(var(--sp-5) + var(--work-gap));
+}
+
+/* Навигация и строка открытых страниц. */
+:root[data-decor="0"][data-theme-mode="light"] .app-nav {
+  background: var(--nav) var(--skin-ink-surface) center / 640px;
+}
+.app-shell .app-nav .particle-field { display: none; }
+.app-shell .app-nav .work-logo.brand-logo { border-radius: 0; }
+.app-shell .app-nav:not(.is-narrow) .work-logo {
+  font: 900 var(--fs-h2)/1 var(--font-body);
+  border-color: var(--line);
+}
+.app-nav .work-logo img { flex: none; }
+.app-shell .app-nav:not(.is-narrow) > a {
+  border: none;
+  border-radius: var(--card-radius);
+  min-height: var(--control-height);
+}
+.app-shell .app-nav > a[data-group] { margin-top: var(--sp-5); }
+.app-shell .app-nav:not(.is-narrow) .nav-bottom :is(a,.nav-bottom-button) {
+  min-height: max(28px, calc(var(--control-height) - var(--sp-2)));
+}
+.app-shell .app-nav .nav-empty { opacity: .83; color: var(--nav-ink); }
+.app-shell .app-nav .nav-empty .badge.nav-empty-count { background: transparent; color: var(--nav-ink); }
+.app-shell .app-nav a:not(.active):hover {
+  color: var(--nav-ink);
+  background: color-mix(in srgb, var(--nav-ink) 10%, var(--nav));
+}
+@media (min-width: 861px) {
+  .app-shell .app-content { padding-inline: calc(var(--sp-6) + var(--sp-3)); }
+}
+.app-shell .desk-bar {
+  --work-command: var(--control-height);
+  min-height: calc(var(--control-height) + var(--control-inset));
+  padding-block: 0;
+}
+.app-shell .desk-bar .work-tabs > :is(button,a),
+.app-shell .desk-bar .work-recent a {
+  border: none;
+  border-radius: 7px;
+  padding: 0 var(--control-inset);
+  font-size: var(--fs-label);
+  height: var(--control-height);
+  line-height: calc(var(--control-height) - var(--sp-1));
+}
+.app-shell .shell-crumbs__storage {
+  font: var(--fs-micro) var(--font-mono);
+  padding: var(--sp-1) var(--sp-3);
+}
+/* На узком экране подпись хранилища занимает собственную строку над путём. */
+@media (max-width: 860px) {
+  .app-shell .app-content:has(.entity-page) .shell-crumbs { height: auto; }
+  .app-shell .shell-crumbs .shell-crumbs__storage { max-width: 100%; }
+}
+@media (min-width: 861px) {
+  .app-shell .app-content:has(.shell-crumbs__storage) .entity-page > .breadcrumbs {
+    max-width: 62%;
+    overflow-wrap: anywhere;
+  }
+  .app-shell .shell-crumbs .shell-crumbs__storage {
+    max-width: 36%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+.app-shell .desk-bar .work-tabs > button {
+  background: transparent;
+  color: var(--muted);
+  border-color: transparent;
+}
+.app-shell .desk-bar .work-recent a[aria-current] { background: var(--sheet); color: var(--ink); }
+.app-shell .desk-bar .work-tabs :is(a,button):hover { background: var(--control-hover); color: var(--ink); }
+.app-shell .desk-bar .nav-widget { border-radius: var(--sp-4); overflow: hidden; }
+.app-shell .desk-bar .nav-widget-button { min-width: max(34px, var(--control-height)); }
+.app-shell .search-panel .side-search .search-input-wrap .d-input {
+  border: var(--desk-rule);
+  border-radius: var(--sp-2);
+  font: var(--fs-data) var(--font-body);
+  min-height: var(--work-command);
+}
+.app-shell .search-panel .side-module-title {
+  background: var(--tab);
+  color: var(--ink);
+  font: 650 var(--fs-data) var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.app-shell .search-panel .search-heading { border-bottom: var(--desk-rule); }
+.app-shell .search-panel .search-heading .side-search-heading-title,
+.app-shell .search-panel .side-search .side-search-heading-title button {
+  text-transform: none;
+  letter-spacing: normal;
+  background: none;
+  color: var(--ink);
+  font: 700 var(--desk-section) var(--font-body);
+}
+
+.app-shell .search-panel .side-search .side-search-toggle {
+  padding-inline: var(--control-inset);
+  border: var(--card-border-width) solid var(--control-line);
+  border-radius: var(--sp-2);
+  font: 700 var(--fs-label) var(--font-body);
+  min-height: var(--control-height);
+  height: auto;
+  align-self: center;
+}
+.app-shell .search-pins > button:not(.side-module-title) {
+  border: 0;
+  background: var(--tab);
+  color: var(--ink);
+  font: 600 var(--fs-label) var(--font-body);
+  border-radius: var(--sp-2);
+  min-height: var(--control-height);
+}
+.app-shell .search-pins > button:not(.side-module-title):hover { background: var(--control-hover); }
+
+/* Лист и иерархия текста. Кнопки и поля сохраняют видимое выделение фокуса. */
+.app-shell :is(.paper-sheet,.home-layout,.entity-page__head,.home-hero2,.campaign-passport) {
+  --edge: var(--line-ink);
+}
+.app-shell :is(.paper-sheet,.home-hero2,.campaign-passport,.home-layout .d-block,.sp-prep .d-block,.sp-scenes,.campaign-prep,.campaign-passport .creature-card,.sp-prep__pair .cs-bindings) {
+  outline: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.app-shell :is(.home-hero2,.home-layout .d-block,.entity-page > .paper-sheet) {
+  background: var(--sheet);
+  padding: var(--desk-pad);
+}
+.app-shell :is(.home-hero2,.home-layout .d-block,.entity-page__head,.campaign-overview__cover,.home-hero2__cover,.campaign-tile) {
+  border-radius: var(--card-radius);
+}
+.app-shell .entity-page > .paper-sheet { border-radius: 0 0 var(--card-radius) var(--card-radius); }
+.app-shell :is(.home-layout,.paper-sheet) .d-plate, .app-shell .res-group__title {
+  background: none;
+  color: var(--ink);
+  padding-inline: 0;
+  font: 800 var(--desk-section)/1.25 var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: .005em;
+}
+.app-shell :is(.home-hero2__title,.paper-sheet:has(.campaign-now) h1) {
+  margin-block: var(--control-inset) var(--sp-3);
+  font: 900 var(--desk-title)/1.07 var(--font-body);
+  letter-spacing: -.02em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.app-shell :is(.d-mono,.sp-label,.home-hero2__facts dt,.campaign-now__facts dt) {
+  font: var(--fs-micro) var(--font-mono);
+  letter-spacing: .035em;
+  text-transform: uppercase;
+}
+.app-shell .entity-page .d-stamp {
+  color: var(--mark);
+  font: 650 var(--fs-micro) var(--font-body);
+  letter-spacing: .12em;
+  padding: var(--sp-2) var(--control-inset);
+  border-width: var(--edge-width);
+  border-color: currentColor;
+  border-radius: var(--sp-0);
+  text-transform: uppercase;
+  background: transparent;
+}
+
+/* Главная и обзор кампании. */
+.app-shell :is(.home-layout,.home-rail,.home-layout .stack) { gap: var(--work-gap); }
+.app-shell .home-layout .d-plate-row { margin-bottom: var(--sp-2); }
+.app-shell .home-layout .d-note { font: var(--fs-label) var(--font-body); }
+@media (min-width: 401px) {
+  .app-shell .home-layout .home-tiles { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+.app-shell .home-section { gap: var(--sp-3); }
+.app-shell .home-hero2 { gap: var(--desk-column-gap); margin-bottom: 0; }
+.app-shell .home-hero2__text { justify-content: center; }
+.app-shell .home-hero2__sub { margin-bottom: var(--sp-4); font-weight: 550; }
+.app-shell .home-hero2__cover { min-height: 194px; }
+.app-shell :is(.home-hero2__cover,.campaign-overview__cover,.campaign-overview__cover > button) {
+  border: none;
+  box-shadow: none;
+}
+.app-shell .home-hero2__facts, .app-shell .home-hero2__facts :is(dt,dd) { border-color: transparent; }
+.app-shell :is(.campaign-now__actions,.home-hero2__actions) { margin-top: var(--work-gap); gap: var(--sp-4); flex-wrap: wrap; }
+.app-shell .home-rail-stats .finance-summary-row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: var(--work-gap);
+}
+.app-shell .home-rail-stats :is(.finance-summary-card,.finance-summary-row,.stat-plate) {
+  min-width: 0;
+  width: 100%;
+  max-width: none;
+}
+.app-shell .home-rail-stats .stat-plate-label {
+  font: var(--fs-label)/1.3 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.app-shell .paper-sheet:has(.campaign-now) { gap: calc(var(--desk-column-gap) + var(--sp-1)); }
+.app-shell .campaign-now__file { margin: 0; }
+.app-shell .campaign-now__status { margin-block: var(--sp-2) var(--sp-4); }
+.app-shell .campaign-now__facts dt { font-size: var(--fs-meta); }
+.app-shell .campaign-now__facts dd { font-size: var(--fs-data); }
+.app-shell .campaign-overview__cover-empty { font: var(--desk-section) var(--font-body); text-transform: none; }
+.app-shell .campaign-overview__cover figcaption { color: var(--ink); background: var(--tab); }
+.app-shell .campaign-overview__cols { gap: var(--work-gap); margin-top: 0; }
+.app-shell .campaign-overview__col { gap: var(--desk-pad); min-width: 0; }
+.app-shell .campaign-overview__col + .campaign-overview__col { border: none; padding-left: var(--sp-3); }
+.app-shell .campaign-overview__col .res-group__band { border-bottom: var(--desk-rule); }
+.app-shell :is(.campaign-prep,.campaign-passport) { padding: var(--control-inset) 0; }
+.app-shell .campaign-prep { background: transparent; }
+.app-shell .campaign-prep .d-plate-row { margin-bottom: var(--sp-2); }
+.app-shell .campaign-prep__item { font: var(--fs-data) var(--font-body); padding-block: calc(var(--work-gap) / 2); }
+.app-shell .campaign-passport { border-top: var(--desk-rule); }
+.app-shell .campaign-passport__head { margin-bottom: 0; }
+.app-shell .entity-page--paper .campaign-passport .creature-card { padding: 0; }
+.app-shell .entity-page .campaign-passport .creature-card__edit { font-size: var(--fs-label); min-height: var(--control-height); }
+@media (min-width: 1101px) {
+  .app-shell .home-hero2 { grid-template-columns: minmax(0,1.4fr) minmax(0,1fr); }
+  .app-shell .paper-sheet:has(.campaign-now) { grid-template-columns: minmax(0,1.3fr) minmax(0,1fr); }
+  .app-shell .campaign-overview__cover { min-height: 0; height: 100%; max-height: 310px; aspect-ratio: auto; }
+}
+
+/* Встреча. В узком окне штамп и действия переходят на отдельные строки. */
+.app-shell .entity-page[data-entity-type="session"] .entity-page__head {
+  border-top: 0;
+  border-bottom: var(--desk-rule);
+}
+.app-shell .entity-page:has(.sp-strip) .entity-page__title-row {
+  background: var(--sheet);
+  border-radius: var(--card-radius) var(--card-radius) 0 0;
+  color: var(--ink);
+  padding: var(--sp-3) var(--desk-pad);
+  border-bottom: var(--desk-rule);
+}
+.app-shell .entity-page:has(.sp-strip) .entity-page__title-row h1 {
+  font: 900 calc(var(--fs-h2) + var(--work-step))/1.07 var(--font-body);
+  color: var(--ink);
+  letter-spacing: -.02em;
+}
+.app-shell .entity-page:has(.sp-strip) :is(.entity-page__meta,.entity-page__actions) {
+  padding: var(--sp-2) var(--desk-pad);
+}
+.app-shell .sp-campaign { font-size: var(--fs-label); letter-spacing: .035em; }
+.app-shell .sp-neighbours .comp-mini {
+  width: var(--control-height);
+  min-height: var(--control-height);
+  border: none;
+  border-radius: var(--sp-2);
+  background: var(--tab);
+  color: var(--ink);
+}
+@media (min-width: 621px) {
+  .app-shell .entity-page:has(.sp-strip) .entity-page__title-row h1 { grid-column: 1; }
+  .app-shell .entity-page__head :is(.sp-stamp,.sp-neighbours) { grid-row: 1 / 3; align-self: center; }
+}
+.app-shell .sp-prep { gap: var(--work-gap); }
+.app-shell :is(.sp-prep__main,.sp-prep__side,.sp-prep__pair .cs-bindings) { gap: var(--sp-3); }
+.app-shell .sp-prep__side > .d-block { padding: var(--sp-2) 0; }
+.app-shell .sp-prep__side > .d-block + .d-block { padding-top: var(--work-gap); border-top: var(--desk-rule); }
+.app-shell .sp-prep__side .d-block > :is(.d-plate-row,h2.d-plate) { margin-bottom: var(--work-gap); }
+.app-shell .sp-prep__side .d-block > h2.d-plate { display: block; }
+.app-shell .sp-prep__pass { border: none; }
+.app-shell .sp-prep__pass-text {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font: var(--fs-data)/1.32 var(--font-body);
+}
+.app-shell .sp-prep__pass .d-note { font: 500 var(--fs-label) var(--font-body); letter-spacing: normal; }
+.app-shell .sp-prep__side .sp-prep__empty { font-size: var(--fs-data); line-height: 1.35; }
+.app-shell .sp-prep__side .sp-prep__foot { font: var(--fs-meta)/1.3 var(--font-body); text-transform: none; letter-spacing: normal; }
+.app-shell .sp-prep .d-focal.sp-scenes { padding: var(--sp-3) 0; background: transparent; }
+.app-shell .sp-scenes > .d-plate-row { margin-bottom: var(--sp-3); }
+.app-shell .sp-scenes .d-note { font: var(--fs-micro) var(--font-mono); letter-spacing: normal; text-transform: lowercase; }
+.app-shell .sp-scenes__body { gap: var(--sp-2); }
+.app-shell .sp-adv__head { min-height: var(--control-height); }
+.app-shell .sp-scenes .sp-adv__head .sp-adv__name,
+.app-shell .sp-union__label {
+  color: var(--ink);
+  font: 600 var(--fs-data) var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.app-shell .sp-union .drop-zone { border-radius: 0; min-width: 0; }
+.app-shell .sp-union .drop-zone .muted { font: var(--fs-label) var(--font-body); }
+.app-shell .sp-union .drop-zone .comp-mini {
+  margin-top: 0 !important; /* Общий компонент задаёт отступ в атрибуте style. */
+  min-height: var(--control-height);
+}
+@media (min-width: 1101px) {
+  .app-shell .sp-prep__side { padding-left: var(--work-gap); border-left: var(--desk-rule); }
+}
+@container (min-width: 420px) {
+  .app-shell .sp-scenes .sp-union {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1.65fr);
+    gap: 0;
+  }
+  .app-shell .sp-scenes .sp-union > :is(.sp-union__label,.drop-zone) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    min-height: 37px;
+    margin-top: 0;
+    border-bottom: var(--desk-rule);
+  }
+  .app-shell .sp-union .drop-zone > .stack { min-width: 0; max-width: 100%; }
+}
+@media (min-width: 861px) and (pointer: fine) {
+  :root[data-target="0"] .app-shell .sp-union .drop-zone .comp-mini { min-height: 27px; }
+}
+.app-shell .sp-prep__pair { margin-block: 0; gap: calc(var(--sp-5) + var(--sp-1)); }
+.app-shell .sp-prep__pair > .d-block { padding: var(--control-inset) 0; background: none; border-top: var(--desk-rule); }
+.app-shell .sp-prep__pair :is(.cs-bindings,.cs-bindings__list) { padding: 0; min-height: 0; align-content: start; }
+.app-shell .sp-prep__pair .cs-bindings__list { margin-top: 0; }
+.app-shell .sp-prep__pair .cs-bindings__list:empty { display: none; }
+.app-shell .sp-prep__pair .cs-bindings > .d-plate-row { margin-bottom: 0; }
+.app-shell .sp-prep__pair .cs-bindings .d-btn { margin-left: 0; min-height: var(--control-height); }
+.app-shell .sp-prep__pair .cs-bindings > p.muted { margin-block: var(--sp-2); line-height: 1.35; font-size: var(--fs-label); }

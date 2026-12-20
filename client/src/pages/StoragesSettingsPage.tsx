@@ -18,7 +18,7 @@ import { EmptyState } from "../components/EmptyState";
 import type { AppSettings, StorageProfile } from "../types";
 import {
   BUILTIN_THEMES, applyTheme, findTheme, loadThemePrefs,
-  saveThemePrefs, loadRadiusOverride, saveRadiusOverride,
+  saveThemePrefs, DEFAULT_CARD_RADIUS, loadRadiusOverride, saveRadiusOverride,
   loadCardBorders, saveCardBorders,
 } from "../themes";
 import { IMAGE_ACCEPT, IMAGE_HINT } from "../imageUpload";
@@ -61,7 +61,7 @@ export function StoragesSettingsPage() {
 
   // Appearance state moved from AppearanceSettingsPage
   const [prefs, setPrefs] = useState(loadThemePrefs());
-  const [radius, setRadius] = useState(() => loadRadiusOverride() ?? 0);
+  const [radius, setRadius] = useState(() => loadRadiusOverride() ?? DEFAULT_CARD_RADIUS);
   const [cardBorders, setCardBorders] = useState(loadCardBorders);
   const [imageTreatment, setImageTreatment] = useState(loadImageTreatment);
   const appSettings = useResource<AppSettings>("/app-settings").data ?? null;
@@ -115,7 +115,7 @@ export function StoragesSettingsPage() {
   }
   function changeRadius(px: number) {
     setRadius(px);
-    saveRadiusOverride(px === 0 ? null : px);
+    saveRadiusOverride(px === DEFAULT_CARD_RADIUS ? null : px);
     applyTheme(findTheme(prefs.themeId));
   }
   function changeCardBorders(on: boolean) {

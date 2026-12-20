@@ -264,7 +264,11 @@ export function EntityPage({
       aria-haspopup="menu"
       onClick={openMenu}
     >
-      …
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <circle cx="4" cy="10" r="1.7" />
+        <circle cx="10" cy="10" r="1.7" />
+        <circle cx="16" cy="10" r="1.7" />
+      </svg>
     </button>
   );
   // На бумаге имя — первая строка листа первой вкладки, а «…» — язычок у

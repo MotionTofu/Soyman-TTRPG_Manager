@@ -80,97 +80,146 @@
   transform: rotate(-5deg);
 }
 
-/* Кнопки (§6.5). Главная — кислота с фактурой и рваным краем, одна на экран. */
-.d-btn {
+/* Общие кнопки и вкладки. На сенсорном экране и при выборе крупных
+   целей сохраняем размер нажатия из настроек рабочего места. */
+:root {
+  --control-height: 32px;
+  --control-inset: calc(var(--sp-4) + var(--sp-1));
+  --control-line: color-mix(in srgb, var(--ink) 23%, var(--sheet));
+  --control-hover: color-mix(in srgb, var(--acid) 17%, var(--sheet));
+  --tab-height: 34px;
+}
+:root[data-target="1"] {
+  --control-height: var(--work-command);
+  --tab-height: var(--work-command);
+}
+@media (pointer: coarse), (max-width: 860px) {
+  :root {
+    --control-height: var(--work-command);
+    --tab-height: var(--work-command);
+  }
+}
+
+.d-btn,
+.app-shell :is(.sp-union .comp-mini, .creature-card__edit) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-4);
-  height: 40px;
-  padding: 0 var(--sp-6);
-  border: var(--edge-width) solid var(--edge);
-  border-radius: 0;
+  gap: calc(var(--sp-2) + var(--sp-0));
+  min-height: var(--control-height);
+  padding: 0 var(--control-inset);
+  border: var(--card-border-width) solid var(--control-line);
+  border-radius: var(--sp-2);
   background: var(--sheet);
-  color: var(--ink);
-  font-family: var(--font-ui);
-  font-size: var(--fs-label);
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--accent);
+  font: 700 var(--fs-label)/1.15 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
-.d-btn:hover {
+.d-btn:not(:disabled):hover,
+.app-shell :is(.sp-union .comp-mini, .creature-card__edit):not(:disabled):hover {
   background: var(--tab);
   color: var(--ink);
   text-decoration: none;
 }
 .d-btn--primary,
-.d-btn--primary:hover {
-  height: 48px;
-  padding: 0 var(--sp-7);
-  border: 0;
-  background: var(--acid) var(--skin-acid-wash) center / 360px;
+.d-btn--primary:not(:disabled):hover {
+  background: var(--acid);
   color: var(--acid-text);
-  font-size: var(--fs-data);
-  font-weight: 600;
-  -webkit-mask-box-image: var(--skin-torn-mask) 48 / 5px round;
+  border-color: transparent;
 }
-.d-btn--primary:hover {
-  filter: brightness(1.05);
+.d-btn--primary:not(:disabled):hover { filter: brightness(.93); }
+.d-btn:disabled { opacity: .5; cursor: default; }
+@media (min-width: 861px) and (pointer: fine) {
+  :where(:root[data-target="0"]) .d-btn--sm { min-height: 30px; }
 }
-.d-btn--sm {
-  height: 30px;
-  padding: 0 var(--sp-5);
-  font-size: var(--fs-meta);
-}
+.app-shell .session-live-controls .d-btn { min-height: var(--control-height); }
 
-/* Ярлыки вкладок (§6.2): скос справа, внахлёст; активный — цвета листа,
-   сливается с ним, кислотная полоса сверху. Полоса стоит над листом
-   (.d-sheet, лист профиля). */
+/* Общая полоса разделов. У бумажного листа остаются поля для боковых язычков. */
 .d-tabs {
-  gap: 0;
-  padding: 0;
-  box-shadow: none;
-  align-items: flex-end;
   position: relative;
   z-index: 2;
   margin-bottom: calc(-1 * var(--edge-width));
 }
-:is(.d-tabs, .entity-page--paper > .tabs) button {
-  margin-right: calc(-1 * var(--sp-5));
-  padding: var(--sp-4) var(--sp-7) var(--sp-4) var(--sp-5);
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 100%, 0 100%);
-  background: var(--tab);
-  color: var(--ink-2);
-  font-size: var(--fs-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  text-align: left;
-}
-/* Счётчик на ярлыке — машинописью. */
-:is(.d-tabs, .entity-page--paper > .tabs) button b {
-  margin-left: var(--sp-3);
-  font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  font-weight: 400;
-  color: var(--muted);
-}
-:is(.d-tabs, .entity-page--paper > .tabs) button:hover {
-  color: var(--ink);
-}
-:is(.d-tabs, .entity-page--paper > .tabs) button.active {
-  z-index: 1;
-  padding-top: var(--sp-5);
-  border-top-color: transparent;
+:is(.d-tabs, .entity-page > .tabs) {
+  align-items: center;
+  display: flex;
+  gap: calc(var(--sp-1) + var(--sp-0));
+  min-height: calc(var(--tab-height) + 5px);
+  padding: 0 var(--control-inset);
   background: var(--sheet);
-  color: var(--ink);
-  box-shadow: inset 0 4px 0 var(--acid);
+  border-radius: var(--card-radius) var(--card-radius) 0 0;
+  box-shadow: inset 0 -1px var(--line);
+  overflow-x: auto;
+  flex-shrink: 0;
 }
+:is(.d-tabs, .entity-page > .tabs) > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--sp-2) + var(--sp-0));
+  position: relative;
+  cursor: pointer;
+  min-height: var(--tab-height);
+  padding: 0 calc(var(--sp-4) + var(--sp-0));
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 550 var(--fs-data)/1 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.entity-page[data-entity-type="campaign"] > .tabs > button[role="tab"] {
+  padding-inline: calc(var(--sp-3) + var(--sp-0));
+}
+@media (max-width: 860px) {
+  .entity-page > .tabs { padding-inline: var(--sp-2); }
+  .entity-page > .tabs > button[role="tab"] { padding-inline: var(--sp-3); }
+}
+:is(.d-tabs, .entity-page > .tabs) button b {
+  margin: 0;
+  font: 500 var(--fs-meta)/1 var(--font-body);
+  color: inherit;
+  opacity: .85;
+}
+:is(.d-tabs, .entity-page > .tabs) button:hover {
+  background: var(--tab);
+  color: var(--ink);
+}
+:is(.d-tabs, .entity-page > .tabs) button.active {
+  font-weight: 750;
+  color: var(--accent);
+  background: linear-gradient(transparent 46%, var(--control-hover) 46% 83%, transparent 83%);
+}
+:is(.d-tabs, .entity-page > .tabs) button.active::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--sp-4) 1px;
+  height: 3px;
+  border-radius: var(--sp-2);
+  background: currentColor;
+}
+.entity-page .tabs > button.entity-page__more {
+  margin-left: auto;
+  min-width: max(34px, var(--control-height));
+  min-height: var(--control-height);
+  padding: 0;
+  border-radius: var(--sp-2);
+  background: var(--tab);
+  color: var(--ink);
+}
+@media (min-width: 861px) and (pointer: fine) {
+  :root[data-target="0"] .entity-page .tabs > button.entity-page__more { min-height: 29px; }
+}
+.entity-page .tabs > button.entity-page__more:hover {
+  background: var(--acid);
+  color: var(--acid-text);
+}
+.app-shell .entity-page .tabs button:focus-visible { outline-offset: -3px; }
 
 /* Лист — рабочая поверхность экрана в тушь-рамке (§6.3). */
 .d-sheet {
@@ -287,7 +336,7 @@
 
 /* Тихая кнопка (§6.5): без кромки и фона. */
 .d-btn--quiet,
-.d-btn--quiet:hover {
+.d-btn--quiet:not(:disabled):hover {
   border-color: transparent;
   background: transparent;
 }

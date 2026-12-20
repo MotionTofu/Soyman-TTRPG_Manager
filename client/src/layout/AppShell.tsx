@@ -3,6 +3,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { WorkTabs } from "./WorkTabs";
 import "./preparation.css";
 import "./desk.css";
+import "./foundation.css";
 import { CutscenePlayer } from "../components/cutscenes/CutscenePlayer";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -950,7 +951,7 @@ export function AppShell() {
               <Breadcrumbs items={mediaCrumbs ?? cutsceneCrumbs ?? workbookCrumbs ?? buildCrumbs(pathname, !!isPlayer, liveCrumbs)} />
             </div>
             {!isPlayer && (playerProfileId || activeStorageName) && !isLivePult && (
-              <span className="muted shell-crumbs__storage" style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-micro)", border: "1px solid var(--line)", padding: "2px 6px", background: "var(--paper-2)" }} title={playerProfileId ? "Роль в кампании" : "Активное хранилище"}>
+              <span className="muted shell-crumbs__storage" title={playerProfileId ? "Роль в кампании" : "Активное хранилище"}>
                 {playerProfileId ? `я игрок${profileCharacter ? ` · ${profileCharacter.character_name}` : ""}` : activeStorageName}
               </span>
             )}

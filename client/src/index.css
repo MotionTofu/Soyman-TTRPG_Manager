@@ -282,63 +282,59 @@
   --calendar-mark-image: none;
   --scrim: #151515;
   --danger: #C2105A;
-  --sheet: #F4F2EC;
+  --sheet: #fbfaf6;
   --edge: #151515;
-  --acid: #F3FF3A;
-  --acid-text: #151515;
-  --mark: #C2105A;
+  --acid: #edfa39;
+  --acid-text: #181810;
+  --mark: #ba1651;
   --on-mark: #FFFFFF;
-  --nav: #151515;
-  --nav-ink: #EEECE6;
-  --nav-muted: #9C988F;
+  --nav: #191918;
+  --nav-ink: #f6f5ea;
+  --nav-muted: #b4b3ab;
   --nav-edge: transparent;
   --nav-blend: normal;
-  --tab: #D8D4CA;
-  --field: #FFFFFF;
-  --ph: #E9E6DE;
+  --tab: #e9e7df;
+  --field: #fbfaf6;
+  --ph: #e9e7df;
   /* Design-doc vocabulary (docs/design-system.md §2.1). themes.ts emits
      these alongside the legacy names below; both come from the same source
      value, so the old names are exact aliases. */
-  --paper: #E4E1D9;
-  --paper-2: #dcd9d1;
-  --ink: #151515;
-  --ink-2: #34322F;
-  --muted: #5A5650;
-  --surface: #151515;
-  --on-surface: #F1EEDF;
+  --paper: #eae8e2;
+  --paper-2: #e9e7df;
+  --ink: #1a1a1c;
+  --ink-2: #1a1a1c;
+  --muted: #625e59;
+  --surface: #191918;
+  --on-surface: #f6f5ea;
   /* Muted text ON an inverted plate. --muted is derived against the page and
      is unreadable on the plate, so header bands carry their own muted (see
      themes.ts). Mirrors the light theme, like the rest of this pre-JS block. */
   --on-surface-muted: #a6a49a;
-  --line: rgba(21,21,21,.16);
+  --line: rgba(26,26,28,.14);
   --glow: none;
   /* --bg-elevated and --text-bright have no exact design-doc equivalent
      (elevated-surface and dark-mode-brightened-ink derivations that don't
      map 1:1 onto any single §3.1 token — see themes.ts buildTheme()), so
      they stay as their own tokens rather than aliases. */
-  --bg-elevated: #d6d4cc;
-  --text-bright: #151515;
-  --accent: #151515;
-  --accent-text: #ffffff;
-  --accent-soft: #1515152a;
+  --bg-elevated: #e9e7df;
+  --text-bright: #1a1a1c;
+  --accent: #242321;
+  --accent-text: #fbfaf6;
+  --accent-soft: #e9e7df;
   --accent-2: #34322F;
-  --primary-bg: #151515;
-  --primary-text: #ffffff;
+  --primary-bg: #edfa39;
+  --primary-text: #181810;
   --player-bar-text: #F1EEDF;
-  --font-display: 'Oswald', 'Sofia Sans Semi Condensed', sans-serif;
+  --font-display: var(--font-body);
   /* Голос Display v2 (§3.1): Rubik Dirt — только название страницы, герой,
      имя на листе. Потёртый шрифт мельче 26 px не читается, поэтому он не
      в --font-display, которым набраны заголовки карточек и навигация. */
   --font-title: 'Rubik Dirt', 'Oswald', sans-serif;
   --font-body: 'Sofia Sans Semi Condensed', sans-serif;
-  /* Typography voices (design doc §4.1). Display/Body vary per theme (see
-     themes.ts); UI and Mono are the same everywhere — the doc doesn't call
-     for them to shift per skin, only Display (headline face) does. Both
-     fonts are already loaded via the Google Fonts link in index.html, so no
-     new <link> is needed. */
-  --font-ui: 'Oswald', var(--font-body);
-  --font-mono: 'JetBrains Mono', ui-monospace, 'PT Mono', monospace;
-  --card-radius: 0px;
+  /* Интерфейс и заголовки карточек набраны тем же шрифтом, что и текст. */
+  --font-ui: var(--font-body);
+  --font-mono: Consolas, monospace;
+  --card-radius: 6px;
   --app-nav-width: 200px;
   --app-search-width: 320px;
   --app-dock-width: 320px;
