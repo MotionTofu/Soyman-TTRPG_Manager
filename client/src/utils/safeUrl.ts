@@ -26,6 +26,8 @@ export function isSafeImageUrl(url: string): boolean {
 export function safeBackgroundImage(url: string | null | undefined): string | undefined {
   if (!url) return undefined;
   if (!isSafeImageUrl(url)) return undefined;
-  const encoded = encodeURI(url).replace(/"/g, "%22").replace(/\(/g, "%28").replace(/\)/g, "%29");
+  // Не encodeURI: /files/ от сервера уже закодированы (toFileUrl, signPath), и "%" стал бы "%25" —
+  // двойное кодирование ломает HMAC-подпись (401). Кодируем только пробелы, управляющие и не-ASCII.
+  const encoded = url.replace(/[^\x21-\x7e]/gu, encodeURIComponent).replace(/\(/g, "%28").replace(/\)/g, "%29");
   return `url("${encoded}")`;
 }
