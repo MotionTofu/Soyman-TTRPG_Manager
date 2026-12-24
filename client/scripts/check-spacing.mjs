@@ -38,28 +38,34 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { excuseMarker, reasonsFor } from "./excuse.mjs";
 
 const ROOT = new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 const ALLOW_SELECTOR = /cheatsheet|\.combat-(row|field)|\.fill-box/i;
 const ALLOW_FILE = /^(fantasy-punk-skin\.css|dnd-sheet\.css|components\/dnd\/[^/]+\.css)$/;
-// Пробелы вокруг тире — только внутри строки: `\s` съедал перевод строки,
-// и пустая метка брала причиной следующую строку (F-49, найдено 2026-09-18).
-const EXCUSE_SP = /шаг мимо шкалы намеренно[ \t]*[—-][ \t]*(\S[^\r\n*]*)/;
-const EXCUSE_BW = /обводка мимо шкалы намеренно[ \t]*[—-][ \t]*(\S[^\r\n*]*)/;
+const EXCUSE_SP = excuseMarker("шаг мимо шкалы");
+const EXCUSE_BW = excuseMarker("обводка мимо шкалы");
 
 const SPACING = /\b(padding|margin|gap|row-gap|column-gap)(-top|-right|-bottom|-left)?:\s*([^;{}]+);/g;
 // Только контур целиком. `border-left: 3px` и подобное — не обводка, а
 // полоса-метка или CSS-треугольник: правило «одна толщина» к ним не
 // относится, и ловить их значило бы ловить не то.
-const BORDER = /\bborder:\s*([0-9.]+)px/;
+const BORDER = /\bborder:\s*([0-9.]+)px/g;
 
-function reasonIn(chunk, re) {
-  const m = re.exec(chunk);
-  return m && m[1].trim() ? m[1].trim().replace(/\s*\*\/\s*$/, "").trim() : null;
+function lineOf(text, index) {
+  return text.slice(0, index).split("\n").length;
 }
 
 const offenders = [];
 const excused = [];
+
+function report(text, hits, marker) {
+  const reasons = reasonsFor(text, hits, marker);
+  hits.forEach(({ where }, i) => {
+    if (reasons[i]) excused.push(`${where}\n      причина: ${reasons[i]}`);
+    else offenders.push(where);
+  });
+}
 
 function walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -73,14 +79,17 @@ function check(path) {
   const text = readFileSync(path, "utf8");
   const rel = relative(ROOT, path).replace(/\\/g, "/");
   if (ALLOW_FILE.test(rel)) return;
-  const rule =/([^{}]+)\{([^{}]*)\}/g;
+  const rule = /([^{}]+)\{([^{}]*)\}/g;
+  // Метки шага и обводки разные, поэтому и счёт «одна метка — одно место»
+  // у каждого вида свой.
+  const spacingHits = [];
+  const borderHits = [];
   let m;
   while ((m = rule.exec(text))) {
-    const head = m[1].replace(/\s+/g, " ").trim();
-    const selector = head.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+    const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
     if (ALLOW_SELECTOR.test(selector)) continue;
     const body = m[2];
-    const line = () => text.slice(0, m.index).split("\n").length;
+    const bodyStart = m.index + m[1].length + 1;
 
     // Шаг: сырые px в padding/margin/gap. calc(), env(), проценты и 0 — мимо.
     SPACING.lastIndex = 0;
@@ -91,10 +100,9 @@ function check(path) {
       if (/var\(--(pad|player|app|card)/.test(value) && !/(?<![\w(-])\d+px/.test(value.replace(/var\([^)]*\)/g, ""))) continue;
       const bare = value.replace(/var\([^)]*\)/g, "").replace(/calc\([^)]*\)/g, "");
       if (!/-?\d+px/.test(bare)) continue;
-      const where = `${rel}:${line()}  ${selector.slice(0, 44)} — ${s[1]}${s[2] || ""}: ${value.trim()}`;
-      const why = reasonIn(head, EXCUSE_SP) ?? reasonIn(body, EXCUSE_SP);
-      if (why) excused.push(`${where}\n      причина: ${why}`);
-      else offenders.push(where);
+      const index = bodyStart + s.index;
+      const where = `${rel}:${lineOf(text, index)}  ${selector.slice(0, 44)} — ${s[1]}${s[2] || ""}: ${value.trim()}`;
+      spacingHits.push({ index, floor: m.index, where });
     }
 
     // Обводка: сырая толщина вместо токена.
@@ -106,14 +114,17 @@ function check(path) {
     const isTriangle = /\bwidth:\s*0\b/.test(body) && /\bheight:\s*0\b/.test(body);
     // Рядом с border-image ширина рамки — срез растровой подложки, а не контур.
     const isSlice = /\bborder-image\s*:/.test(body);
-    const b = isTriangle || isSlice ? null : BORDER.exec(body);
-    if (b && b[1] !== "0" && b[1] !== "1") {
-      const where = `${rel}:${line()}  ${selector.slice(0, 44)} — border: ${b[1]}px`;
-      const why = reasonIn(head, EXCUSE_BW) ?? reasonIn(body, EXCUSE_BW);
-      if (why) excused.push(`${where}\n      причина: ${why}`);
-      else offenders.push(where);
+    if (isTriangle || isSlice) continue;
+    for (const b of body.matchAll(BORDER)) {
+      if (b[1] === "0" || b[1] === "1") continue;
+      const index = bodyStart + b.index;
+      const where = `${rel}:${lineOf(text, index)}  ${selector.slice(0, 44)} — border: ${b[1]}px`;
+      borderHits.push({ index, floor: m.index, where });
     }
   }
+
+  report(text, spacingHits, EXCUSE_SP);
+  report(text, borderHits, EXCUSE_BW);
 }
 
 walk(ROOT);

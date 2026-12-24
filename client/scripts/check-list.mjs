@@ -32,10 +32,15 @@
  *     {/* каркас в обход намеренно — <причина> *\/}
  *     // каркас в обход намеренно — <причина>
  *
- * Причина обязана быть непустой. Метка ищется в 400 знаках перед местом.
+ * Причина обязана быть непустой. Метка прощает одно место — первое
+ * нарушение после себя, не дальше 400 знаков до него; «каталог без каркаса»
+ * принимает метку откуда угодно после последнего нарушения-места.
+ * Подробности — `excuse.mjs`.
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, basename } from "node:path";
+import { excuseMarker, reasonsFor } from "./excuse.mjs";
+import { FRAME_PLACES, frameStops, tabViolations } from "./frame-places.mjs";
 
 const SRC = new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -53,15 +58,7 @@ const CATALOGUES = [
 /** Где общие состояния живут по праву. */
 const STATES_HOME = "components/Loadable.tsx";
 
-// Пробелы вокруг тире — только внутри строки: `\s` съедал перевод строки,
-// и пустая метка брала причиной следующую строку кода (найдено 2026-09-18).
-const EXCUSE = /каркас в обход намеренно[ \t]*[—-][ \t]*(\S[^\r\n*}]*)/;
-
-function reasonBefore(text, index) {
-  const chunk = text.slice(Math.max(0, index - 400), index);
-  const m = EXCUSE.exec(chunk);
-  return m && m[1].trim() ? m[1].trim().replace(/\s*\*\/\s*$/, "").trim() : null;
-}
+const EXCUSE = excuseMarker("каркас в обход");
 
 function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
@@ -70,16 +67,22 @@ function lineOf(text, index) {
 const offenders = [];
 const excused = [];
 
-function report(where, text, index) {
-  const why = reasonBefore(text, index);
-  if (why) excused.push(`${where}\n      причина: ${why}`);
-  else offenders.push(where);
-}
-
-function scan(text, rel, re, what) {
+function scan(hits, text, rel, re, what) {
   re.lastIndex = 0;
   let m;
-  while ((m = re.exec(text))) report(`${rel}:${lineOf(text, m.index)}  ${what}`, text, m.index);
+  while ((m = re.exec(text))) hits.push({ index: m.index, where: `${rel}:${lineOf(text, m.index)}  ${what}` });
+}
+
+/**
+ * Все нарушения файла вместе и с местами барьера карточки: метка общая,
+ * и прощает она одно место из любых.
+ */
+function report(text, hits) {
+  const reasons = reasonsFor(text, [...hits, ...frameStops(text), ...tabViolations(text)], EXCUSE);
+  hits.forEach(({ where }, i) => {
+    if (reasons[i]) excused.push(`${where}\n      причина: ${reasons[i]}`);
+    else offenders.push(where);
+  });
 }
 
 function walk(dir, out = []) {
@@ -91,27 +94,30 @@ function walk(dir, out = []) {
   return out;
 }
 
-// 1–2. Каталоги.
+const files = new Set(walk(SRC).map((p) => relative(SRC, p).replace(/\\/g, "/")));
 for (const rel of CATALOGUES) {
-  let text;
-  try {
-    text = readFileSync(join(SRC, rel), "utf8");
-  } catch {
-    offenders.push(`${rel}  каталог из списка не найден — переименован? поправьте CATALOGUES`);
-    continue;
-  }
-  if (!/<ListPage\b/.test(text)) report(`${rel}  каталог без каркаса ListPage`, text, text.length);
-  scan(text, rel, /className="tabs"/g, "своя полоса вкладок в каталоге");
-  scan(text, rel, /className="res-toolbar"/g, "свой тулбар в каталоге");
+  if (!files.has(rel)) offenders.push(`${rel}  каталог из списка не найден — переименован? поправьте CATALOGUES`);
 }
 
-// 3. Состояния по всему src.
-for (const path of walk(SRC)) {
-  const rel = relative(SRC, path).replace(/\\/g, "/");
-  if (rel === STATES_HOME || basename(path).endsWith(".test.tsx")) continue;
-  const text = readFileSync(path, "utf8");
-  scan(text, rel, /3px solid var\(--status-cancelled\)/g, "своя карточка ошибки");
-  scan(text, rel, /search-skeleton-pulse/g, "свой скелет");
+for (const rel of files) {
+  if (rel === STATES_HOME || basename(rel).endsWith(".test.tsx")) continue;
+  const text = readFileSync(join(SRC, rel), "utf8");
+  const hits = [];
+
+  // 1–2. Каталоги.
+  if (CATALOGUES.includes(rel)) {
+    if (!/<ListPage\b/.test(text)) {
+      hits.push({ index: text.length, whole: true, where: `${rel}  каталог без каркаса ListPage` });
+    }
+    scan(hits, text, rel, FRAME_PLACES.tabs, "своя полоса вкладок в каталоге");
+    scan(hits, text, rel, FRAME_PLACES.toolbar, "свой тулбар в каталоге");
+  }
+
+  // 3. Состояния по всему src.
+  scan(hits, text, rel, FRAME_PLACES.errorCard, "своя карточка ошибки");
+  scan(hits, text, rel, FRAME_PLACES.skeleton, "свой скелет");
+
+  report(text, hits);
 }
 
 if (excused.length) {

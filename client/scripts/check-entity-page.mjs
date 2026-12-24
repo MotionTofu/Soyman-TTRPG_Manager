@@ -52,50 +52,16 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, basename } from "node:path";
+import { excuseMarker, reasonsFor } from "./excuse.mjs";
+import { FRAME_PLACES, frameStops, tabViolations } from "./frame-places.mjs";
 
 const ROOT = new URL("../src/pages", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
 /** Метка отступления: «намеренно — <причина>», причина обязательна. */
-// Пробелы вокруг тире — только внутри строки: `\s` съедал перевод строки,
-// и пустая метка брала причиной следующую строку кода (найдено 2026-09-18).
-const EXCUSE = /каркас в обход намеренно[ \t]*[—-][ \t]*(\S[^\r\n*}]*)/;
-
-function reasonBefore(text, index) {
-  const chunk = text.slice(Math.max(0, index - 400), index);
-  const m = EXCUSE.exec(chunk);
-  return m && m[1].trim() ? m[1].trim().replace(/\s*\*\/\s*$/, "").trim() : null;
-}
+const EXCUSE = excuseMarker("каркас в обход");
 
 const offenders = [];
 const excused = [];
-
-/** Первая вкладка по словарю: вместилище — «Обзор», сущность — «Досье».
- *  Ключи — для страниц, где вкладка задана ключом, а подпись отдельно. */
-const DEFAULT_TABS = new Set(["Обзор", "Досье", "overview", "about"]);
-
-/** Имена, которые словарь заменил, и чем. */
-const RETIRED_TABS = [
-  [/"Изображения"/g, "Галерея"],
-  [/"Информация о [^"]*"/g, "Досье"],
-];
-
-/** Списки вкладок страницы: `const …TABS… = [ … ]` и `tabs={[ … ]}`. */
-function tabLists(text) {
-  const out = [];
-  const open = /(?:const\s+\w*TABS\w*(?:\s*:\s*[^=]+)?\s*=\s*\[|tabs=\{\[)/g;
-  let m;
-  while ((m = open.exec(text))) {
-    const start = m.index + m[0].length;
-    let depth = 1;
-    let i = start;
-    for (; i < text.length && depth > 0; i++) {
-      if (text[i] === "[") depth++;
-      else if (text[i] === "]") depth--;
-    }
-    out.push({ start, body: text.slice(start, i - 1) });
-  }
-  return out;
-}
 
 function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
@@ -107,59 +73,40 @@ function check(path) {
   const name = basename(path);
   const usesFrame = /\bEntityPage\b/.test(text);
 
+  const hits = [];
+
   // 1. Своя полоса вкладок.
-  const tabs = /className="tabs"/g;
+  const tabs = FRAME_PLACES.tabs;
+  tabs.lastIndex = 0;
   let m;
   while ((m = tabs.exec(text))) {
-    const where = `${rel}:${lineOf(text, m.index)}  своя полоса вкладок`;
-    const why = reasonBefore(text, m.index);
-    if (why) excused.push(`${where}\n      причина: ${why}`);
-    else offenders.push(where);
+    hits.push({ index: m.index, where: `${rel}:${lineOf(text, m.index)}  своя полоса вкладок` });
   }
 
   // 2. Свой заголовок страницы.
-  const h1 = /<h1[\s>]/g;
+  const h1 = FRAME_PLACES.h1;
+  h1.lastIndex = 0;
   while ((m = h1.exec(text))) {
-    const where = `${rel}:${lineOf(text, m.index)}  свой <h1>`;
-    const why = reasonBefore(text, m.index);
-    if (why) excused.push(`${where}\n      причина: ${why}`);
-    else offenders.push(where);
-  }
-
-  // 4–5. Словарь вкладок — только у страниц на каркасе.
-  if (usesFrame) {
-    const def = /useTabState(?:<[^>]*>)?\(\s*[^,]+,\s*"([^"]+)"/g;
-    while ((m = def.exec(text))) {
-      if (DEFAULT_TABS.has(m[1])) continue;
-      const where = `${rel}:${lineOf(text, m.index)}  первая вкладка «${m[1]}» — словарь ждёт «Обзор» или «Досье»`;
-      const why = reasonBefore(text, m.index);
-      if (why) excused.push(`${where}\n      причина: ${why}`);
-      else offenders.push(where);
-    }
-    for (const block of tabLists(text)) {
-      for (const [re, instead] of RETIRED_TABS) {
-        re.lastIndex = 0;
-        let r;
-        while ((r = re.exec(block.body))) {
-          // Ключ псевдонима («"Изображения": "Галерея"») — не вкладка.
-          if (/^\s*:/.test(block.body.slice(r.index + r[0].length))) continue;
-          const at = block.start + r.index;
-          const where = `${rel}:${lineOf(text, at)}  вкладка ${r[0]} — по словарю «${instead}»`;
-          const why = reasonBefore(text, at);
-          if (why) excused.push(`${where}\n      причина: ${why}`);
-          else offenders.push(where);
-        }
-      }
-    }
+    hits.push({ index: m.index, where: `${rel}:${lineOf(text, m.index)}  свой <h1>` });
   }
 
   // 3. Карточка сущности вообще без каркаса.
   if (/DetailPage\.tsx$/.test(name) && !usesFrame) {
-    const why = reasonBefore(text, text.length);
-    const where = `${rel}  карточка сущности без каркаса`;
-    if (why) excused.push(`${where}\n      причина: ${why}`);
-    else offenders.push(where);
+    hits.push({ index: text.length, whole: true, where: `${rel}  карточка сущности без каркаса` });
   }
+
+  for (const { index, what } of tabViolations(text)) {
+    hits.push({ index, where: `${rel}:${lineOf(text, index)}  ${what}` });
+  }
+
+  // Все виды вместе и с местами барьера списка: метка общая, и прощает
+  // она одно место.
+  const all = [...hits, ...frameStops(text)];
+  const reasons = reasonsFor(text, all, EXCUSE);
+  hits.forEach(({ where }, i) => {
+    if (reasons[i]) excused.push(`${where}\n      причина: ${reasons[i]}`);
+    else offenders.push(where);
+  });
 }
 
 for (const nameEntry of readdirSync(ROOT)) {

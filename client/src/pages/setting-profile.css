@@ -201,7 +201,8 @@
 .setting-gallery__stack-layer {
   position: absolute;
   inset: calc(6px + var(--i) * 3px) calc(10px - var(--i) * 2px) calc(22px - var(--i) * 4px) calc(10px + var(--i) * 2px);
-  padding: 5px; /* шаг мимо шкалы намеренно — поле фотокарточки, как на макете */
+  /* шаг мимо шкалы намеренно — поле фотокарточки, как на макете */
+  padding: 5px;
   background: #fffdf5;
   box-shadow: 0 3px 8px rgb(40 30 15 / 0.28);
   transform: rotate(var(--tilt));

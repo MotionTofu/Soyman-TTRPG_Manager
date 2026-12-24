@@ -45,6 +45,7 @@
  */
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { excuseMarker, reasonsFor } from "./excuse.mjs";
 
 const ROOT = new URL("../src", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1");
 
@@ -60,12 +61,10 @@ const ALLOW_SELECTOR = /cheatsheet|\.combat-(row|field)|\.fill-box/i;
 const ALLOW_FILE = /^(fantasy-punk-skin\.css|dnd-sheet\.css|components\/dnd\/[^/]+\.css)$/;
 
 /** Метка отступления: «намеренно — <причина>», причина обязательна. */
-const EXCUSE = /кегль мимо шкалы намеренно\s*[—-]\s*(\S[^\r\n*]*)/;
+const EXCUSE = excuseMarker("кегль мимо шкалы");
 
-/** Ищем метку в промежутке перед правилом — комментарий, а не соседний код. */
-function excuseIn(chunk) {
-  const m = EXCUSE.exec(chunk);
-  return m && m[1].trim() ? m[1].trim().replace(/\s*\*\/\s*$/, "").trim() : null;
+function lineOf(text, index) {
+  return text.slice(0, index).split("\n").length;
 }
 
 const offenders = [];
@@ -83,37 +82,35 @@ function check(path) {
   const text = readFileSync(path, "utf8");
   const rel = relative(ROOT, path).replace(/\\/g, "/");
   if (ALLOW_FILE.test(rel)) return;
+  const hits = [];
 
   if (path.endsWith(".css")) {
     // Разбираем по правилам, чтобы знать селектор и простить шпаргалке.
     const rule = /([^{}]+)\{([^{}]*)\}/g;
     let m;
     while ((m = rule.exec(text))) {
-      // Комментарий перед правилом попадает сюда же — его и отрезаем,
-      // предварительно поискав в нём метку отступления.
-      const head = m[1].replace(/\s+/g, " ").trim();
-      const selector = head.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
+      // Комментарий перед правилом попадает в заголовок — его и отрезаем.
+      const selector = m[1].replace(/\/\*[\s\S]*?\*\//g, "").replace(/\s+/g, " ").trim();
       if (ALLOW_SELECTOR.test(selector)) continue;
-      const hit = /font-size:\s*[0-9.]+px/.exec(m[2]);
-      if (!hit) continue;
-      const line = text.slice(0, m.index + m[2].indexOf(hit[0])).split("\n").length;
-      const where = `${rel}:${line}  ${selector.slice(0, 48)} — ${hit[0]}`;
-      // Метка годится и перед правилом, и внутри него.
-      const reason = excuseIn(head) ?? excuseIn(m[2]);
-      if (reason) excused.push(`${where}\n      причина: ${reason}`);
-      else offenders.push(where);
+      for (const hit of m[2].matchAll(/font-size:\s*[0-9.]+px/g)) {
+        const index = m.index + m[1].length + 1 + hit.index;
+        // Метка годится над правилом и внутри него — но выше самого кегля.
+        hits.push({ index, floor: m.index, where: `${rel}:${lineOf(text, index)}  ${selector.slice(0, 48)} — ${hit[0]}` });
+      }
     }
   } else {
     const re = /fontSize:\s*([0-9.]+)\b/g;
     let m;
     while ((m = re.exec(text))) {
-      const line = text.slice(0, m.index).split("\n").length;
-      const where = `${rel}:${line}  fontSize: ${m[1]}`;
-      const reason = excuseIn(text.slice(Math.max(0, m.index - 400), m.index));
-      if (reason) excused.push(`${where}\n      причина: ${reason}`);
-      else offenders.push(where);
+      hits.push({ index: m.index, where: `${rel}:${lineOf(text, m.index)}  fontSize: ${m[1]}` });
     }
   }
+
+  const reasons = reasonsFor(text, hits, EXCUSE);
+  hits.forEach(({ where }, i) => {
+    if (reasons[i]) excused.push(`${where}\n      причина: ${reasons[i]}`);
+    else offenders.push(where);
+  });
 }
 
 walk(ROOT);
