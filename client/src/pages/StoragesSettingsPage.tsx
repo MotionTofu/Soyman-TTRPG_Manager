@@ -487,9 +487,9 @@ export function StoragesSettingsPage() {
     <PageFrame section="storages" title="Настройки" className="storages-page">
       {confirmDialog}
       {fromAppearance && (
-        <div className="card" role="status" style={{ borderLeft: "1px solid var(--accent)", background: "var(--paper-2)" }}>
-          <span style={{ fontWeight: 600 }}>Внешний вид переехал в Настройки → Интерфейс</span>
-          <div className="muted" style={{ marginTop: 4 }}>Старая закладка <code>/appearance</code> теперь здесь. Темы, скругление и обработка изображений — во вкладке «Интерфейс».</div>
+        <div className="card storages-appearance-note" role="status">
+          <strong>Внешний вид переехал в Настройки → Интерфейс</strong>
+          <div className="muted">Старая закладка <code>/appearance</code> теперь здесь. Темы, скругление и обработка изображений — во вкладке «Интерфейс».</div>
         </div>
       )}
       {toast && (

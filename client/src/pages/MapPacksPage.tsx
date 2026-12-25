@@ -2,6 +2,7 @@ import "./maps-d.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { NavIcon } from "../components/NavIcons";
+import { PageFrame } from "../components/PageFrame";
 import { ListPage } from "../components/ListPage";
 import { RegMeta, RegTable, RegTiles, useListView, type RegColumn } from "../components/ListRegistry";
 import { ContextMenu, type ContextMenuItem } from "../components/ContextMenu";
@@ -719,10 +720,9 @@ export function MapPacksPage() {
       {state.loading ? <ListSkeleton variant="tiles" label="Загрузка набора" /> : <EmptyState title="Набора нет" hint="Он удалён или ссылка неверна." action={<Link className="d-btn" to="/maps/packs">Все наборы</Link>} />}</div>;
     if (builtin) {
       const parts = builtinSections(builtin.id);
-      return <div className="stack maps-pack-page"><SectionBackground />
-        <div className="row page-head maps-pack-page__head">
-          <div><h1 className="maps-pack-page__title">{builtin.name}</h1><p className="maps-pack-page__sub">Встроенный набор · только посмотреть · {builtin.kinds.map((kind) => KIND_PLATE[kind]).join(", ")} · {builtin.genre.toLocaleLowerCase("ru")}</p></div>
-        </div>
+      return <PageFrame className="maps-pack-page" title={builtin.name}>
+        <SectionBackground />
+        <p className="maps-pack-page__sub">Встроенный набор · только посмотреть · {builtin.kinds.map((kind) => KIND_PLATE[kind]).join(", ")} · {builtin.genre.toLocaleLowerCase("ru")}</p>
         <section className="d-sheet maps-pack-page__sheet">
           {parts.map((section) => <section key={section.name} className="maps-pack-section" aria-label={section.name}>
             <div className="d-gh"><h2 className="d-plate">{section.name}</h2><span className="d-note">{section.tiles.length}</span></div>
@@ -732,30 +732,29 @@ export function MapPacksPage() {
             </div>)}</div>
           </section>)}
         </section>
-      </div>;
+      </PageFrame>;
     }
     const own = pack!;
     const counts = Object.fromEntries(ITEM_TABS.map((entry) => [entry.id, items.filter((item) => entry.kinds.includes(item.kind)).length]));
     const usedOn = own.kinds.map((kind) => KIND_PLATE[kind]).join(", ");
-    return <div className="stack maps-pack-page"><SectionBackground />
-      <div className="row page-head maps-pack-page__head">
-        <div><h1 className="maps-pack-page__title">{own.name}</h1>
-          <p className="maps-pack-page__sub">{own.archived ? "В архиве" : "Свой набор"} · {usedOn || "вид карты не задан"} · {genreLabel(own.genres)?.toLocaleLowerCase("ru") || "без жанра"} · {things(items.length)}</p></div>
-        <div className="row page-head__actions">
-          <button type="button" className="d-btn" title="Набор одним файлом — передать другому Мастеру" onClick={() => void run(labelled("Набор не выгружен", () => exportPack(own)), { affects: [] })}>Выгрузить</button>
-          <HeadMenu label="⋯" title="Действия набора">
-            <button type="button" data-close onClick={() => setPackDialog(own)}>Название, жанры и виды карт</button>
-            {own.archived
-              ? <button type="button" data-close onClick={() => void setArchived(own, false)}>Вернуть из архива</button>
-              : <button type="button" data-close className="is-danger" onClick={() => void setArchived(own, true)}>В архив</button>}
-          </HeadMenu>
-          {!own.archived && <HeadMenu label="+ Добавить ▾" title="Добавить в набор" primary>
-            {ADD_ITEMS.map((entry) => <button key={entry.value} type="button" data-close onClick={() => openNew(entry.value)}><b>{entry.label}</b><small>{entry.hint}</small></button>)}
-            <hr />
-            <button type="button" data-close onClick={() => setSheetDialog(true)}><b>Лист — разрезать на вещи…</b><small>картинка с несколькими вещами разом</small></button>
-          </HeadMenu>}
-        </div>
-      </div>
+    return <PageFrame className="maps-pack-page" title={own.name} actions={
+      <>
+        <button type="button" className="d-btn" title="Набор одним файлом — передать другому Мастеру" onClick={() => void run(labelled("Набор не выгружен", () => exportPack(own)), { affects: [] })}>Выгрузить</button>
+        <HeadMenu label="⋯" title="Действия набора">
+          <button type="button" data-close onClick={() => setPackDialog(own)}>Название, жанры и виды карт</button>
+          {own.archived
+            ? <button type="button" data-close onClick={() => void setArchived(own, false)}>Вернуть из архива</button>
+            : <button type="button" data-close className="is-danger" onClick={() => void setArchived(own, true)}>В архив</button>}
+        </HeadMenu>
+        {!own.archived && <HeadMenu label="+ Добавить ▾" title="Добавить в набор" primary>
+          {ADD_ITEMS.map((entry) => <button key={entry.value} type="button" data-close onClick={() => openNew(entry.value)}><b>{entry.label}</b><small>{entry.hint}</small></button>)}
+          <hr />
+          <button type="button" data-close onClick={() => setSheetDialog(true)}><b>Лист — разрезать на вещи…</b><small>картинка с несколькими вещами разом</small></button>
+        </HeadMenu>}
+      </>
+    }>
+      <SectionBackground />
+      <p className="maps-pack-page__sub">{own.archived ? "В архиве" : "Свой набор"} · {usedOn || "вид карты не задан"} · {genreLabel(own.genres)?.toLocaleLowerCase("ru") || "без жанра"} · {things(items.length)}</p>
       <div className="tabs d-tabs maps-pack-page__tabs" role="tablist" aria-label="Вещи набора">
         {ITEM_TABS.map((entry) => <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} className={tab === entry.id ? "active" : undefined} onClick={() => setTab(entry.id)}>{entry.label}<b>{counts[entry.id]}</b></button>)}
         <button type="button" role="tab" aria-disabled="true" className="is-soon" title="Придёт с этапом «Обставить»: что ставить в комнаты каждого назначения">Обстановка<b>этап 4</b></button>
@@ -779,7 +778,7 @@ export function MapPacksPage() {
         </section>)}
       </section>
       {windows}
-    </div>;
+    </PageFrame>;
   }
 
   // ── Список наборов: «Реестр» (Q15; доска Map-Packs) ──

@@ -251,7 +251,7 @@
 /* Телефон — только просмотр (гриллинг «Д» 2026-11-06, Q6; доска Map-Work-Phone):
    карта, масштаб и «⋯»; инструменты, каталог и колонка — на компьютере. */
 .workspace-view-only { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 3; display: flex; align-items: center; gap: var(--sp-5); padding: var(--sp-4) var(--sp-5); border: var(--edge-width) solid var(--edge); background: var(--sheet); color: var(--ink); }
-.workspace-view-only > div { display: grid; gap: 2px; }
+.workspace-view-only > div { display: grid; gap: var(--sp-1); }
 .workspace-view-only b { font-family: var(--font-display); font-size: var(--fs-data); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .workspace-view-only span { color: var(--muted); font-size: var(--fs-meta); }
 .workspace-view-only > .d-mono { margin-left: auto; font-size: var(--fs-micro); white-space: nowrap; }

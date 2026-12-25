@@ -7339,6 +7339,14 @@ details.card[open] summary {
 .storages-page {
   padding-bottom: var(--sp-10);
 }
+.storages-page .storages-appearance-note {
+  border-left: var(--card-border-width) solid var(--accent);
+  background: var(--paper-2);
+}
+.storages-appearance-note > strong { font-weight: 600; }
+.storages-appearance-note > .muted { margin-top: var(--sp-2); }
+/* У плашки настроек свой контрастный цвет текста, в том числе при наведении. */
+.storages-page .res-group__band > .res-group__title { color: inherit; }
 .mastering-page {
   position: relative;
   gap: var(--sp-4);

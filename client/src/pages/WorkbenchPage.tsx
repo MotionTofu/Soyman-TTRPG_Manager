@@ -2,10 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type DragEv
 import { createPortal } from "react-dom";
 import { Navigate } from "react-router-dom";
 import { useCurrentUser } from "../api/currentUser";
+import { PageFrame } from "../components/PageFrame";
 import { Loading } from "../components/Loading";
 import { Modal } from "../components/Modal";
 import { BlockContent } from "../components/workbench/BlockContent";
-import { CONTENT_W, GAP, HALF_W, paginate, type Layout, type LayoutItem, type Piece } from "../components/workbench/layout";
+import {
+  COL_GAP, CONTENT_W, GAP, HALF_W, PAD_BOTTOM, PAD_TOP, PAD_X, PAGE_H, PAGE_W,
+  paginate, type Layout, type LayoutItem, type Piece,
+} from "../components/workbench/layout";
 import { measureBlock } from "../components/workbench/measure";
 import { useAfterWrite, useResource, write } from "../data/hooks";
 import { attemptWithNotice } from "../data/notices";
@@ -21,7 +25,23 @@ import "../components/workbench/workbench.css";
 
 const NO_BLOCKS: WorkbenchBlock[] = [];
 const NO_ENTRIES: CompendiumEntry[] = [];
-const SCALE = 0.54;
+// Замер и печать идут через порталы. Каждый слой получает геометрию из расчёта пагинации.
+const paperGeometry = {
+  "--wb-width": PAGE_W + "px",
+  "--wb-height": PAGE_H + "px",
+  "--wb-top": PAD_TOP + "px",
+  "--wb-side": PAD_X + "px",
+  "--wb-bottom": PAD_BOTTOM + "px",
+  "--wb-content": CONTENT_W + "px",
+  "--wb-half": HALF_W + "px",
+  "--wb-gap": GAP + "px",
+  "--wb-col-gap": COL_GAP + "px",
+} as React.CSSProperties;
+
+function PaperLayer({ className, children, onClick }: Pick<React.ComponentProps<"div">, "className" | "children" | "onClick">) {
+  // инлайн-стиль намеренно — геометрия листа для экрана, печати и замера берётся из layout.ts
+  return <div className={className} style={paperGeometry} onClick={onClick}>{children}</div>;
+}
 
 export function WorkbenchRoute() {
   const { user, loading } = useCurrentUser();
@@ -201,38 +221,33 @@ export function WorkbenchPage() {
 
   if (isMobile) {
     return (
-      <div className="wb wb--phone">
-        <header className="d-head"><div><h2>Верстак</h2></div></header>
+      <PageFrame title="Верстак" className="wb wb--phone">
         <p className="wb-phone-note"><b>Вёрстка и печать — на компьютере</b>Здесь видно, что лежит на верстаке, и можно убрать лишнее.</p>
         {list}
         {count > 0 && <button type="button" className="d-btn d-btn--quiet" onClick={() => void clearAll()}>Очистить верстак</button>}
         {confirmDialog}{measureLayer}
-      </div>
+      </PageFrame>
     );
   }
 
   return (
-    <div className="wb">
-      <header className="d-head">
-        <div>
-          <h2>Верстак</h2>
-          <div className="d-head__sub">Черновик сохраняется сам. Сюда попадают карточки из Мешка и компендиума и фрагменты с сайтов.</div>
-        </div>
-        <div className="d-head__acts">
-          <button type="button" className="d-btn d-btn--quiet" disabled={!count} onClick={() => void clearAll()}>Очистить верстак</button>
-          <button type="button" className="d-btn" disabled={!shownCards.length || !entriesReady} onClick={() => setChoosingTarget(true)}>Показать игрокам · {shownCards.length}</button>
-          <button type="button" className="d-btn d-btn--primary" disabled={!sheetBlocks.length} onClick={() => setPrinting(true)}>Печать</button>
-        </div>
-      </header>
+    <PageFrame className="wb" title="Верстак" actions={
+      <>
+        <button type="button" className="d-btn d-btn--quiet" disabled={!count} onClick={() => void clearAll()}>Очистить верстак</button>
+        <button type="button" className="d-btn" disabled={!shownCards.length || !entriesReady} onClick={() => setChoosingTarget(true)}>Показать игрокам · {shownCards.length}</button>
+        <button type="button" className="d-btn d-btn--primary" disabled={!sheetBlocks.length} onClick={() => setPrinting(true)}>Печать</button>
+      </>
+    }>
+      <p className="wb-help">Черновик сохраняется сам. Сюда попадают карточки из Мешка и компендиума и фрагменты с сайтов.</p>
       {choosingTarget && <ShowCards cards={shownCards} onClose={() => setChoosingTarget(false)} />}
       <div className="wb-body">
         {list}
-        <div className="wb-pages" onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
+        <PaperLayer className="wb-pages" onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
           {!count && <p className="wb-empty">Верстак пуст. Положите сюда карточки из Мешка или компендиума, фрагмент со страницы сайта (ПКМ → SoyMan → «Разобрать сейчас…» → «Верстак») или добавьте свой текст.</p>}
           {layout.pages.map((pieces, index) => (
             <div key={index} className="wb-page-slot">
-              <div className="wb-zoom" style={{ width: 794 * SCALE, height: 1122 * SCALE }}>
-                <Sheet pieces={pieces} blocks={sheetBlocks} entries={entries} scale={SCALE} selected={selected} pageNo={index + 1} pageCount={pageCount}
+              <div className="wb-zoom">
+                <Sheet pieces={pieces} blocks={sheetBlocks} entries={entries} selected={selected} pageNo={index + 1} pageCount={pageCount}
                   onSelect={setSelected} toolbar={(block) => (
                     <BlockToolbar block={block} forcedFull={layout.forcedFull.has(block.id)}
                       onEdit={() => setEditing(block.id)} onSave={(patch) => void save(block, patch)}
@@ -242,16 +257,16 @@ export function WorkbenchPage() {
               <div className="d-mono wb-page-no">Лист {index + 1}</div>
             </div>
           ))}
-        </div>
+        </PaperLayer>
       </div>
       {printing && createPortal(
-        <div className="wb-print">
-          {layout.pages.map((pieces, index) => <Sheet key={index} pieces={pieces} blocks={sheetBlocks} entries={entries} scale={1} pageNo={index + 1} pageCount={pageCount} />)}
-        </div>,
+        <PaperLayer className="wb-print">
+          {layout.pages.map((pieces, index) => <Sheet key={index} pieces={pieces} blocks={sheetBlocks} entries={entries} pageNo={index + 1} pageCount={pageCount} />)}
+        </PaperLayer>,
         document.body,
       )}
       {confirmDialog}{measureLayer}
-    </div>
+    </PageFrame>
   );
 }
 
@@ -292,14 +307,14 @@ function useSheetLayout(blocks: WorkbenchBlock[], entries: Map<number, Compendiu
     setLayout((prev) => JSON.stringify(prev.pages) === JSON.stringify(next.pages) && [...prev.forcedFull].join() === [...next.forcedFull].join() ? prev : next);
   }, [blocks, entries, host, retry, fontsTick]);
   const layer = createPortal(
-    <div className="wb-sheet-text">
+    <PaperLayer className="wb-sheet-text">
       {blocks.filter((b) => b.kind !== "page_break").map((b) => (
         <div key={b.id}>
-          <div data-measure={b.id} style={{ width: b.width === "half" ? HALF_W : CONTENT_W }}><BlockContent block={b} entry={entries.get(b.entry_id ?? -1)} /></div>
-          {b.width === "half" && <div data-measure-full={b.id} style={{ width: CONTENT_W }}><BlockContent block={b} entry={entries.get(b.entry_id ?? -1)} /></div>}
+          <div data-measure={b.id} data-half={b.width === "half" || undefined}><BlockContent block={b} entry={entries.get(b.entry_id ?? -1)} /></div>
+          {b.width === "half" && <div data-measure-full={b.id}><BlockContent block={b} entry={entries.get(b.entry_id ?? -1)} /></div>}
         </div>
       ))}
-    </div>,
+    </PaperLayer>,
     host,
   );
   return { layout, layer };
@@ -307,28 +322,28 @@ function useSheetLayout(blocks: WorkbenchBlock[], entries: Map<number, Compendiu
 
 // ───────────── Лист ─────────────
 
-function Sheet({ pieces, blocks, entries, scale, selected, pageNo, pageCount, onSelect, toolbar }: {
-  pieces: Piece[]; blocks: WorkbenchBlock[]; entries: Map<number, CompendiumEntry>; scale: number; selected?: string | null;
+function Sheet({ pieces, blocks, entries, selected, pageNo, pageCount, onSelect, toolbar }: {
+  pieces: Piece[]; blocks: WorkbenchBlock[]; entries: Map<number, CompendiumEntry>; selected?: string | null;
   pageNo: number; pageCount: number; onSelect?: (id: string) => void; toolbar?: (block: WorkbenchBlock) => React.ReactNode;
 }) {
   const byId = new Map(blocks.map((b) => [b.id, b]));
   const screen = !!onSelect;
   return (
-    <div className="wb-sheet wb-sheet-text" style={screen ? { transform: `scale(${scale})`, ["--wb-k" as string]: scale } : undefined}>
-      <div className="wb-sheet__flow" style={{ gap: GAP }}>
+    <div className="wb-sheet wb-sheet-text">
+      <div className="wb-sheet__flow">
         {pieces.map((piece) => {
           const parts = piece.ids.map((id) => byId.get(id)).filter(Boolean) as WorkbenchBlock[];
-          const height = piece.to - piece.from;
+          const slice = { height: piece.to - piece.from, "--wb-offset": -piece.from + "px" };
           return (
-            <div key={`${piece.ids.join("+")}-${piece.from}`} className={`wb-piece${piece.half ? " wb-piece--row" : ""}`} style={{ height }}>
+            // инлайн-стиль намеренно — высота и начало фрагмента зависят от замера строк этого блока
+            <div key={`${piece.ids.join("+")}-${piece.from}`} className={`wb-piece${piece.half ? " wb-piece--row" : ""}`} style={slice}>
               {screen && piece.continued && <span className="wb-cont">↳ продолжение · {parts[0] && (parts[0].title || "фрагмент")}</span>}
               {parts.map((block) => {
                 const sel = screen && selected === block.id;
                 return (
                   <div key={block.id} data-wb-block={block.id} className={`wb-slice${sel ? " is-selected" : ""}${piece.from ? "" : " is-head"}`}
-                    style={{ width: piece.half ? HALF_W : CONTENT_W, height }}
                     onClick={screen ? (e) => { e.stopPropagation(); onSelect?.(block.id); } : undefined}>
-                    <div className="wb-clip"><div style={{ marginTop: -piece.from }}><BlockContent block={block} entry={entries.get(block.entry_id ?? -1)} /></div></div>
+                    <div className="wb-clip"><div><BlockContent block={block} entry={entries.get(block.entry_id ?? -1)} /></div></div>
                     {sel && !piece.continued && toolbar?.(block)}
                   </div>
                 );

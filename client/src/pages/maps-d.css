@@ -31,17 +31,17 @@ button.maps-gch:hover { background: var(--tab); }
 /* ── Наборы ассетов: список (доска Map-Packs) ── */
 /* Обложка — четыре первые вещи на светлой подложке: рисунок вещей вне тем (Q3). */
 .reg-tile__cover.is-empty.maps-pack-tile__cover { background: #EEE6DE; }
-.maps-pack-cover { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 2px; padding: var(--sp-4); }
+.maps-pack-cover { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: var(--sp-1); padding: var(--sp-4); }
 .maps-pack-cover img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 .maps-pack-tile__cover > .nav-icon { width: 40px; height: 40px; color: #5A5650; }
 /* «⋯» набора — своё меню без метки сущности: показываем по наведению сами. */
 :is(.maps-pack-tile, .maps-pack-row):is(:hover, :focus-within) .entity-dots { opacity: 1; }
 
 /* ── Открытый набор (доска Map-Pack) ── */
-.maps-pack-page__head { align-items: flex-end; gap: var(--sp-6); }
-.maps-pack-page__title { margin: 0; font-family: var(--font-title); font-size: var(--fs-h1); font-weight: 400; line-height: 1; }
-.maps-pack-page__sub { margin: var(--sp-2) 0 0; color: var(--muted); font-size: var(--fs-data); }
-.maps-pack-page__head > .page-head__actions { margin-left: auto; align-items: center; gap: var(--sp-4); }
+.maps-pack-page > .page-head { align-items: flex-end; gap: var(--sp-6); }
+.maps-pack-page > .page-head .section-heading { min-width: 0; overflow-wrap: anywhere; font: 400 var(--fs-h1)/1 var(--font-title); }
+.maps-pack-page__sub { margin: 0; color: var(--muted); font-size: var(--fs-data); }
+.maps-pack-page > .page-head > .page-head__actions { margin-left: auto; align-items: center; gap: var(--sp-4); }
 .maps-pack-page__tabs { margin-top: var(--sp-6); }
 .maps-pack-page__tabs > button.is-soon { opacity: .55; cursor: default; }
 .maps-pack-page__sheet { display: grid; gap: var(--sp-7); }
@@ -55,7 +55,7 @@ button.maps-item:hover { border-color: var(--edge); }
 .maps-item__art { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-bottom: 1px solid var(--line); background: #EEE6DE; }
 .maps-item__art > img { position: absolute; inset: 9%; width: 82%; height: 82%; object-fit: contain; }
 .maps-item__art.is-surface > img { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.maps-item__name { display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.maps-item__name { display: grid; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .maps-item__name b { font-size: var(--fs-data); font-weight: 600; overflow-wrap: anywhere; }
 .maps-item__name small { color: var(--muted); font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: .04em; }
 .maps-item__variants { position: absolute; top: var(--sp-2); right: var(--sp-2); z-index: 1; padding: 0 var(--sp-2); background: var(--surface); color: var(--on-surface); font-family: var(--font-mono); font-size: var(--fs-micro); }
@@ -65,7 +65,7 @@ button.maps-item:hover { border-color: var(--edge); }
 .maps-head-menu > summary { list-style: none; cursor: pointer; }
 .maps-head-menu > summary::-webkit-details-marker { display: none; }
 .maps-head-menu__popup { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; display: grid; min-width: 260px; padding: var(--sp-3) 0; border: var(--edge-width) solid var(--edge); background: var(--sheet); box-shadow: 6px 6px 0 color-mix(in srgb, var(--scrim) 25%, transparent); }
-.maps-head-menu__popup > button { display: grid; gap: 1px; padding: var(--sp-3) var(--sp-5); border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: var(--fs-data); text-align: left; cursor: pointer; }
+.maps-head-menu__popup > button { display: grid; gap: var(--sp-0); padding: var(--sp-3) var(--sp-5); border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--ink); font-size: var(--fs-data); text-align: left; cursor: pointer; }
 .maps-head-menu__popup > button:hover { background: var(--tab); box-shadow: inset 3px 0 0 var(--ink); }
 .maps-head-menu__popup > button b { font-weight: 500; }
 .maps-head-menu__popup > button small { color: var(--muted); font-size: var(--fs-meta); }
@@ -73,7 +73,9 @@ button.maps-item:hover { border-color: var(--edge); }
 .maps-head-menu__popup > hr { width: 100%; margin: var(--sp-2) 0; border: 0; border-top: 1px solid var(--line); }
 @media (max-width: 700px) {
   .maps-items { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
-  .maps-pack-page__head > .page-head__actions { margin-left: 0; width: 100%; }
+  .maps-pack-page > .page-head > .page-head__actions { position: relative; margin-left: 0; width: 100%; }
+  .maps-pack-page .maps-head-menu { position: static; }
+  .maps-pack-page .maps-head-menu__popup { left: 0; right: auto; min-width: 0; width: min(100%, 300px); }
   .maps-pack-page__tabs { overflow-x: auto; flex-wrap: nowrap; }
 }
 
@@ -124,11 +126,11 @@ button.maps-item:hover { border-color: var(--edge); }
 .maps-win__error { margin: 0; color: var(--danger); font-size: var(--fs-data); }
 .maps-gch--add { border-style: dashed; color: var(--muted); }
 /* Вид карты — карточкой с пояснением; выбранная — кислотный край (доска Map-Win-New). */
-.maps-kind { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--sp-4); align-items: start; padding: var(--sp-4) var(--sp-5); border: 1.5px solid var(--line); cursor: pointer; }
+.maps-kind { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: var(--sp-4); align-items: start; padding: var(--sp-4) var(--sp-5); border: var(--edge-width) solid var(--line); cursor: pointer; }
 .maps-kind.is-on { border-color: var(--edge); box-shadow: inset 4px 0 0 var(--acid); }
-.maps-kind > input { margin: 2px 0 0; accent-color: var(--ink); }
+.maps-kind > input { margin: var(--sp-1) 0 0; accent-color: var(--ink); }
 .maps-kind b { display: block; color: var(--ink); font-size: var(--fs-data); font-weight: 600; }
-.maps-kind small { display: block; margin-top: 2px; font-size: var(--fs-meta); line-height: 1.35; }
+.maps-kind small { display: block; margin-top: var(--sp-1); font-size: var(--fs-meta); line-height: 1.35; }
 .maps-check--row { padding: var(--sp-3) 0; border-bottom: 1px solid var(--line); }
 .maps-check--row > span { display: grid; }
 .maps-check--row small { font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: .04em; text-transform: uppercase; }
@@ -142,11 +144,12 @@ button.maps-item:hover { border-color: var(--edge); }
 
 /* Окно объекта (доска Map-Win-Object): варианты и виды по сторонам плитками. */
 .maps-thumbs { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-bottom: var(--sp-2); }
-.maps-thumb { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border: 1.5px solid var(--edge); background: #EEE6DE; color: #5A5650; }
+.maps-thumb { position: relative; display: grid; place-items: center; width: 64px; height: 64px; border: var(--edge-width) solid var(--edge); background: #EEE6DE; color: #5A5650; }
 .maps-thumb { overflow: hidden; }
 .maps-thumb img { position: absolute; inset: 4px; width: calc(100% - 8px); height: calc(100% - 8px); object-fit: contain; }
 .maps-thumb__x { position: absolute; top: 0; right: 0; width: 20px; height: 20px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: var(--ink); box-shadow: none; color: var(--sheet); font-size: var(--fs-meta); line-height: 1; cursor: pointer; }
 .maps-thumb__x:disabled { display: none; }
+/* кегль мимо шкалы намеренно — знак плюса по центру плитки 64 × 64 */
 .maps-thumb--add { border-style: dashed; background: transparent; color: var(--muted); font-size: 22px; cursor: pointer; }
 .maps-thumb--add:hover { background: var(--tab); }
 .maps-thumb--side { width: 78px; border-style: dashed; }
@@ -171,7 +174,7 @@ button.maps-item:hover { border-color: var(--edge); }
 }
 .maps-win :is(.modal-footer, .workspace-generator-actions, .maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x) { height: 40px; padding: 0 var(--sp-6); border: var(--edge-width) solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: .08em; text-transform: uppercase; }
 .maps-win :is(.modal-footer, .workspace-generator-actions, .maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x):hover:not(:disabled) { background: var(--tab); }
-.maps-win .workspace-generator-settings button { height: 30px; padding: 0 var(--sp-4); border: 1.5px solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-size: var(--fs-meta); }
+.maps-win .workspace-generator-settings button { height: 30px; padding: 0 var(--sp-4); border: var(--edge-width) solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-size: var(--fs-meta); }
 .maps-win .workspace-generator-settings button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
-.maps-win .workspace-generator-preview canvas { border: 1.5px solid var(--edge); }
+.maps-win .workspace-generator-preview canvas { border: var(--edge-width) solid var(--edge); }
 .maps-win .workspace-generator-preview p { color: var(--ink-2); }
