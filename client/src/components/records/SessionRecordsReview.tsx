@@ -17,6 +17,9 @@ import { RecordFormModal } from "./RecordFormModal";
 import { MentionText } from "../mentions/MentionText";
 import { MentionPickerModal } from "../mentions/MentionPickerModal";
 import { MentionTextarea } from "../mentions/MentionTextarea";
+import { boardPath, extras, type Board } from "../campaign/worldBoard";
+import { worldPath } from "../../settingWorld";
+import type { SettingEntry } from "../../types";
 import type { CampaignWorld } from "../campaign/CampaignWorldTab";
 import type { Character } from "../../types";
 
@@ -44,11 +47,15 @@ export function OwnerSelect({
   onPick: (owner: Owner) => void;
 }) {
   const world = useResource<CampaignWorld>(settingId ? campaignPaths.world(campaignId) : null).data?.entities;
+  const board = useResource<Board>(boardPath(campaignId)).data;
+  const entries = useResource<SettingEntry[]>(settingId && board?.entries?.length ? worldPath(settingId) : null);
+  const local = board?.local ? extras(board, entries.data ?? []).filter(o => !o.missing) : [];
   const characters = useResource<Character[]>(campaignPaths.characters(campaignId)).data ?? NO_CHARACTERS;
   const [picking, setPicking] = useState(false);
 
   function choose(value: string) {
     if (value === "other") return setPicking(true);
+    if (value.startsWith("world:")) return onPick({ owner_type: "campaign", owner_id: campaignId, aspect: value });
     const [type, id, aspect] = value.split(":");
     if (type === "campaign") onPick({ owner_type: "campaign", owner_id: campaignId, aspect });
     else onPick({ owner_type: type as RecordOwnerType, owner_id: Number(id), aspect: "note" });
@@ -72,6 +79,11 @@ export function OwnerSelect({
                 {e.name}
               </option>
             ))}
+          </optgroup>
+        )}
+        {local.length > 0 && (
+          <optgroup label="Записи мира и локальные объекты">
+            {local.map(o => <option key={o.key} value={"world:" + o.key}>{o.name}</option>)}
           </optgroup>
         )}
         {characters.length > 0 && (
@@ -104,7 +116,7 @@ export function OwnerSelect({
   );
 }
 
-function DraftRow({ record, settingId }: { record: EntityRecord; settingId: number | null }) {
+export function DraftRow({ record, settingId }: { record: EntityRecord; settingId: number | null }) {
   const run = useAction();
   const [editing, setEditing] = useState(false);
   const unaddressed = isUnaddressed(record);

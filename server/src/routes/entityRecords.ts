@@ -25,7 +25,14 @@ import {
   isAspectOf,
 } from "../services/entityRecords";
 
+import { worldBoardRouter, worldRecordName } from "./campaignWorldBoard";
+
 export const entityRecordsRouter = Router();
+entityRecordsRouter.use(worldBoardRouter);
+
+function validAspect(campaign: number, type: string, aspect: string) {
+  return isAspectOf(type, aspect) || (type === "campaign" && aspect.startsWith("world:") && !!worldRecordName(campaign, aspect));
+}
 
 interface RecordRow {
   id: number;
@@ -86,7 +93,15 @@ const SELECT_RECORDS = `
 /** Записи с именем владельца — для списка и ответа на запись. */
 function withOwnerNames(rows: RecordRow[]) {
   const names = entityNames(rows.map((r) => ({ kind: r.owner_type, id: r.owner_id })));
-  return rows.map((r) => ({ ...r, owner_name: names.get(refKey(r.owner_type, r.owner_id)) ?? null }));
+  const world = new Map<string, string>();
+  return rows.map((r) => {
+    if (r.owner_type === "campaign" && r.campaign_id && /^world(-state)?:/.test(r.aspect)) {
+      const key = r.campaign_id + "/" + r.aspect;
+      if (!world.has(key)) world.set(key, worldRecordName(r.campaign_id, r.aspect) ?? "Объект недоступен");
+      return { ...r, owner_name: world.get(key)! };
+    }
+    return { ...r, owner_name: names.get(refKey(r.owner_type, r.owner_id)) ?? null };
+  });
 }
 
 function recordById(id: number) {
@@ -175,7 +190,7 @@ const MANUAL: Origin = { source: "manual", source_note_id: null };
 
 function insertRecord(campaignId: number, ownerType: string, ownerId: number, f: Fields, replacesId: number | null, origin: Origin = MANUAL): number {
   const aspect = f.aspect ?? "note";
-  if (!isAspectOf(ownerType, aspect)) throw new BadRequest(`Нет такой графы у этого вида: ${aspect}`);
+  if (!validAspect(campaignId, ownerType, aspect)) throw new BadRequest(`Нет такой графы у этого вида: ${aspect}`);
   if (!f.text) throw new BadRequest("Пустая запись");
   return db.transaction(() => {
     const id = Number(
@@ -262,7 +277,7 @@ entityRecordsRouter.get("/campaigns/:id/world", handle((req, res) => {
       const { campaign_id: _c, ...rest } = e;
       const { description, ...visible } = entity;
       const detail = details.get(refKey(e.entity_type, e.entity_id))!;
-      return [{ ...rest, ...visible, ...detail, summary: detail.summary ?? { text: description, from_setting: true } }];
+      return [{ ...rest, ...visible, ...detail, description, summary: detail.summary ?? { text: description, from_setting: true } }];
     })
     .sort((a, b) => b.changed_at.localeCompare(a.changed_at) || a.name.localeCompare(b.name, "ru"));
   res.json({ setting_id: campaign.setting_id, entities: items, ...campaignRecordCounts(campaign.id) });
@@ -294,6 +309,7 @@ entityRecordsRouter.put("/campaigns/:id/world/:type/:entityId/state", handle((re
   const body = (req.body ?? {}) as Record<string, unknown>;
   const state = body.state;
   if (!isCampaignEntityState(kind, state)) throw new BadRequest("Неизвестное состояние для этого вида");
+  const note = body.note === undefined ? "" : plainText(body.note, "Описание").trim();
   const requestedSession = readFields({ session_id: body.session_id }, campaign.id).session_id;
   const undoId = body.undo_record_id === undefined ? null : positiveId(body.undo_record_id);
   if (body.undo_record_id !== undefined && !undoId) throw new BadRequest("Неверная запись отмены");
@@ -303,7 +319,8 @@ entityRecordsRouter.put("/campaigns/:id/world/:type/:entityId/state", handle((re
     ).get(campaign.id, kind, ownerId) as { data: string } | undefined;
     const data = campaignParticipationData(link?.data);
     const previous = campaignEntityState(kind, data.state);
-    const text = `${campaignEntityStateLabel(kind, previous)} → ${campaignEntityStateLabel(kind, state)}`;
+    if (body.before !== undefined && body.before !== previous) return null;
+    const text = `${campaignEntityStateLabel(kind, previous)} → ${campaignEntityStateLabel(kind, state)}${note ? " · " + note : ""}`;
     let recordId: number | null = null;
     if (undoId) {
       const record = db.prepare(
@@ -315,12 +332,12 @@ entityRecordsRouter.put("/campaigns/:id/world/:type/:entityId/state", handle((re
              AND n.owner_type = r.owner_type AND n.owner_id = r.owner_id AND n.aspect = 'state' AND n.id > r.id)`
       ).get(undoId, campaign.id, kind, ownerId) as { text: string } | undefined;
       const expected = `${campaignEntityStateLabel(kind, state)} → ${campaignEntityStateLabel(kind, previous)}`;
-      if (!link || !record || record.text !== expected) return null;
+      if (!link || !record || (record.text !== expected && !record.text.startsWith(expected + " · "))) return null;
       db.prepare("DELETE FROM entity_records WHERE id = ?").run(undoId);
       recordId = undoId;
     } else if (state !== previous) {
       recordId = insertRecord(campaign.id, kind, ownerId, {
-        aspect: "state", text, status: "established", session_id: requestedSession ?? campaignStateSession(campaign.id),
+        aspect: "state", text, status: "established", session_id: requestedSession === undefined ? campaignStateSession(campaign.id) : requestedSession,
       }, null);
     }
     // Не прогоняем через словари хода событий/персонажа: это другой вид ссылки.
@@ -332,7 +349,7 @@ entityRecordsRouter.put("/campaigns/:id/world/:type/:entityId/state", handle((re
     ).run(campaign.id, kind, ownerId, JSON.stringify({ ...data, state }));
     return { state, previous, record_id: recordId };
   })();
-  if (!result) return res.status(409).json({ error: "Эту смену состояния уже нельзя отменить" });
+  if (!result) return res.status(409).json({ error: undoId ? "Эту смену состояния уже нельзя отменить" : "Состояние уже изменено. Обновите данные." });
   res.json(result);
 }));
 
@@ -482,7 +499,9 @@ entityRecordsRouter.put("/records/:id", handle((req, res) => {
     ({ ownerType, ownerId } = next);
   }
   const aspect = f.aspect ?? current.aspect;
-  if (!isAspectOf(ownerType, aspect)) throw new BadRequest(`Нет такой графы у этого вида: ${aspect}`);
+  if (current.status !== "draft" && aspect !== current.aspect && (aspect.startsWith("world:") || current.aspect.startsWith("world:")))
+    throw new BadRequest("Сменить, о ком запись, можно только у черновика");
+  if (!validAspect(campaign.id, ownerType, aspect)) throw new BadRequest(`Нет такой графы у этого вида: ${aspect}`);
 
   db.transaction(() => {
     db.prepare(

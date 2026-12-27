@@ -7664,6 +7664,32 @@ function migrateDatabase(database: Database.Database, dbDir: string): void {
   `);
   migrateLedger(database);
   database.pragma("user_version=3");
+
+  // «Сюжет»: собственные линии и правки прежних нитей принадлежат кампании.
+  database.exec(`CREATE TABLE IF NOT EXISTS campaign_story_lines (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);`);
+  for (const table of ["campaign_milestone_state", "campaign_clue_state"]) {
+    if (!columnExists(database, table, "marked_session_id")) {
+      database.exec(`ALTER TABLE ${table} ADD COLUMN marked_session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL`);
+    }
+  }
+
+  // Новые сведения «Партии» существуют только после первой правки Мастера.
+  database.exec(`CREATE TABLE IF NOT EXISTS campaign_party (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);`);
+
+  // Фокус, ссылки на статьи и локальные карточки. Нет строк до первой правки.
+  database.exec(`CREATE TABLE IF NOT EXISTS campaign_world_board (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);`);
 }
 
 /**

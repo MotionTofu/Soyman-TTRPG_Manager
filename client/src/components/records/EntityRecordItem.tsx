@@ -84,10 +84,10 @@ export function EntityRecordItem({
         {showOwner && <RecordOwner record={record} />}
         {extra}
         <span className="entity-record__acts">
-          <button type="button" onClick={() => setForm("edit")}>
+          {!record.aspect.startsWith("world-state:") && <button type="button" onClick={() => setForm("edit")}>
             Править
-          </button>
-          {record.status !== "draft" && (
+          </button>}
+          {record.status !== "draft" && !record.aspect.startsWith("world-state:") && (
             <button type="button" onClick={() => setForm("replace")}>
               Заменить
             </button>

@@ -1,0 +1,225 @@
+.ws {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(245px, 1fr);
+  gap: var(--sp-6);
+  padding-block: var(--sp-5);
+}
+.ws-side {
+  border-inline-start: 1px solid var(--line);
+  padding-left: var(--sp-5);
+  min-width: 0;
+}
+.ws-side p,
+.ws-context p {
+  margin-block: var(--sp-4);
+  white-space: pre-line;
+}
+.ws-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3.26;
+  object-fit: cover;
+}
+.ws-lock {
+  font-size: var(--fs-meta);
+}
+.ws .plot-tools .d-btn:first-of-type {
+  margin-left: auto;
+}
+.ws-heading,
+.ws-quick,
+.ws-meta,
+.ws-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.ws-heading {
+  justify-content: space-between;
+  border-bottom: 2px solid var(--ink);
+  padding-bottom: var(--sp-2);
+  margin-top: var(--sp-6);
+}
+.ws-heading:first-child {
+  margin-top: 0;
+}
+.ws-heading h3 {
+  margin: 0;
+  font: 500 var(--fs-h3)/1.2 var(--font-display);
+}
+.ws-quick {
+  align-items: flex-end;
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-3);
+  border: 1px solid var(--ink);
+  background: var(--paper);
+}
+.ws-quick textarea {
+  background: transparent;
+  flex: 1;
+  min-width: min(100%, 165px);
+  border: none;
+  resize: vertical;
+  min-height: 60px;
+  font-size: var(--fs-body);
+}
+.ws-quick button {
+  margin-left: auto;
+}
+.ws-filter input {
+  flex: 1;
+  min-width: 110px;
+}
+.ws-filter select {
+  width: min(30%, 160px);
+}
+.ws-note,
+.ws-task {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--sp-3);
+  align-items: start;
+}
+.ws-note,
+.ws-task,
+.ws .ws-item {
+  padding-block: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+.ws .ws-text,
+.ws .ws-pin {
+  font: 400 var(--fs-data)/1.45 var(--font-body);
+  letter-spacing: normal;
+  color: var(--ink);
+  text-transform: none;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  display: block;
+  width: 100%;
+}
+.ws .ws-pin {
+  font-size: var(--fs-h3);
+  color: var(--muted);
+  line-height: 1.15;
+}
+.ws .ws-pin[aria-pressed="true"],
+.ws-meta button.wiki-link,
+.ws .ws-text small {
+  color: var(--accent-ink, var(--ink));
+}
+.ws .ws-text small {
+  display: block;
+  font: var(--fs-meta)/1.5 var(--font-mono);
+}
+.ws .ws-text b,
+.ws .ws-text span {
+  display: block;
+}
+.ws .ws-text b + span {
+  color: var(--muted);
+}
+.ws-note .ws-text span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+.ws .ws-text:hover,
+.ws .ws-pin:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.ws .ws-text.ws-item {
+  padding-block: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+.ws .ws-text b {
+  font-weight: 600;
+  margin-bottom: var(--sp-1);
+}
+.ws .ws-meta {
+  margin-top: var(--sp-2);
+  font-size: var(--fs-meta);
+}
+.ws .ws-meta:empty {
+  display: none;
+}
+.ws .ws-meta :is(a, button) {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font-size: inherit;
+}
+.ws-task input:checked + div > .ws-text {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.ws-group + .ws-group,
+.ws-group + details,
+.ws-old,
+.ws-book {
+  margin-top: var(--sp-5);
+}
+.ws-bind {
+  display: grid;
+  gap: var(--sp-2);
+}
+.ws-editor .ws-bind select,
+.ws-editor input {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.ws-context {
+  padding: var(--sp-3);
+  border-inline-start: 3px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.ws-editor .wiki-form-body label.ws-check {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.ws-editor label.ws-check input {
+  width: auto;
+}
+.ws-editor .wiki-actions [role="alert"] {
+  font-size: var(--fs-meta);
+  flex: 1;
+}
+@container (max-width:680px) {
+  .ws-layout {
+    display: block;
+  }
+  .ws-side {
+    padding-left: 0;
+    border-left: none;
+    margin-top: var(--sp-6);
+  }
+  .ws-cover {
+    display: none;
+  }
+  .ws .plot-tools h2 {
+    flex-basis: 100%;
+  }
+  .ws .plot-tools .d-btn {
+    flex: 1;
+  }
+  .ws-filter input {
+    flex-basis: 100%;
+  }
+  .ws-filter select {
+    flex: 1;
+  }
+}

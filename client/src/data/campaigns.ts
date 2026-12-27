@@ -85,7 +85,7 @@ export function milestoneAffects(campaignId: number): Affect[] {
  * читает и пульт — под тем же ключом, поэтому перечитывается только он.
  */
 export function secretAffects(campaignId: number): Affect[] {
-  return [{ path: campaignPaths.secrets(campaignId) }, { kind: "adventure" }, { kind: "scene" }];
+  return [{ path: `/story/campaigns/${campaignId}/lines` }, { path: campaignPaths.secrets(campaignId) }, { kind: "adventure" }, { kind: "scene" }];
 }
 
 /**
@@ -98,6 +98,7 @@ export function campaignAdventureAffects(campaignId: number): Affect[] {
     { path: campaignPaths.tree(campaignId) },
     { path: campaignPaths.milestones(campaignId) },
     { path: campaignPaths.secrets(campaignId) },
+    { path: `/story/campaigns/${campaignId}/line-clues` },
     { path: campaignPaths.adventures(campaignId) },
     { path: campaignPaths.availableAdventures(campaignId) },
     { kind: "adventure" },

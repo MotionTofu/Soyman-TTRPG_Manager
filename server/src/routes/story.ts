@@ -1,3 +1,4 @@
+import { readLines, rememberThread, updateLines, validMeeting } from "../services/campaignLines";
 import { Router } from "express";
 import multer from "multer";
 import path from "path";
@@ -1178,8 +1179,6 @@ function sceneMakeup(settingId: number) {
 // тайнами, плюс собственные записи кампании, не привязанные ни к одному
 // приключению.
 function campaignGrouped(campaignId: number, kind: "milestones" | "secrets") {
-  const settingId = campaignSettingId(campaignId);
-  if (settingId == null) return { groups: [], own: [] };
   const adventures = campaignAdventures(campaignId);
 
   const rowsFor =
@@ -1198,7 +1197,7 @@ function campaignGrouped(campaignId: number, kind: "milestones" | "secrets") {
   const stateFor =
     kind === "milestones"
       ? db.prepare(
-          "SELECT achieved, note FROM campaign_milestone_state WHERE campaign_id = ? AND milestone_id = ?"
+          "SELECT achieved, note, marked_session_id FROM campaign_milestone_state WHERE campaign_id = ? AND milestone_id = ?"
         )
       : db.prepare(
           "SELECT revealed, note, pinned, revealed_session_id FROM campaign_secret_state WHERE campaign_id = ? AND secret_id = ?"
@@ -1346,12 +1345,17 @@ storyRouter.put("/milestones/:milestoneId/state", (req, res) => {
     note?: string;
   };
   if (!campaign_id) return res.status(400).json({ error: "campaign_id is required" });
+  const sid = achieved ? req.body.session_id ?? null : null;
+  if (!validMeeting(campaign_id, sid)) return res.status(400).json({ error: "Выберите сессию этой кампании" });
   db.prepare(
-    `INSERT INTO campaign_milestone_state (campaign_id, milestone_id, achieved, note, updated_at)
-     VALUES (?, ?, ?, ?, datetime('now'))
+    `INSERT INTO campaign_milestone_state (campaign_id, milestone_id, achieved, note, marked_session_id, updated_at)
+     VALUES (?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(campaign_id, milestone_id) DO UPDATE SET
-       achieved = excluded.achieved, note = excluded.note, updated_at = datetime('now')`
-  ).run(campaign_id, req.params.milestoneId, achieved ? 1 : 0, note ?? "");
+       achieved = excluded.achieved, note = coalesce(?, campaign_milestone_state.note),
+       marked_session_id = CASE WHEN excluded.achieved=0 THEN NULL
+         ELSE coalesce(excluded.marked_session_id,campaign_milestone_state.marked_session_id) END,
+       updated_at = datetime('now')`
+  ).run(campaign_id, req.params.milestoneId, achieved ? 1 : 0, note ?? "", sid, note ?? null);
   res.json({ ok: true });
 });
 
@@ -1409,12 +1413,15 @@ storyRouter.put("/secrets/:secretId/state", (req, res) => {
   // в последнем случае вечера у неё нет. Снятие отметки чистит и сессию,
   // иначе «раскрылось в этот вечер» показало бы то, что потом отменили.
   const sid = revealed && session_id ? Number(session_id) : null;
-  db.prepare(
-    `INSERT INTO campaign_secret_state (campaign_id, secret_id, revealed, note, revealed_session_id, updated_at)
+  if (!validMeeting(campaign_id, sid)) return res.status(400).json({ error: "Выберите сессию этой кампании" });
+  db.transaction(() => {
+    rememberThread(campaign_id, Number(req.params.secretId));
+    db.prepare(
+      `INSERT INTO campaign_secret_state (campaign_id, secret_id, revealed, note, revealed_session_id, updated_at)
      VALUES (?, ?, ?, ?, ?, datetime('now'))
      ON CONFLICT(campaign_id, secret_id) DO UPDATE SET
        revealed = excluded.revealed,
-       note = excluded.note,
+       note = coalesce(?, campaign_secret_state.note),
        -- Пришла сессия — записываем; не пришла, но тайна остаётся раскрытой —
        -- оставляем прежнюю: правка заметки не должна стирать, где это было.
        revealed_session_id = CASE
@@ -1423,7 +1430,8 @@ storyRouter.put("/secrets/:secretId/state", (req, res) => {
          ELSE campaign_secret_state.revealed_session_id
        END,
        updated_at = datetime('now')`
-  ).run(campaign_id, req.params.secretId, revealed ? 1 : 0, note ?? "", sid);
+    ).run(campaign_id, req.params.secretId, revealed ? 1 : 0, note ?? "", sid, note ?? null);
+  })();
   res.json({ ok: true });
 });
 
@@ -3715,11 +3723,16 @@ storyRouter.put("/clues/:clueId/state", (req, res) => {
     | { id: number; source_clue_id: number | null }
     | undefined;
   if (!clue) return res.status(404).json({ error: "not found" });
+  const sid = found ? req.body.session_id ?? null : null;
+  if (!validMeeting(campaign_id, sid)) return res.status(400).json({ error: "Выберите сессию этой кампании" });
   db.prepare(
-    `INSERT INTO campaign_clue_state (campaign_id, clue_id, found, updated_at)
-     VALUES (?, ?, ?, datetime('now'))
-     ON CONFLICT(campaign_id, clue_id) DO UPDATE SET found = excluded.found, updated_at = datetime('now')`
-  ).run(Number(campaign_id), clue.source_clue_id ?? clue.id, found ? 1 : 0);
+    `INSERT INTO campaign_clue_state (campaign_id, clue_id, found, marked_session_id, updated_at)
+     VALUES (?, ?, ?, ?, datetime('now'))
+     ON CONFLICT(campaign_id, clue_id) DO UPDATE SET found = excluded.found,
+       marked_session_id = CASE WHEN excluded.found=0 THEN NULL
+         ELSE coalesce(excluded.marked_session_id,campaign_clue_state.marked_session_id) END,
+       updated_at = datetime('now')`
+  ).run(Number(campaign_id), clue.source_clue_id ?? clue.id, found ? 1 : 0, sid);
   res.json({ ok: true });
 });
 
@@ -3804,6 +3817,33 @@ storyRouter.delete("/arcs/:id/clues/proposals", (req, res) => {
 });
 
 // «Выводы» кампании (шаг 8): приключения-узлы и улики между ними.
+storyRouter.get("/campaigns/:id/lines", (req, res) => {
+  res.json(readLines(Number(req.params.id)));
+});
+
+storyRouter.put("/campaigns/:id/lines", (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare("SELECT id FROM campaigns WHERE id=? AND role='gm' AND archived_at IS NULL").get(id))
+    return res.status(404).json({ error: "Кампания не найдена" });
+  const result = updateLines(id,req.body);
+  if ("error" in result) return res.status(result.status).json({error:result.error});
+  res.json(result);
+});
+
+// Граф уже учитывает копии сцен, заготовки, лоток и отметки по оригиналу улики.
+storyRouter.get("/campaigns/:id/line-clues", (req, res) => {
+  const id = Number(req.params.id);
+  const meetings = db.prepare("SELECT clue_id, marked_session_id FROM campaign_clue_state WHERE campaign_id=? AND found=1")
+    .all(id) as {clue_id:number;marked_session_id:number|null}[];
+  const byClue = new Map(meetings.map(m=>[m.clue_id,m.marked_session_id]));
+  res.json(campaignAdventures(id).flatMap(a=>{
+    const graph = adventureClueGraph(Number(a.id),id);
+    return graph ? [...graph.clues,...graph.tray].filter(c=>!c.proposed).map(c=>({
+      ...c, adventure_id:a.id, marked_session_id:byClue.get(c.root_id) ?? null
+    })) : [];
+  }));
+});
+
 storyRouter.get("/campaigns/:id/reveals", (req, res) => {
   if (!db.prepare("SELECT id FROM campaigns WHERE id = ?").get(req.params.id)) return res.status(404).json({ error: "not found" });
   res.json(campaignReveals(Number(req.params.id)));

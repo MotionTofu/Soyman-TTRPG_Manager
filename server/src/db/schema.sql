@@ -1041,7 +1041,26 @@ CREATE TABLE IF NOT EXISTS story_milestones (
 );
 CREATE INDEX IF NOT EXISTS idx_story_milestones_arc ON story_milestones(arc_id);
 
+CREATE TABLE IF NOT EXISTS campaign_world_board (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS campaign_party (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS campaign_story_lines (
+  campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS campaign_milestone_state (
+  marked_session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,
   campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
   milestone_id INTEGER NOT NULL REFERENCES story_milestones(id) ON DELETE CASCADE,
   achieved INTEGER NOT NULL DEFAULT 0,
@@ -1131,6 +1150,7 @@ CREATE INDEX IF NOT EXISTS idx_story_clues_target ON story_clues(target_type, ta
 -- «Найдено» — своё в каждой кампании и только для Мастера (Q15, Q17).
 -- clue_id — исходная улика (source_clue_id ?? id), не копия кампании.
 CREATE TABLE IF NOT EXISTS campaign_clue_state (
+  marked_session_id INTEGER REFERENCES sessions(id) ON DELETE SET NULL,
   campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
   clue_id INTEGER NOT NULL REFERENCES story_clues(id) ON DELETE CASCADE,
   found INTEGER NOT NULL DEFAULT 0,

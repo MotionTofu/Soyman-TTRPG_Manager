@@ -153,7 +153,7 @@ export function CampaignWorldTab({
 }
 
 /** Пикер упоминаний, ограниченный сеттингом кампании и ещё не задействованным. */
-function WorldPicker({
+export function WorldPicker({
   settingId,
   types,
   engaged,

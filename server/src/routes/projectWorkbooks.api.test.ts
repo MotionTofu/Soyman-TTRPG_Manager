@@ -25,7 +25,7 @@ beforeAll(()=>{
 const auth=(r:request.Test,token=gm)=>r.auth(token,{type:'bearer'});
 
 describe('тетради проектов и полки',()=>{
- it('создаёт тетрадь сеттинга при первой записи, приключения и кампании — сразу',async()=>{
+ it('создаёт тетради сеттинга и кампании при первой записи, приключения — сразу',async()=>{
   const setting=await auth(request(app).post('/settings')).send({name:'Мир тетрадей'});expect(setting.status).toBe(201);
   const sid=setting.body.id;
   const endpoint='/workbooks/projects/setting/'+sid+'/development';
@@ -38,6 +38,12 @@ describe('тетради проектов и полки',()=>{
   await auth(request(app).post(endpoint)).send({answers}).expect(409);
   const adventure=await auth(request(app).post('/story/arcs')).send({name:'Ваншот',setting_id:sid});expect(adventure.status).toBe(201);
   const campaign=await auth(request(app).post('/campaigns')).send({name:'Проведение',setting_id:sid,type:'campaign'});expect(campaign.status).toBe(201);
+  const workshop='/workbooks/projects/campaign/'+campaign.body.id+'/workshop';
+  expect(db.prepare("SELECT id FROM workbook_instances WHERE project_type='campaign' AND project_id=?").get(campaign.body.id)).toBeUndefined();
+  await auth(request(app).post(workshop)).send({answers:{}}).expect(400);
+  const first={notes:{items:[{_id:'one',body:'Новый виток'}]}};
+  await auth(request(app).post(workshop)).send({answers:first}).expect(201);
+  await auth(request(app).post(workshop)).send({answers:first}).expect(409);
   const rows=db.prepare('SELECT * FROM workbook_instances WHERE author_user_id=? ORDER BY id').all(author) as {id:number;project_type:string;project_id:number;revision:number;answers_json:string;template_id:number}[];
   expect(rows.map(r=>r.project_type)).toEqual(['setting','adventure','campaign']);
   expect(new Set(rows.map(r=>r.id)).size).toBe(3);
@@ -81,7 +87,30 @@ describe('тетради проектов и полки',()=>{
   expect(before()).toEqual(snapshot);
   expect((await auth(request(app).get('/workbooks/instances/'+old))).body.answers).toEqual(legacy);
  });
- it('ваншот не заводит тетрадь кампании: его тетрадь — приключения',async()=>{
+ it('не заменяет ответы, записи на полях и листы прежней кампании при создании и правке Мастерской',async()=>{
+  const cid=Number(db.prepare("INSERT INTO campaigns(name) VALUES('Проверка мастерской')").run().lastInsertRowid);
+  const old=ensureProjectWorkbook(db,author,'campaign',cid);
+  const answers={threads:{active:'Память'},_notes:{threads:[{id:'one',body:'Черновик',at:'вчера'}]}};
+  const get=(id:number)=>'/workbooks/instances/'+id;
+  await auth(request(app).put(get(old))).send({revision:1,answers}).expect(200);
+  const snapshot=()=>db.prepare('SELECT * FROM workbook_instances WHERE id=?').get(old);
+  const before=snapshot();
+  const route='/workbooks/projects/campaign/'+cid+'/workshop';
+  const next={tasks:{items:[{_id:'task',title:'Жетон',due:'12'}]}};
+  const {body}=await auth(request(app).post(route)).send({answers:next}).expect(201);
+  expect(body.id).not.toBe(old);
+  await auth(request(app).get(get(body.id)),other).expect(404);
+  const patch={...next,notes:{items:[{_id:'one',body:'Петля'}]}};
+  await auth(request(app).put(get(body.id))).send({revision:1,answers:patch}).expect(200);
+  await auth(request(app).put(get(body.id))).send({revision:1,answers:next}).expect(409);
+  expect((await auth(request(app).get(get(body.id)))).body.answers).toEqual(patch);
+  const list=await auth(request(app).get('/workbooks/instances')).query({project_type:'campaign',project_id:cid});
+  expect(list.body).toContainEqual(expect.objectContaining({id:old,workshop:false,sheetLinks:expect.arrayContaining([expect.objectContaining({key:'threads'})])}));
+  expect(list.body).toContainEqual(expect.objectContaining({id:body.id,workshop:true,sheets:4}));
+  expect(snapshot()).toEqual(before);
+  expect((await auth(request(app).get(get(old)))).body.answers).toEqual(answers);
+ });
+ it('ваншот не заводит тетрадь кампании автоматически',async()=>{
   const before=(db.prepare('SELECT count(*) n FROM workbook_instances WHERE author_user_id=?').get(author) as {n:number}).n;
   const oneshot=await auth(request(app).post('/campaigns')).send({name:'Один вечер',type:'oneshot'});expect(oneshot.status).toBe(201);
   expect(db.prepare("SELECT count(*) n FROM workbook_instances WHERE project_type='campaign' AND project_id=?").get(oneshot.body.id)).toEqual({n:0});

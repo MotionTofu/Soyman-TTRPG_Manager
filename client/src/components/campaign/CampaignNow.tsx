@@ -1,9 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useResource } from "../../data/hooks";
 import { campaignPaths } from "../../data/campaigns";
 import { plural } from "../../sceneKinds";
-import { sessionLabel } from "../../sessionLabel";
 import { toLocalDateKey, formatDateKeyRu } from "../../utils/date";
 import { CAMPAIGN_STATUS_LABELS, type CampaignStatus } from "../../paymentTypes";
 import type { EntityRecord } from "../../entityRecords";
@@ -19,18 +18,19 @@ export function CampaignNow({
   sessions,
   onSchedule,
   onEdit,
+  invitation,
 }: {
-  campaign: Pick<CampaignDetail, "id" | "type" | "status" | "system_name" | "setting_id" | "setting_name">;
+  campaign: Pick<CampaignDetail, "id" | "type" | "status" | "system_name" | "setting_id" | "setting_name" | "passport">;
   sessions: SessionSummary[];
   onSchedule: () => void;
   onEdit: () => void;
+  invitation?: ReactNode;
 }) {
   const oneshot = campaign.type === "oneshot";
   const today = toLocalDateKey();
-  const next = useMemo(
-    () => sessions.filter((s) => s.status === "planned" && s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0],
-    [sessions, today]
-  );
+  const info = campaign.passport ?? {};
+  const labels = [...(info.genre ?? "").split(","), info.tone, info.scale].map(v => v?.trim()).filter(Boolean);
+  const format = [info.format, info.horizon, info.regularity].filter(Boolean).join(" · ");
   const held = sessions.filter((s) => s.status === "held").length;
   // Прошедшая неразобранная — не «впереди»: её показывает «Ждут разбора» на
   // вкладке «Сессии» (гриллинг 2026-10-23, Q18). Сегодняшняя ещё впереди.
@@ -47,28 +47,16 @@ export function CampaignNow({
         {first && <span>с {formatDateKeyRu(first)}</span>}
       </p>
       <span className="campaign-now__status d-stamp" data-status={status}>{CAMPAIGN_STATUS_LABELS[status] ?? status}</span>
-      <dl className="campaign-now__facts">
-        {campaign.setting_id != null && (
-          <div><dt>Сеттинг</dt><dd><Link to={`/settings/${campaign.setting_id}`}>{campaign.setting_name || "Сеттинг"}</Link></dd></div>
-        )}
-        <div><dt>Сессии</dt><dd>сыграно {held} · впереди {planned}</dd></div>
-        {next && (
-          <div><dt>{oneshot ? "Следующий" : "Следующая"}</dt><dd>{formatDateKeyRu(next.date)} — {sessionLabel(next)}</dd></div>
-        )}
-      </dl>
+      <div className="wiki-row co-meta">
+        {campaign.setting_id != null && <Link to={`/settings/${campaign.setting_id}`}>{campaign.setting_name || "Сеттинг"}</Link>}
+        <span>сыграно {held} · впереди {planned}</span>
+      </div>
+      {!!labels.length && <div className="wiki-row co-meta">{[...new Set(labels)].map(v => <span className="co-tag" key={v}>{v}</span>)}</div>}
+      {format && <div className="co-meta muted">{format}</div>}
       <div className="campaign-now__actions">
-        {next ? (
-          <Link className="campaign-now__go d-btn d-btn--primary" to={`/sessions/${next.id}`}>
-            {oneshot ? "Готовить прогон" : `Готовить сессию №${next.session_number ?? ""}`}
-          </Link>
-        ) : (
-          <button type="button" className="campaign-now__go d-btn d-btn--primary" onClick={onSchedule}>
-            Запланировать
-          </button>
-        )}
-        <button type="button" className="campaign-now__edit d-btn" onClick={onEdit}>
-          Редактировать
-        </button>
+        {!planned && <button className="d-btn d-btn--primary" onClick={onSchedule}>Запланировать</button>}
+        <button type="button" className="d-btn" onClick={onEdit}>Параметры</button>
+        {invitation}
       </div>
       {unsorted && (
         <p className="campaign-now__drafts">

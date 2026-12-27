@@ -62,7 +62,7 @@ export function CampaignReminders({ campaignId, roster }: { campaignId: number; 
       <div className="d-head">
         <div>
           <h2>Напоминания игрокам</h2>
-          <div className="d-head__sub">видны на Главной игроков</div>
+          <div className="d-head__sub">Общие видны на Главной игроков кампании. Личные видны адресату на Главной и доступны из его профиля.</div>
         </div>
       </div>
       <div className="d-gh">
@@ -93,8 +93,8 @@ export function CampaignReminders({ campaignId, roster }: { campaignId: number; 
           <input placeholder="Текст напоминания…" value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Текст напоминания" />
         </label>
         <select className="d-select" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Кому">
-          <option value="all">Всем</option>
-          {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          <option value="all">Всем в кампании</option>
+          {players.map((p) => <option key={p.id} value={p.id}>Лично · {p.name}</option>)}
         </select>
         <select className="d-select" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Срок">
           <option value="">Без срока</option>

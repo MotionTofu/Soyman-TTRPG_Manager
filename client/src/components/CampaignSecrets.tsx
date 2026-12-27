@@ -34,6 +34,7 @@ export function CampaignSecrets({
   campaignId,
   settingId,
   groupId,
+  focusId,
   onStats,
 }: {
   campaignId: number;
@@ -41,11 +42,19 @@ export function CampaignSecrets({
   // Master–Detail: показать одну группу ("own" — записи кампании, иначе
   // id приключения). Не задано — все группы, как раньше.
   groupId?: string | null;
+  focusId?: number;
   onStats?: (s: SecretsNavStats) => void;
 }) {
   const path = campaignPaths.secrets(campaignId);
   const source = useResource<CampaignGrouped<StorySecret>>(path);
   const data = source.data ?? EMPTY;
+  const ready = !!source.data;
+  useEffect(() => {
+    if (!focusId || !ready) return;
+    const row = document.getElementById(`campaign-thread-${focusId}`);
+    row?.focus({ preventScroll: true });
+    row?.scrollIntoView?.({ block: "center" });
+  }, [focusId, ready]);
   const client = useQueryClient();
 
   // Как и у вех: отметка «раскрыто» правит одну строку на месте, а не
@@ -203,7 +212,7 @@ const SecretRow = memo(function SecretRow({
 }) {
   const done = secret.state?.revealed === 1;
   return (
-    <div className={`campaign-check-row${done ? " is-done" : ""}`}>
+    <div id={`campaign-thread-${secret.id}`} tabIndex={-1} className={`campaign-check-row${done ? " is-done" : ""}`}>
       <input
         type="checkbox"
         className="d-check"

@@ -1,0 +1,309 @@
+.plot,
+.plot-form {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plot {
+  container-type: inline-size;
+}
+.wiki-dialog .plot-form > h2 {
+  padding-inline-end: 32px;
+  max-height: 22dvh;
+  overflow: auto;
+}
+.plot-tools {
+  margin-bottom: var(--sp-5);
+}
+.plot-tools h2 {
+  margin: 0 var(--sp-4) 0 0;
+  font: 500 var(--fs-h1)/1.1 var(--font-display);
+}
+.plot-tools input {
+  margin-left: auto;
+  width: min(28%, 360px);
+}
+.plot-tools select {
+  width: min(30%, 310px);
+}
+.plot :is(select, input[type="search"]) {
+  max-width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.plot-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  border-bottom: 2px solid var(--ink);
+}
+.plot-tabs button,
+.plot-list button,
+.plot-record {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: 500 var(--fs-data)/1.35 var(--font-body);
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  box-shadow: none;
+}
+.plot-tabs button {
+  padding: var(--sp-3) var(--sp-3);
+  font-weight: 600;
+}
+.plot-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.plot-tabs button:hover:not([aria-pressed="true"]),
+.plot-list button:hover,
+.plot-record:hover {
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.plot-meeting,
+.plot-meeting label {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.plot-meeting {
+  margin-block: var(--sp-3);
+}
+.plot-meeting label {
+  max-width: 100%;
+  font-size: var(--fs-meta);
+}
+.plot-meeting select {
+  width: min(220px, 100%);
+}
+.plot-spread {
+  display: grid;
+  grid-template-columns: minmax(230px, 26%) minmax(0, 1fr);
+  border-top: 1px solid var(--line);
+}
+.plot-list {
+  border-right: 1px solid var(--line);
+}
+.plot-list .d-mono {
+  padding: var(--sp-5) var(--sp-3) var(--sp-2);
+  color: var(--muted);
+}
+.plot-list button {
+  display: block;
+  padding: var(--sp-4);
+  border-top: 1px solid var(--line);
+  width: 100%;
+}
+.plot-list button[aria-pressed="true"] {
+  box-shadow:
+    inset 4px 0 var(--ink),
+    inset 8px 0 var(--acid);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.plot-list b {
+  font-size: var(--fs-lead);
+}
+.plot small,
+.plot-choice small {
+  display: block;
+  color: var(--muted);
+  font: 400 var(--fs-meta)/1.4 var(--font-body);
+  margin-top: var(--sp-1);
+}
+.plot-list small {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.plot-detail {
+  padding: var(--sp-5) var(--sp-2) var(--sp-5) var(--sp-6);
+  min-width: 0;
+}
+.plot-detail h2 {
+  font: 500 var(--fs-h1)/1.12 var(--font-display);
+  margin-block: var(--sp-4);
+}
+.plot-mast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+}
+.plot-mast img {
+  width: 35%;
+  height: 104px;
+  object-fit: cover;
+  border: 1px solid var(--edge);
+}
+.plot-state.active {
+  background: var(--acid);
+  color: var(--acid-text);
+}
+.plot-state option {
+  color: var(--ink);
+  background: var(--paper);
+}
+.plot-now {
+  font: 400 var(--fs-lead)/1.55 var(--font-body);
+  max-width: 74ch;
+  white-space: pre-wrap;
+}
+.plot details {
+  margin: var(--sp-4) 0;
+}
+.plot summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: var(--sp-3);
+}
+.plot-actions {
+  padding: var(--sp-4) 0;
+  margin-bottom: var(--sp-5);
+  border-bottom: 2px solid var(--ink);
+}
+.plot-grid,
+.plot-goal {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-6);
+}
+.plot-block {
+  margin-bottom: var(--sp-6);
+  min-width: 0;
+}
+.plot-block .d-gh {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: var(--sp-3);
+  margin: 0;
+}
+.plot-block h3 {
+  margin: 0;
+  font-size: var(--fs-lead);
+}
+.plot-row,
+.plot-record {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.plot-record {
+  padding: var(--sp-3) 0;
+  width: 100%;
+  justify-content: space-between;
+}
+.plot-record span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.plot-row,
+.plot-goal,
+.plot-log {
+  border-bottom: 1px solid var(--line);
+}
+.plot-row.indent-1 {
+  padding-left: var(--sp-4);
+}
+.plot-row.indent-2 {
+  padding-left: var(--sp-6);
+}
+.plot-goal,
+.plot-log {
+  padding-block: var(--sp-4);
+}
+.plot p {
+  white-space: pre-wrap;
+  margin: var(--sp-2) 0;
+}
+.plot-form .plot-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding-block: var(--sp-3);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+.plot-choice input {
+  flex: none;
+  width: auto;
+}
+.plot-empty:not(:only-child),
+.plot .plot-back,
+.plot .plot-phone {
+  display: none;
+}
+@container (max-width: 900px) {
+  .plot-mast img {
+    display: none;
+  }
+}
+@container (max-width: 760px) {
+  .plot-grid {
+    display: block;
+  }
+  .plot-tools input {
+    width: 165px;
+  }
+  .plot-tabs button {
+    padding-inline: var(--sp-2);
+  }
+  .plot-detail {
+    padding-left: var(--sp-4);
+  }
+}
+@container (max-width: 715px) {
+  .plot-spread,
+  .plot-goal {
+    display: block;
+  }
+  .plot .plot-phone,
+  .plot .plot-back {
+    display: block;
+    margin-bottom: var(--sp-4);
+  }
+  .plot .plot-phone {
+    width: 100%;
+  }
+  .plot-tabs,
+  .plot-spread.phone-open .plot-list,
+  .plot-spread:not(.phone-open) .plot-detail {
+    display: none;
+  }
+  .plot-list {
+    border-right: none;
+  }
+  .plot-detail {
+    padding-inline: 0;
+  }
+  .plot-tools h2 {
+    flex: 1;
+  }
+  .plot-tools select,
+  .plot-tools input,
+  .plot-tools .wiki-link {
+    order: 1;
+    width: 100%;
+  }
+  .plot-meeting {
+    justify-content: flex-start;
+  }
+  .plot-meeting label {
+    flex-wrap: nowrap;
+  }
+  .plot .d-btn {
+    max-width: 100%;
+    white-space: normal;
+  }
+}

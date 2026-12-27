@@ -9,59 +9,69 @@ import { sessionLabel } from "../../sessionLabel";
 import { formatDateKeyRu } from "../../utils/date";
 import { SESSION_OUTCOME_FIELDS, SESSION_PASSPORT_FIELDS } from "../sessionPaperFields";
 import { NavIcon } from "../NavIcons";
-import type { CampaignDebt, SessionDetail, SessionSummary } from "../../types";
+import { stripMentions } from "../../mentions";
+import { FirstMeeting } from "./ProfileBook";
+import { currentAdventureId } from "./overview";
+import { linePath, readLines, type Lines } from "./lines";
+import { isAtTable } from "../../characterStatus";
+import type { Character, CampaignAdventureTree, CampaignDetail, CampaignGrouped, StorySecret, CampaignDebt, SessionDetail, SessionSummary } from "../../types";
 
-// Левая колонка «Обзора» кампании (гриллинг 2026-10-23, Q4, Q22, Q23): с чем
-// Мастер готовится — что уже есть к ближайшей сессии, чем кончилась прошлая и
-// кто должен. Таблица фактов отсюда ушла в строку шапки.
-
-/**
- * «К сессии №N»: пункты паспорта вечера, заполнено или пусто. Главный блок
- * «Обзора» (дизайн-система v2, §5: тушь-рамка у главного блока).
- */
-export function NextSessionPrep({ next, oneshot }: { next: SessionSummary | undefined; oneshot: boolean }) {
-  const detail = useEntity<SessionDetail>("session", next?.id ?? null).data;
-  if (!next) return null;
-  const values: Record<string, string> = detail ? { ...(detail.passport ?? {}), idea_notes: detail.idea_notes ?? "" } : {};
-  return (
-    <section className="campaign-prep d-focal" aria-label="К ближайшей сессии">
-          <div className="d-plate-row">
-            <h3 className="d-plate">{oneshot ? "К прогону" : `К сессии №${next.session_number ?? ""}`}</h3>
-            <span className="d-note">{formatDateKeyRu(next.date)}</span>
-          </div>
-          <Link className="campaign-prep__list" to={`/sessions/${next.id}`}>
-            {SESSION_PASSPORT_FIELDS.map((f) => {
-              const done = !!values[f.key]?.trim();
-              return (
-                <span key={f.key} className={`campaign-prep__item${done ? " is-done" : ""}`}>
-                  <span className="campaign-prep__mark" aria-hidden="true">{done ? "✓" : "○"}</span>
-                  {f.label}
-                  <span className="sr-only">{done ? " — есть" : " — пусто"}</span>
-                </span>
-              );
-            })}
-          </Link>
+export function CampaignProgress({ campaign, next, last, onStory, onParty }: {
+  campaign: CampaignDetail;
+  next?: SessionSummary;
+  last?: SessionSummary;
+  onStory: (section: string, id?: number) => void;
+  onParty: (hero?:number) => void;
+}) {
+  const planned = useEntity<SessionDetail>("session", next?.id ?? null).data;
+  const played = useEntity<SessionDetail>("session", last?.id ?? null).data;
+  const tree = useResource<CampaignAdventureTree[]>(campaignPaths.tree(campaign.id)).data ?? [];
+  const current = currentAdventureId(tree);
+  const adventure = tree.find(a => a.id === current && !a.is_default);
+  const story = useResource<CampaignGrouped<StorySecret>>(campaignPaths.secrets(campaign.id));
+  const document = useResource<Lines>(linePath(campaign.id));
+  const active = readLines(document.data,story.data).filter(l=>l.status===0);
+  const characters = useResource<Character[]>(campaignPaths.characters(campaign.id)).data ?? [];
+  const party = campaign.roster.filter(r => r.roster_status !== "left");
+  const plan: Record<string,string> = { ...planned?.passport, idea_notes: planned?.idea_notes ?? "" };
+  const oneshot = campaign.type === "oneshot";
+  const date = (s:SessionSummary) => [s.title && s.session_number ? `Сессия №${s.session_number}` : "", formatDateKeyRu(s.date), s.start_time].filter(Boolean).join(" · ");
+  return <>
+    <section className={last ? "co-block d-focal" : "co-block d-block"}>
+      <div className="d-gh"><h3 className="d-plate">{last ? "Сейчас в кампании" : "К первой встрече"}</h3>
+        {adventure && <button className="wiki-link d-end" onClick={() => onStory("chapters",adventure.id)}>{adventure.name} ↗</button>}</div>
+      {last && <div className="co-session">
+        <span className="d-mono">{date(last)}</span><h3>{sessionLabel(last)}</h3>
+        {SESSION_OUTCOME_FIELDS.filter(f => played?.outcomes?.[f.key]?.trim()).map(f =>
+          <p key={f.key} className="co-summary"><strong>{f.label}</strong> · {stripMentions(played!.outcomes![f.key])}</p>)}
+        <Link className="wiki-link" to={`/sessions/${last.id}?tab=Итоги`}>Итоги встречи ›</Link>
+      </div>}
+      {next && <div className="co-session co-next">
+        <span className="d-mono">{date(next)}</span><h3>{sessionLabel(next)}</h3>
+        {SESSION_PASSPORT_FIELDS.filter(f => plan[f.key]?.trim()).map(f =>
+          <p key={f.key} className="co-summary"><strong>{f.label}</strong> · {stripMentions(plan[f.key])}</p>)}
+        <Link className="d-btn d-btn--primary" to={`/sessions/${next.id}`}>
+          {oneshot ? "Готовить прогон" : `Готовить сессию${next.session_number ? " №"+next.session_number : ""}`}
+        </Link>
+      </div>}
+      <FirstMeeting campaign={campaign} played={!!last} />
     </section>
-  );
-}
-
-/** «Итог»: чем кончилась прошлая сессия — первая заполненная строка итогов. */
-export function LastSessionResult({ last }: { last: SessionSummary | undefined }) {
-  const lastDetail = useEntity<SessionDetail>("session", last?.id ?? null).data;
-  if (!last) return null;
-  const outcomes = lastDetail?.outcomes ?? {};
-  const summary = SESSION_OUTCOME_FIELDS.map((f) => outcomes[f.key]?.trim()).find(Boolean)?.split("\n")[0];
-  return (
-    <section className="campaign-prep__last d-block" aria-label="Итог прошлой сессии">
-      <div className="d-plate-row">
-        <h3 className="d-plate">Итог</h3>
-        <span className="d-note">{sessionLabel(last)}</span>
-      </div>
-      {summary ? <Link to={`/sessions/${last.id}`}>{summary}</Link> : (
-        <Link to={`/sessions/${last.id}`} className="muted">«Что изменилось» не заполнено ›</Link>
-      )}
+    {!!active.length && <section className="co-block d-block">
+      <div className="d-gh"><h3 className="d-plate">Активные линии</h3>
+        <button className="wiki-link d-end" onClick={() => onStory("lines")}>В сюжет ›</button></div>
+      {active.map(s => <button className="co-item" key={s.id} onClick={() => onStory("lines",s.id)}>
+        <span><b>{s.title}</b>{s.now && <small className="co-summary">{stripMentions(s.now)}</small>}</span>›</button>)}
+    </section>}
+    <section className="co-block d-block">
+      <div className="d-gh"><h3 className="d-plate">Партия</h3>
+        <button className="wiki-link d-end" onClick={()=>onParty()}>{party.length ? `${party.length} ${plural(party.length,"игрок","игрока","игроков")}` : "Собрать партию"} ›</button></div>
+      {party.map(p => <div className="wiki-row" key={p.id}>
+        <Link className="wiki-link" to={`/players/${p.id}`}>{p.name}</Link>
+        {characters.filter(c => c.player_id === p.id && isAtTable(c)).map(c =>
+          <button className="wiki-link" key={c.id} onClick={()=>onParty(c.id)}>{c.character_name}</button>)}
+      </div>)}
     </section>
-  );
+  </>;
 }
 
 /**

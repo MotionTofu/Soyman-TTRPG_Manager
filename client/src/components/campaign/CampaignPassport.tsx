@@ -1,3 +1,4 @@
+import { changes } from "./overview";
 import { Link } from "react-router-dom";
 import { useAction, useResource, write } from "../../data/hooks";
 import { campaignPaths } from "../../data/campaigns";
@@ -20,16 +21,14 @@ function OwnPassport({ campaign }: { campaign: CampaignDetail }) {
   const run = useAction();
   const passport = campaign.passport ?? {};
   async function save(next: Record<string, string>) {
-    const merged = { ...passport, ...next };
-    const done = await run(() => write.put(`/campaigns/${campaign.id}/passport`, { passport: merged }).then(() => true), {
+    const patch = changes(passport, next);
+    const merged = { ...passport, ...patch.passport };
+    const done = await run(() => write.put(`/campaigns/${campaign.id}/passport`, patch).then(() => true), {
       affects: [{ path: campaignPaths.detail(campaign.id) }],
     });
     if (!done) throw new Error("Не сохранилось");
     // Упоминания в паспорте — ссылки кампании, как прежде в «Препродакшене».
-    for (const f of CAMPAIGN_PASSPORT_FIELDS) {
-      if ((passport[f.key] ?? "") !== (merged[f.key] ?? ""))
-        void syncMentionLinks("campaign", campaign.id, passport[f.key] ?? "", merged[f.key] ?? "");
-    }
+    void syncMentionLinks("campaign", campaign.id, Object.values(passport).join("\n"), Object.values(merged).join("\n"));
   }
   return (
     <section className="campaign-passport">

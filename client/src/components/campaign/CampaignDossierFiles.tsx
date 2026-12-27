@@ -69,6 +69,7 @@ export function useCharacterSheets(characters: Character[]): Map<number, SheetIn
 }
 
 interface Props {
+  onPick?: (hero: Character) => void;
   roster: RosterPlayer[];
   characters: Character[];
   sheets: Map<number, SheetInfo>;
@@ -211,6 +212,7 @@ export function CampaignDossierFiles(props: Props) {
                     onClick={(e) => openMenu(e, `char-${c.id}`, c.character_name, characterMenu(c))}>
                     {CHARACTER_STATUS_LABELS[status]}
                   </button>
+                  {props.onPick && <button className="dossier-text-action" onClick={()=>props.onPick?.(c)}>Участие в кампании ›</button>}
                   <SheetLines id={c.id} name={c.character_name} info={info} />
                   {!!props.spotlight?.[c.id] && <p className="dossier-file__last"><span>Спотлайт за кампанию</span> ×{props.spotlight[c.id]}</p>}
                   {ci === 0 && last}

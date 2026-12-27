@@ -198,6 +198,7 @@ export function ownerPath(r: Pick<EntityRecord, "owner_type" | "owner_id" | "cam
 
 /** «Мия Тарн», «кампания · ресурсы группы». */
 export function ownerLabel(r: Pick<EntityRecord, "owner_type" | "owner_name" | "aspect">): string {
+  if (r.owner_type === "campaign" && /^world(-state)?:/.test(r.aspect)) return r.owner_name || "Объект кампании";
   if (r.owner_type === "campaign") return `кампания · ${aspectLabel("campaign", r.aspect).toLowerCase()}`;
   return r.owner_name ?? "—";
 }

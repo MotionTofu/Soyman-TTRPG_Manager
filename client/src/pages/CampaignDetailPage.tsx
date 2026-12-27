@@ -1,8 +1,6 @@
 import { useMeetingCommand } from "../data/useMeetingCommand";
 import { calendarDay } from "@shared/firstMeeting";
-import type { InstanceSummary } from "../components/workbooks/model";
-import {ProjectWorkbooks} from "../components/workbooks/ProjectWorkbooks";
-import {EmbeddedWorkbook} from "./WorkbookPage";
+import { CampaignWorkshop } from "../components/campaign/CampaignWorkshop";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { entityQuery, useAction, useEntity, useResource, write } from "../data/hooks";
@@ -30,14 +28,11 @@ import { CampaignEntryList } from "../components/CampaignEntryList";
 import { WorldExplorationTab } from "../components/WorldExplorationTab";
 import { CampaignIssuanceTab } from "../components/CampaignIssuanceTab";
 import { TaskTracker } from "../components/TaskTracker";
-import { CampaignSecrets } from "../components/CampaignSecrets";
-import { CampaignMilestones } from "../components/CampaignMilestones";
+import { CampaignStory } from "../components/campaign/CampaignStory";
 import { CampaignChaptersScenes, useAdventureDetach, type ChaptersNavStats } from "../components/CampaignChaptersScenes";
 import { CrossLinksWizard } from "../components/CrossLinksWizard";
-import { EmptyState } from "../components/EmptyState";
-import { CampaignReminders } from "../components/campaign/CampaignReminders";
-import { TypeGlyph } from "../components/TypeGlyph";
-import "../components/campaign/campaign-d.css";
+import { CampaignParty, type PartyNav } from "../components/campaign/CampaignParty";
+import type { PartyFocus } from "../components/campaign/party";
 import { CharacterRequestsBlock } from "../components/CharacterRequestsBlock";
 import { IMAGE_ACCEPT } from "../imageUpload";
 import {
@@ -55,7 +50,6 @@ import { useSettingCalendar } from "../hooks/useSettingCalendar";
 import { useTabState } from "../hooks/useTabState";
 import { formatInworldDate } from "../inworldCalendar";
 import { EntityPage } from "../components/EntityPage";
-import { LoadErrorCard } from "../components/Loadable";
 import { useImageCrop } from "../hooks/useImageCrop";
 import { useCampaignCoverUpload } from "../hooks/useCampaignCoverUpload";
 import { loadHideFinance } from "../financePrivacy";
@@ -68,7 +62,6 @@ import type {
   ImportantDate,
   StoryArc,
   CampaignDetail,
-  CampaignEntry,
   CampaignGroup,
   CampaignType,
   Character,
@@ -76,14 +69,11 @@ import type {
   PaymentType,
   Player,
   RateSplit,
-  RosterPlayer,
   SessionStatus,
   SessionSummary,
   Setting,
   System,
   CampaignDebt,
-  WorldExplorationEntry,
-  WorldExplorationKind,
   GmReminder,
 } from "../types";
 import { CampaignChronicle } from "../components/chronicle/CampaignChronicle";
@@ -93,24 +83,20 @@ import { EntityTabWorkspace } from "../components/EntityTabWorkspace";
 import { sessionLabel } from "../sessionLabel";
 import { remindersPath } from "../data/sessions";
 import { daysUntilLabel } from "../components/campaign/sessionGroups";
-import { CampaignRevealList } from "../components/RevealList";
 import { CampaignVesselsTab } from "../components/CampaignVesselsTab";
-import { CampaignPassport } from "../components/campaign/CampaignPassport";
+import { ProfileBook, Invitation } from "../components/campaign/ProfileBook";
+import { params as passportParams, changes, type Answers } from "../components/campaign/overview";
 import { plural, sceneWord } from "../sceneKinds";
 import { CampaignDossierFiles, useCharacterSheets } from "../components/campaign/CampaignDossierFiles";
-import { statusOf, useSetCharacterStatus } from "../characterStatus";
+import { isAtTable, useSetCharacterStatus } from "../characterStatus";
 import { CampaignNow } from "../components/campaign/CampaignNow";
-import { NavIcon } from "../components/NavIcons";
-import { CampaignDebtors, LastSessionResult, NextSessionPrep, useSettleDebt } from "../components/campaign/CampaignPrep";
+import { CampaignDebtors, CampaignProgress, useSettleDebt } from "../components/campaign/CampaignPrep";
 import { OldNotesFold } from "../components/campaign/OldNotesFold";
 import { Ledger } from "../components/campaign/Ledger";
-import { CampaignWorldTab } from "../components/campaign/CampaignWorldTab";
+import { CampaignWorldView } from "../components/campaign/CampaignWorldView";
+import type { WorldFocus } from "../components/campaign/worldBoard";
 
-// Вкладки кампании (спека campaign-paper, Q19/Q20/Q26/Q31). «Сюжет» собрал
-// «Главы и сцены», «Вехи», «Тайны и зацепки» и «Выводы» разделами; «Заметок»
-// нет — свободные записи живут в листах тетради. «Тетрадь» видна, когда она
-// привязана; у ваншота нет «Хроники мира». «Мир кампании» — задействованные
-// сущности сеттинга (ADR-0006), есть и у ваншота.
+// Мастерская принадлежит кампании, в том числе отдельному прогону ваншота.
 const GM_TABS = [
   "Обзор",
   "Персонажи игроков",
@@ -118,15 +104,13 @@ const GM_TABS = [
   "Сессии",
   "Мир кампании",
   "Хроника мира",
-  "Тетрадь",
+  "Мастерская",
   "Выдача",
   "Оплата",
   "Представление",
   "Транспорт",
   "Итоги",
 ] as const;
-
-const CAMPAIGN_MORE_TABS = ["Оплата", "Представление", "Транспорт", "Итоги"] as const;
 
 // Язычки: короче подпись и знак (гриллинг 2026-10-23, Q25–Q26). Ключ вкладки
 // прежний — на него завязаны ?tab=, закрепы и старые ссылки.
@@ -141,6 +125,8 @@ const TAB_SHORT: Record<string, string> = {
 
 // Разделы «Сюжета» и старые имена вкладок, которые теперь ведут в них.
 const STORY_SECTIONS = [
+  { id: "lines", label: "Сюжетные линии" },
+  { id: "secrets", label: "Тайны и улики" },
   { id: "chapters", label: "Главы и сцены" },
   { id: "milestones", label: "Вехи" },
   { id: "secrets", label: "Тайны и зацепки" },
@@ -151,11 +137,14 @@ const storySectionOf = (oldTab: string | null) => STORY_SECTIONS.find((x) => x.l
 // Сохранённые ссылки на прежнее имя вкладки не должны падать на «Обзор».
 // «Хроника игр» стала «Сессиями» (2026-09-18): «хроника» путалась с «Хроникой мира».
 const GM_TAB_ALIASES = {
+  "Тетрадь": "Мастерская",
   "Игроки и персонажи": "Персонажи игроков",
   "Заметки по ведению": "Обзор",
   Заметки: "Обзор",
   "Для игроков": "Выдача",
   "Хроника игр": "Сессии",
+  "Сюжетные линии": "Сюжет",
+  "Тайны и улики": "Сюжет",
   "Главы и сцены": "Сюжет",
   Вехи: "Сюжет",
   "Тайны и зацепки": "Сюжет",
@@ -235,7 +224,6 @@ export function CampaignDetailPage() {
   const sessions = useResource<SessionSummary[]>(invalidCampaignId ? null : campaignPaths.sessions(campaignId)).data ?? NO_SESSIONS;
   const allPlayers = useResource<Player[]>(campaignPaths.players()).data ?? NO_PLAYERS;
   const debts = useResource<CampaignDebt[]>(invalidCampaignId ? null : campaignPaths.debts(campaignId)).data ?? NO_DEBTS;
-  const workbooks = useResource<InstanceSummary[]>(invalidCampaignId ? null : `/workbooks/instances?project_type=campaign&project_id=${campaignId}`).data ?? NO_WORKBOOKS;
   const gmCampaignId = !invalidCampaignId && campaign?.role !== "player" && campaign ? campaignId : null;
   const vessels = useResource<VesselSummary[]>(gmCampaignId == null ? null : vesselPaths.list(gmCampaignId)).data;
   const gmTabs = GM_TABS.filter(
@@ -249,15 +237,21 @@ export function CampaignDetailPage() {
   );
   const [confirmDialog, confirm] = useConfirm();
   const [alertDialog, showAlert] = useAlert();
-  // Навигация внутри таба «Персонажи игроков» (Master–Detail).
-  const [playersSel, setPlayersSel] = useState<{ section: string; item?: string }>({ section: "roster" });
+  const [worldFocus, setWorldFocus] = useState<WorldFocus>({});
+  const [partyFocus, setPartyFocus] = useState<PartyFocus>({});
+  function openParty(hero?: number, line?: number) {
+    setPartyFocus({ hero, line });
+    selectTab("Персонажи игроков");
+  }
   // «Сюжет»: раздел слева, под ним — фильтр по приключению. Старая ссылка на
   // «Вехи» или «Тайны и зацепки» открывает свой раздел.
   const [storySel, setStorySel] = useState<{ section: string; item?: string }>(() => ({
-    section: storySectionOf(new URLSearchParams(window.location.search).get("tab")) ?? "chapters",
+    section: storySectionOf(new URLSearchParams(window.location.search).get("tab")) ?? "lines",
   }));
-  function openStory(section: string) {
-    setStorySel({ section });
+  const [focusThread,setFocusThread] = useState<number>();
+  function openStory(section: string, id?: number) {
+    setFocusThread(section === "lines" ? id : undefined);
+    setStorySel({ section, item: section === "chapters" && id ? String(id) : undefined });
     selectTab("Сюжет");
   }
   const [chapStats, setChapStats] = useState<ChaptersNavStats | null>(null);
@@ -496,7 +490,8 @@ export function CampaignDetailPage() {
     "Персонажи игроков": campaign.roster.length,
     "Сессии": sessions.length,
     "Хроника мира": rawEvents.filter((event) => !event.hidden).length,
-    "Тетрадь": workbooks.length,
+    "Оплата": loadHideFinance() ? undefined : debts.length,
+    "Транспорт": vessels?.filter(v => !v.archived_at).length,
   };
   return (
     <EntityPage
@@ -519,6 +514,7 @@ export function CampaignDetailPage() {
           <CampaignNow
             campaign={campaign}
             sessions={sessions}
+            invitation={<Invitation key={campaignId} campaign={campaign} compact />}
             onSchedule={scheduleNext}
             onEdit={() => setEditMainTick((n) => n + 1)}
           />
@@ -531,17 +527,13 @@ export function CampaignDetailPage() {
         ]),
         { label: "Архивировать", danger: true, onClick: archiveCampaign },
       ]}
-      tabs={tabs.filter(id => !CAMPAIGN_MORE_TABS.some(t => t === id)).map(id => {
-        // Ярлыки «Д» без знаков, счётчик машинописью (блок «Кампании», пачка 1).
-        return { id, label: TAB_SHORT[id] ?? id, count: tabCounts[id] || undefined };
-      })}
-      hiddenTabs={CAMPAIGN_MORE_TABS.filter(id => tabs.some(t => t === id))}
-      hiddenTabHints={{
-        "Оплата": debts.length ? `должны ${debts.length}` : undefined,
-        "Транспорт": vessels ? String(vessels.filter((v) => !v.archived_at).length) : undefined,
-      }}
+      tabs={tabs.map(id => ({ id, label: TAB_SHORT[id] ?? id, count: tabCounts[id] || undefined }))}
       tab={tab}
-      onTab={(t) => selectTab(t as (typeof tabs)[number])}
+      onTab={(t) => {
+        if (t === "Персонажи игроков") setPartyFocus({});
+        if (t === "Мир кампании") setWorldFocus({});
+        selectTab(t as (typeof tabs)[number]);
+      }}
     >
       <CampaignFolderNotice campaign={campaign} />
 
@@ -579,6 +571,8 @@ export function CampaignDetailPage() {
 
       {adventureDetachDialog}
       {tab === "Сюжет" && (
+        <CampaignStory openWorld={focus => { setWorldFocus(focus); selectTab("Мир кампании"); }} openParty={(line, hero) => openParty(hero, hero ? undefined : line)} key={campaignId} id={campaignId} cover={campaign.thumbnail_image_url ?? campaign.background_image_url} settingId={campaign.setting_id} sessions={sessions}
+          section={storySel.section} focus={focusThread} select={section=>setStorySel({section})}>
         <EntityTabWorkspace
           sections={[
             {
@@ -613,11 +607,6 @@ export function CampaignDetailPage() {
                 />
               ),
             },
-            // Материалы — строками со знаком; группы вех и тайн — блоками на
-            // странице раздела, а не пунктами колонки (макет Camp-Story-Milestones).
-            { id: "milestones", group: "Материалы", label: "Вехи", icon: "book" },
-            { id: "secrets", group: "Материалы", label: "Тайны и зацепки", icon: "book" },
-            { id: "reveals", group: "Материалы", label: "Выводы", icon: "book" },
           ]}
           phoneSelect
           plates
@@ -642,47 +631,21 @@ export function CampaignDetailPage() {
               adventureMenu={adventureMenu}
             />
           )}
-          {storySel.section === "milestones" && (
-            <CampaignMilestones
-              campaignId={campaignId}
-              settingId={campaign.setting_id}
-              groupId={null}
-            />
-          )}
-          {storySel.section === "secrets" && (
-            <CampaignSecrets
-              campaignId={campaignId}
-              settingId={campaign.setting_id}
-              groupId={null}
-            />
-          )}
-          {storySel.section === "reveals" && (
-            // Плашка, как у вех и тайн (макет Camp-Story-Milestones).
-            <section>
-              <div className="d-gh">
-                <h3 className="d-plate">Выводы</h3>
-                <span className="d-note">куда ведут найденные улики</span>
-              </div>
-              <CampaignRevealList campaignId={campaignId} />
-            </section>
-          )}
         </EntityTabWorkspace>
+        </CampaignStory>
       )}
 
-      {tab === "Тетрадь" && (
-        // Свободные записи кампании — в листах тетради (Q31), как у сеттинга.
-        <section className="paper-groups" aria-label="Тетрадь кампании">
-          {campaign.type === "oneshot" ? <OneshotWorkbook campaignId={campaignId} campaignBooks={workbooks}/> : <>
-          {!workbooks.length&&<ProjectWorkbooks type="campaign" id={campaignId} inline/>}
-          {workbooks.length === 1 ? <EmbeddedWorkbook id={workbooks[0].id}/> : <WorkbookRows books={workbooks}/>}
-          </>}
-        </section>
+      {tab === "Мастерская" && campaign.role !== "player" && (
+        <CampaignWorkshop key={campaignId} campaign={campaign} sessions={sessions}
+          overview={() => selectTab("Обзор")} openLine={id => openStory("lines",id)} />
       )}
 
         {(tab === "Обзор" || tab === "Оплата") && campaign.role !== "player" && (
            <>
              <OverviewTab
-               key={tab}
+               key={campaignId + tab}
+               onStory={openStory}
+               onParty={openParty}
                editTick={editMainTick}
                section={tab === "Оплата" ? "payment" : "overview"}
                campaign={campaign}
@@ -701,33 +664,10 @@ export function CampaignDetailPage() {
         />
       )}
 
-      {tab === "Персонажи игроков" && (
-        <div className="campaign-players-workspace">
-        <EntityTabWorkspace
-          sections={[
-            { id: "roster", label: "Состав", count: campaign.roster.length, icon: "players" },
-            { id: "reminders", label: "Напоминания", icon: "document" },
-            { id: "journals", label: "Путевые заметки", icon: "book" },
-          ]}
-          selection={playersSel}
-          onSelect={setPlayersSel}
-          workspaceKey={campaignId}
-          seg
-        >
-          {playersSel.section === "roster" && (
-            <PlayersAndCharactersTab
-              campaignId={campaignId}
-              roster={campaign.roster}
-              allPlayers={allPlayers}
-              debts={debts}
-              currency={campaign.currency}
-              sessions={sessions}
-            />
-          )}
-          {playersSel.section === "reminders" && <CampaignReminders campaignId={campaignId} roster={campaign.roster} />}
-          {playersSel.section === "journals" && <PlayerJournalsSection campaignId={campaignId} />}
-        </EntityTabWorkspace>
-        </div>
+      {tab === "Персонажи игроков" && campaign.role !== "player" && (
+        <PlayersAndCharactersTab key={campaignId} campaign={campaign} focus={partyFocus}
+          story={id=>openStory("lines",id)} workshop={()=>selectTab("Мастерская")}
+          allPlayers={allPlayers} debts={debts} currency={campaign.currency} sessions={sessions} />
       )}
 
       {tab === "Представление" && (
@@ -740,7 +680,8 @@ export function CampaignDetailPage() {
       {tab === "Итоги" && <ResultsTab campaign={campaign} />}
       {tab === "Транспорт" && <CampaignVesselsTab campaignId={campaignId} />}
       {tab === "Мир кампании" && (
-        <CampaignWorldTab campaignId={campaignId} settingId={campaign.setting_id} sessions={sessions} />
+        <CampaignWorldView key={campaignId} id={campaignId} setting={campaign.setting_id} sessions={sessions}
+          cover={campaign.thumbnail_image_url ?? campaign.background_image_url} focus={worldFocus} story={id => openStory("lines", id)} />
       )}
 
       {tab === "Сессии" && (
@@ -966,24 +907,26 @@ export function CampaignDetailPage() {
 }
 
 function PlayersAndCharactersTab({
-  campaignId,
-  roster,
+  campaign,
+  focus,
+  story,
+  workshop,
   allPlayers,
   debts,
   currency,
   sessions,
 }: {
-  campaignId: number;
-  roster: RosterPlayer[];
   allPlayers: Player[];
   debts: CampaignDebt[];
   currency: string;
   sessions: SessionSummary[];
-}) {
+} & PartyNav) {
+  const { id: campaignId, roster } = campaign;
   const hideFinance = loadHideFinance();
   const run = useAction();
   // Персонажи кампании — тот же ключ, что у пульта.
-  const characters = useResource<Character[]>(campaignPaths.characters(campaignId)).data ?? NO_CHARACTERS;
+  const source = useResource<Character[]>(campaignPaths.characters(campaignId));
+  const characters = source.data ?? NO_CHARACTERS;
   const sheets = useCharacterSheets(characters);
   // Спотлайт за кампанию LitM (Д33, Q15) — из «Вызовов вечера»; в других системах пусто.
   const spotlight = useResource<Record<string, number>>(`/campaigns/${campaignId}/litm-spotlight`).data;
@@ -997,32 +940,48 @@ function PlayersAndCharactersTab({
   const [pcAlertDialog, showPcAlert] = useAlert();
   const [pcPromptDialog, pcPrompt] = usePrompt();
 
-  async function addToRoster(playerId: number) {
-    await run(labelled("Игрок в состав", () => write.post(`/campaigns/${campaignId}/roster/${playerId}`)), {
-      affects: rosterAffects(campaignId),
-    });
+  async function addToRoster(playerId: number, openPlayers: () => void) {
+    const added = await run(
+      labelled("Игрок в состав", () => write.post(`/campaigns/${campaignId}/roster/${playerId}`).then(() => true)),
+      {
+        affects: rosterAffects(campaignId),
+      }
+    );
+    if (added) openPlayers();
   }
   // «Новый игрок…» (Q9): завести и сразу в состав, не уходя в «Игроков».
-  async function createPlayer() {
+  async function createPlayer(openPlayers: () => void) {
     const name = (await pcPrompt({ message: "Имя нового игрока", confirmLabel: "Добавить" }))?.trim();
     if (!name) return;
-    const created = await run(labelled("Новый игрок", () => write.post<Player>("/players", { name, notes: "" })), {
-      affects: [{ kind: "player" }],
-      retry: false,
-    });
-    if (created) await addToRoster(created.id);
+    const created = await run(
+      labelled("Новый игрок", () => write.post<Player>("/players", { name, notes: "" })),
+      {
+        affects: [{ kind: "player" }],
+        retry: false,
+      }
+    );
+    if (created) await addToRoster(created.id, openPlayers);
   }
   async function removeFromRoster(playerId: number) {
-    const ok = await pcConfirm({ message: `Убрать игрока из состава кампании? Персонажи сохранятся.`, confirmLabel: "Убрать", danger: true });
-    if (!ok) return;
-    await run(labelled("Игрок из состава", () => write.del(`/campaigns/${campaignId}/roster/${playerId}`)), {
-      affects: rosterAffects(campaignId),
+    const ok = await pcConfirm({
+      message: `Убрать игрока из состава кампании? Персонажи сохранятся.`,
+      confirmLabel: "Убрать",
+      danger: true,
     });
+    if (!ok) return;
+    await run(
+      labelled("Игрок из состава", () => write.del(`/campaigns/${campaignId}/roster/${playerId}`)),
+      {
+        affects: rosterAffects(campaignId),
+      }
+    );
   }
   async function toggleLeft(playerId: number, currentStatus: string) {
     await run(
       labelled("Состав кампании", () =>
-        write.put(`/campaigns/${campaignId}/roster/${playerId}`, { status: currentStatus === "left" ? "active" : "left" })
+        write.put(`/campaigns/${campaignId}/roster/${playerId}`, {
+          status: currentStatus === "left" ? "active" : "left",
+        })
       ),
       { affects: rosterAffects(campaignId) }
     );
@@ -1030,11 +989,18 @@ function PlayersAndCharactersTab({
 
   // Архив — для мусора, созданного по ошибке; погибший — статус, а не архив (Q21).
   async function deleteCharacter(characterId: number, name: string) {
-    const ok = await pcConfirm({ message: `Удалить «${name}»? Персонаж уйдёт в Архив, оттуда его можно вернуть.`, confirmLabel: "Удалить", danger: true });
-    if (!ok) return;
-    await run(labelled("Персонаж в архив", () => write.del(`/characters/${characterId}`)), {
-      affects: [{ kind: "character" }, { path: "/archive" }],
+    const ok = await pcConfirm({
+      message: `Удалить «${name}»? Персонаж уйдёт в Архив, оттуда его можно вернуть.`,
+      confirmLabel: "Удалить",
+      danger: true,
     });
+    if (!ok) return;
+    await run(
+      labelled("Персонаж в архив", () => write.del(`/characters/${characterId}`)),
+      {
+        affects: [{ kind: "character" }, { path: "/archive" }],
+      }
+    );
   }
 
   async function addCharacter(playerId: number) {
@@ -1047,7 +1013,9 @@ function PlayersAndCharactersTab({
     // Поле закрывается только после записи: при отказе имя остаётся набранным.
     const created = await run(
       labelled("Новый персонаж", () =>
-        write.post("/characters", { player_id: playerId, campaign_id: campaignId, character_name: name }).then(() => true)
+        write
+          .post("/characters", { player_id: playerId, campaign_id: campaignId, character_name: name })
+          .then(() => true)
       ),
       { affects: [{ kind: "character" }], retry: false }
     );
@@ -1060,80 +1028,113 @@ function PlayersAndCharactersTab({
 
   // Сводка над делами (Q10, Q25): плашка без данных не рисуется.
   const inRoster = roster.filter((p) => p.roster_status !== "left");
-  const active = characters.filter((c) => statusOf(c) === "active" && inRoster.some((p) => p.id === c.player_id));
+  const active = characters.filter((c) => isAtTable(c) && inRoster.some((p) => p.id === c.player_id));
   const levels = active.map((c) => sheets.get(c.id)).flatMap((i) => (i?.kind === "dnd" && i.level ? [i.level] : []));
   const avgLevel = levels.length ? Math.round(levels.reduce((a, b) => a + b, 0) / levels.length) : null;
   const today = toLocalDateKey();
-  const next = sessions.filter((s) => s.status === "planned" && s.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  const next = sessions
+    .filter((s) => s.status === "planned" && s.date >= today)
+    .sort((a, b) => a.date.localeCompare(b.date))[0];
   // Полоса фактов над делами (Q10, Q25; макет Camp-Party): пустое не рисуется.
   const summary = [
     inRoster.length > 0 && ["Игроки", String(inRoster.length)],
-    active.length > 0 && ["Активные", String(active.length)],
+    active.length > 0 && ["В игре", String(active.length)],
     avgLevel != null && ["Ср. уровень", String(avgLevel)],
-    next && ["Следующая игра", formatDateKeyRu(next.date)],
+    next && ["Ближайшая", formatDateKeyRu(next.date)],
   ].filter(Boolean) as [string, string][];
 
+  if (source.error && !source.data)
+    return (
+      <p role="alert">
+        {source.error} <button onClick={source.reload}>Повторить</button>
+      </p>
+    );
+  if (!source.data) return <p>Открываем партию…</p>;
   return (
     <div className="campaign-dossier">
-      <header className="d-head campaign-dossier__header">
-        <div>
-          <h2>Личные дела</h2>
-          <div className="d-head__sub">Игроки и их персонажи</div>
-        </div>
-        {summary.length > 0 && (
-          <div className="d-strip">
-            {summary.map(([k, v]) => <div key={k}><small>{k}</small><b>{v}</b></div>)}
-          </div>
+      <CampaignParty
+        campaign={campaign}
+        focus={focus}
+        story={story}
+        workshop={workshop}
+        heroes={characters}
+        sessions={sessions}
+        startHero={setAddingFor}
+        header={(openPlayers) => (
+          <header className="d-head campaign-dossier__header">
+            <h2>Партия</h2>
+            {summary.length > 0 && (
+              <div className="d-strip">
+                {summary.map(([k, v]) => (
+                  <div key={k}>
+                    <small>{k}</small>
+                    <b>{v}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="d-head__acts">
+              <button
+                type="button"
+                className="d-btn d-btn--primary"
+                aria-haspopup="menu"
+                aria-expanded={!!addMenu}
+                onClick={(e) => {
+                  const r = e.currentTarget.getBoundingClientRect();
+                  setAddMenu(addMenu ? null : { x: r.left, y: r.bottom });
+                }}
+              >
+                Добавить игрока ▾
+              </button>
+            </div>
+            {addMenu && (
+              <ContextMenu
+                x={addMenu.x}
+                y={addMenu.y}
+                title="В состав"
+                items={[
+                  ...available.map((p) => ({ label: p.name, onClick: () => void addToRoster(p.id, openPlayers) })),
+                  {
+                    label: "Новый игрок…",
+                    dividerBefore: available.length > 0,
+                    onClick: () => void createPlayer(openPlayers),
+                  },
+                ]}
+                onClose={() => setAddMenu(null)}
+              />
+            )}
+          </header>
         )}
-        <div className="d-head__acts">
-          <button type="button" className="d-btn d-btn--primary" aria-haspopup="menu" aria-expanded={!!addMenu}
-            onClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              setAddMenu(addMenu ? null : { x: r.left, y: r.bottom });
-            }}>
-            Добавить игрока ▾
-          </button>
-        </div>
-        {addMenu && (
-          <ContextMenu
-            x={addMenu.x}
-            y={addMenu.y}
-            title="В состав"
-            items={[
-              ...available.map((p) => ({ label: p.name, onClick: () => void addToRoster(p.id) })),
-              { label: "Новый игрок…", dividerBefore: available.length > 0, onClick: () => void createPlayer() },
-            ]}
-            onClose={() => setAddMenu(null)}
+        requests={<CharacterRequestsBlock campaignId={campaignId} />}
+        files={(players, pick) => (
+          <CampaignDossierFiles
+            onPick={pick}
+            roster={players}
+            characters={characters}
+            sheets={sheets}
+            spotlight={spotlight}
+            debts={debts}
+            currency={currency}
+            hideFinance={hideFinance}
+            addingFor={addingFor}
+            drafts={drafts}
+            onDraft={(playerId, name) => setDrafts((d) => ({ ...d, [playerId]: name }))}
+            onStartAdding={setAddingFor}
+            onCancelAdding={() => {
+              if (addingFor != null) setDrafts((d) => ({ ...d, [addingFor]: "" }));
+              setAddingFor(null);
+            }}
+            onAddCharacter={(playerId) => void addCharacter(playerId)}
+            onPeek={setPeekCharId}
+            onStatus={(c, status) => void setStatus(c, status)}
+            onDelete={(id, name) => void deleteCharacter(id, name)}
+            onSettle={(d) => void settle(d)}
+            onToggleLeft={(id, status) => void toggleLeft(id, status)}
+            onRemovePlayer={(id) => void removeFromRoster(id)}
           />
         )}
-      </header>
-      <CharacterRequestsBlock campaignId={campaignId} />
-      {roster.length === 0 ? (
-        <EmptyState
-          title="Команда ещё не собрана"
-          hint="Добавьте первого игрока — его персонажи появятся здесь же, в его деле."
-          action={<span className="muted" style={{ fontSize: "var(--fs-meta)" }}>«Добавить игрока» выше ↑</span>}
-        />
-      ) : (
-        <CampaignDossierFiles
-          roster={roster} characters={characters} sheets={sheets} spotlight={spotlight} debts={debts} currency={currency} hideFinance={hideFinance}
-          addingFor={addingFor} drafts={drafts}
-          onDraft={(playerId, name) => setDrafts((d) => ({ ...d, [playerId]: name }))}
-          onStartAdding={setAddingFor}
-          onCancelAdding={() => {
-            if (addingFor != null) setDrafts((d) => ({ ...d, [addingFor]: "" }));
-            setAddingFor(null);
-          }}
-          onAddCharacter={(playerId) => void addCharacter(playerId)}
-          onPeek={setPeekCharId}
-          onStatus={(c, status) => void setStatus(c, status)}
-          onDelete={(id, name) => void deleteCharacter(id, name)}
-          onSettle={(d) => void settle(d)}
-          onToggleLeft={(id, status) => void toggleLeft(id, status)}
-          onRemovePlayer={(id) => void removeFromRoster(id)}
-        />
-      )}
-      {characters.length > 0 && <CampaignSquadDates characters={characters} />}
+        footer={characters.length > 0 && <CampaignSquadDates characters={characters} />}
+      />
       {pcConfirmDialog}
       {pcAlertDialog}
       {pcPromptDialog}
@@ -1141,119 +1142,6 @@ function PlayersAndCharactersTab({
     </div>
   );
 }
-
-// Путевые заметки игроков глазами мастера (read-only, решение 2026-09-07):
-// как игроки понимают сюжет и что им важно. Без правок и удаления — дневник
-// остаётся инструментом игрока, мастер по нему готовится, а не пишет в него.
-function PlayerJournalsSection({ campaignId }: { campaignId: number }) {
-  type JournalRow = WorldExplorationEntry & { player_name?: string | null; character_name?: string | null };
-  const journals = useResource<JournalRow[]>(campaignPaths.playerJournals(campaignId));
-  const error = journals.error;
-  const rows = useMemo(() => journals.data ?? (error ? [] : null), [journals.data, error]);
-  const load = journals.reload;
-  const [query, setQuery] = useState("");
-  const [author, setAuthor] = useState("all");
-  // Авторы колонкой (макет Camp-Party-Journals): игрок, под ним персонаж, число записей.
-  const authors = useMemo(() => {
-    const map = new Map<string, { player: string; character: string; n: number }>();
-    for (const r of rows ?? []) {
-      const key = `${r.player_name ?? "—"} · ${r.character_name ?? "без персонажа"}`;
-      const a = map.get(key) ?? { player: r.player_name ?? "—", character: r.character_name ?? "без персонажа", n: 0 };
-      a.n += 1;
-      map.set(key, a);
-    }
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0], "ru"));
-  }, [rows]);
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (rows ?? [])
-      .filter((r) => (author === "all" ? true : `${r.player_name ?? "—"} · ${r.character_name ?? "без персонажа"}` === author))
-      .filter((r) => !q || r.name.toLowerCase().includes(q) || r.description.toLowerCase().includes(q))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at));
-  }, [rows, query, author]);
-  const head = (
-    <div className="d-head">
-      <div>
-        <h2>Путевые заметки игроков</h2>
-        <div className="d-head__sub">как игроки понимают сюжет</div>
-      </div>
-      <div className="d-head__acts">
-        <span className="campaign-readonly">только чтение</span>
-      </div>
-    </div>
-  );
-  if (rows === null) return <>{head}<p className="muted">Загрузка…</p></>;
-  if (error) {
-    return (
-      <>
-        {head}
-        <LoadErrorCard message={<>Заметки не загрузились: {error}</>} onRetry={load} />
-      </>
-    );
-  }
-  if (rows.length === 0) return <>{head}<p className="muted">Игроки пока ничего не записали.</p></>;
-  return (
-    <>
-      {head}
-      <div className="campaign-journals">
-        <aside className="campaign-col" aria-label="Авторы">
-          <h3 className="d-plate">Авторы</h3>
-          <button type="button" className={author === "all" ? "is-on" : ""} onClick={() => setAuthor("all")}>
-            <span>Все авторы</span>
-            <span className="campaign-col__n">{rows.length}</span>
-          </button>
-          {authors.map(([key, a]) => (
-            <button key={key} type="button" className={author === key ? "is-on" : ""} onClick={() => setAuthor(key)}>
-              <span>
-                {a.player}
-                <small>{a.character}</small>
-              </span>
-              <span className="campaign-col__n">{a.n}</span>
-            </button>
-          ))}
-        </aside>
-        <div>
-          <div className="d-gh">
-            <h3 className="d-plate">{author === "all" ? "Все заметки" : authors.find(([k]) => k === author)?.[1].player}</h3>
-            <span className="d-note">{visible.length} · новые сверху</span>
-            <label className="d-end d-field campaign-journals__search">
-              <NavIcon name="search" />
-              <input placeholder="Поиск" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Поиск по заметкам игроков" />
-            </label>
-          </div>
-          {visible.length === 0 ? (
-            <p className="muted">По этому запросу записей нет — снимите фильтр.</p>
-          ) : (
-            <ul className="campaign-journals__list">
-              {visible.map((r) => (
-                <li key={r.id}>
-                  <span className="campaign-journals__glyph">
-                    {r.kind && <TypeGlyph type={JOURNAL_GLYPH[r.kind]} />}
-                  </span>
-                  <div>
-                    <div className="d-mono">
-                      {formatDateKeyRu(r.created_at.slice(0, 10))} · {r.player_name ?? "—"} · {r.character_name ?? "без персонажа"}
-                    </div>
-                    {r.name && <b>{r.name}</b>}
-                    <p>{r.description}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-    </>
-  );
-}
-
-// Метка записи дневника → знак типа сущности (находка: раньше выводился сырой ключ).
-const JOURNAL_GLYPH: Record<WorldExplorationKind, string> = {
-  being: "being",
-  location: "location",
-  item: "artifact",
-  event: "setting_event",
-};
 
 function CampaignSquadDates({ characters }: { characters: Character[] }) {
   // Карточки персонажей — тот же ключ, что у профиля персонажа.
@@ -1581,6 +1469,8 @@ function PlayerOverviewTab({
 // реже нужное — свёртками внизу. «Препродакшен» уехал в паспорт, «Продакшен» —
 // в «Сейчас», «Изображения» — в щелчок по обложке, «Пост-продакшен» — в «Итоги».
 function OverviewTab({
+  onStory,
+  onParty,
   section,
   editTick,
   campaign,
@@ -1588,6 +1478,8 @@ function OverviewTab({
   settingsList,
   sessions,
 }: {
+  onStory: (section: string, id?: number) => void;
+  onParty: (hero?:number) => void;
   section: "overview" | "payment";
   /** Щелчок «Редактировать» в шапке: каждый новый номер открывает правку основного. */
   editTick: number;
@@ -1597,7 +1489,8 @@ function OverviewTab({
   sessions: SessionSummary[];
 }) {
   const campaignId = campaign.id;
-  const oneshot = campaign.type === "oneshot";
+  const [original, setOriginal] = useState<Answers>({});
+  const [params, setParams] = useState<Answers>({});
   const [editing, setEditing] = useState<"main" | "payment" | null>(null);
   const { save, saving } = useCampaignFieldsSave(campaignId);
   const run = useAction();
@@ -1616,6 +1509,7 @@ function OverviewTab({
     setting_id: c.setting_id ? String(c.setting_id) : "",
   });
   const [form, setForm] = useState(() => formFrom(campaign));
+  const [baseline,setBaseline] = useState(form);
   // Загрузка изображения: окно обрезки закрывается сразу, поэтому отказ виден
   // только плашкой.
   function upload(kind: "thumbnail", label: string, file: File) {
@@ -1629,6 +1523,9 @@ function OverviewTab({
   const thumbInput = useRef<HTMLInputElement>(null);
 
   function start(which: "main" | "payment") {
+    setBaseline(formFrom(campaign));
+    setOriginal(campaign.passport ?? {});
+    setParams(Object.fromEntries(passportParams.map(([key]) => [key, campaign.passport?.[key] ?? ""])));
     setForm(formFrom(campaign));
     setEditing(which);
   }
@@ -1641,14 +1538,16 @@ function OverviewTab({
     start("main");
   });
   async function submit() {
+    const update = changes(original, params);
     const patch =
       editing === "main"
         ? {
-            name: form.name,
-            type: form.type,
-            status: form.status,
-            system_id: form.system_id ? Number(form.system_id) : null,
-            setting_id: form.setting_id ? Number(form.setting_id) : null,
+            ...(Object.keys(update.passport).length ? {passport_patch:update.passport,before:update.before} : {}),
+            ...(form.name !== baseline.name ? {name: form.name} : {}),
+            ...(form.type !== baseline.type ? {type: form.type} : {}),
+            ...(form.status !== baseline.status ? {status: form.status} : {}),
+            ...(form.system_id !== baseline.system_id ? {system_id: form.system_id ? Number(form.system_id) : null} : {}),
+            ...(form.setting_id !== baseline.setting_id ? {setting_id: form.setting_id ? Number(form.setting_id) : null} : {}),
           }
         : {
             payment_type: form.payment_type,
@@ -1675,43 +1574,48 @@ function OverviewTab({
       ? `${campaign.session_rate ?? 0} ${campaign.currency} ${campaign.payment_frequency === "per_month" ? "в месяц" : "за игру"}`
       : (PAYMENT_TYPE_LABELS[campaign.payment_type] ?? campaign.payment_type).toLowerCase();
 
+  const genres = settingsList.find(s => String(s.id) === form.setting_id)?.genres ?? [];
+  const genreList = (params.genre ?? "").split(",").map(v => v.trim()).filter(Boolean);
+  const suggestions = [...new Set(genres.map(g => g.subgenre || g.genre))].filter(v => v && !genreList.includes(v));
   const mainForm = (
-    <div className="campaign-edit-form">
-      <label>
-        <span className="campaign-field-label">Название</span>
-        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-      </label>
-      <label>
-        <span className="campaign-field-label">Тип</span>
-        <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as CampaignType })}>
-          {CAMPAIGN_TYPE_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
-        </select>
-      </label>
-      <label>
-        <span className="campaign-field-label">Система</span>
-        <select value={form.system_id} onChange={(e) => setForm({ ...form, system_id: e.target.value })}>
-          <option value="">—</option>
-          {systems.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
-        </select>
-      </label>
-      <label>
-        <span className="campaign-field-label">Сеттинг</span>
-        <select value={form.setting_id} onChange={(e) => setForm({ ...form, setting_id: e.target.value })}>
-          <option value="">—</option>
-          {settingsList.map((s) => (<option key={s.id} value={s.id}>{s.name}</option>))}
-        </select>
-      </label>
-      <label>
-        <span className="campaign-field-label">Статус</span>
-        <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-          {CAMPAIGN_STATUS_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
-        </select>
-      </label>
-      <div className="campaign-actions">
-        <button onClick={() => setEditing(null)} disabled={saving}>Отмена</button>
-        <button className="primary" disabled={saving} onClick={() => void submit()}>{saving ? "Сохранение…" : "Сохранить"}</button>
+    <Modal wide className="wiki-dialog" ariaLabel="Параметры кампании" closeOnBackdropClick={false} onClose={() => { if (!saving) setEditing(null); }}>
+      <div className="wiki-form">
+        <h2>Параметры кампании</h2>
+        <div className="wiki-form-body">
+          <label>Название<input value={form.name} onChange={e => setForm({...form,name:e.target.value})} /></label>
+          <div className="wiki-row">
+            <label>Тип<select value={form.type} onChange={e => setForm({...form,type:e.target.value as CampaignType})}>
+              {CAMPAIGN_TYPE_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select></label>
+            <label>Статус<select value={form.status} onChange={e => setForm({...form,status:e.target.value})}>
+              {CAMPAIGN_STATUS_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </select></label>
+          </div>
+          <div className="wiki-row">
+            <label>Система<select value={form.system_id} onChange={e => setForm({...form,system_id:e.target.value})}>
+              <option value="">—</option>
+              {systems.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></label>
+            <label>Сеттинг<select value={form.setting_id} onChange={e => setForm({...form,setting_id:e.target.value})}>
+              <option value="">—</option>
+              {settingsList.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select></label>
+          </div>
+          <label>Жанры через запятую<textarea rows={1} value={params.genre} onChange={e => setParams({...params, genre:e.target.value})} /></label>
+          {!!suggestions.length && <div className="wiki-row">Из сеттинга {suggestions.map(v =>
+            <button key={v} className="d-btn d-btn--sm" onClick={() => setParams({...params,genre:[...genreList,v].join(", ")})}>+ {v}</button>)}</div>}
+          <div className="co-settings">
+            {passportParams.slice(1).map(([k,label]) => <label key={k}>{label}
+              <textarea rows={params[k]?.includes("\n") ? 3 : 1} value={params[k]} onChange={e => setParams({...params,[k]:e.target.value})} />
+            </label>)}
+          </div>
+        </div>
+        <div className="wiki-actions">
+          <button className="d-btn" onClick={() => setEditing(null)} disabled={saving}>Отмена</button>
+          <button className="d-btn d-btn--primary" disabled={saving || !form.name.trim()} onClick={() => void submit()}>{saving ? "Сохранение…" : "Сохранить"}</button>
+        </div>
       </div>
-    </div>
+    </Modal>
   );
 
   const paymentForm = (
@@ -1757,7 +1661,7 @@ function OverviewTab({
     </div>
   );
 
-  // «Ещё → Оплата» (макет Camp-More): голова с итогом словами, слева
+  // «Оплата» (макет Camp-More): голова с итогом словами, слева
   // условия и «Сверх сессий», справа должники и полученное.
   if (section === "payment") return (
     <section className="campaign-pay">
@@ -1823,10 +1727,9 @@ function OverviewTab({
     </section>
   );
 
+  const book = <ProfileBook campaign={campaign} first={!lastSession} />;
+  const progress = <CampaignProgress campaign={campaign} next={nextSession} last={lastSession} onStory={onStory} onParty={onParty} />;
   return (
-    // Макет «Д» (docs/design-system.md §6.8): обложка — справа от названия
-    // (в paper.css сетка листа ставит её во вторую колонку героя), ниже две
-    // колонки: главный блок и паспорт слева, итог, должники, группы справа.
     <div className="dossier campaign-overview">
       {/* Обложка меняется щелчком по изображению. */}
       <figure className="campaign-overview__cover">
@@ -1837,15 +1740,15 @@ function OverviewTab({
       </figure>
       <input ref={thumbInput} hidden type="file" accept={IMAGE_ACCEPT} onChange={(e) => thumbCrop.onSelect(e.target.files?.[0] ?? null)} />
       {thumbCrop.modal}
-      {editing === "main" && <div className="campaign-overview__form">{mainForm}</div>}
+      {editing === "main" && mainForm}
       <div className="campaign-overview__cols">
       <div className="campaign-overview__col">
-        <NextSessionPrep next={nextSession} oneshot={oneshot} />
-        <CampaignPassport campaign={campaign} />
+        {lastSession ? progress : book}
         <OldNotesFold campaignId={campaignId} settingId={campaign.setting_id} />
       </div>
       <div className="campaign-overview__col">
-        <LastSessionResult last={lastSession} />
+        {lastSession ? book : progress}
+        <Invitation campaign={campaign} />
         {!hideFinance && <CampaignDebtors campaignId={campaignId} currency={campaign.currency} />}
         {allGroups.length > 0 && (
           <section className="campaign-overview__groups-block d-block" aria-label="Группы">
@@ -1939,62 +1842,7 @@ function useCampaignGroups(campaignId: number) {
 
 const NO_GROUPS: CampaignGroup[] = [];
 
-/** Сдвиг id событий сеттинга в хронике кампании — см. calendarEvents. */
-const NO_WORKBOOKS: InstanceSummary[] = [];
 const NO_CHARACTERS: Character[] = [];
-
-/** Список тетрадей строками: название и заполненность. */
-function WorkbookRows({ books }: { books: InstanceSummary[] }) {
-  return (
-    <ul className="paper-rows">
-      {books.map((w) => (
-        <li key={w.id}>
-          <Link className="paper-rows__main" to={`/workbooks/${w.id}`}>
-            {w.title} →
-          </Link>
-          <span className="paper-rows__sub">
-            {w.template_title}
-            {w.progress ? ` · заполнено ${w.progress.filled} из ${w.progress.total}` : ""}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/**
- * «Тетрадь» ваншота (спека workbook-rework, Q19) — тетрадь его приключения:
- * первое не служебное приключение кампании. Заведённая раньше тетрадь
- * кампании остаётся строкой ниже и открывается.
- */
-function OneshotWorkbook({ campaignId, campaignBooks }: { campaignId: number; campaignBooks: InstanceSummary[] }) {
-  // «Сцены вне приключения» — служебная корзина, не приключение ваншота.
-  const arcs = useResource<StoryArc[]>(campaignPaths.adventures(campaignId)).data;
-  const arc = arcs?.find((a) => !a.is_default);
-  const books = useResource<InstanceSummary[]>(arc ? `/workbooks/instances?project_type=adventure&project_id=${arc.id}` : null).data;
-  if (!arcs) return <p className="muted">Открываем приключение…</p>;
-  return (
-    <>
-      {!arc ? (
-        <EmptyState title="У ваншота пока нет приключения" hint="Тетрадь ваншота — тетрадь его приключения. Добавьте приключение на вкладке «Сюжет»." />
-      ) : !books ? (
-        <p className="muted">Открываем тетрадь…</p>
-      ) : books.length === 0 ? (
-        <ProjectWorkbooks type="adventure" id={arc.id} inline />
-      ) : books.length === 1 ? (
-        <EmbeddedWorkbook id={books[0].id} />
-      ) : (
-        <WorkbookRows books={books} />
-      )}
-      {campaignBooks.length > 0 && (
-        <section>
-          <h3 className="paper-group__head">Тетрадь кампании</h3>
-          <WorkbookRows books={campaignBooks} />
-        </section>
-      )}
-    </>
-  );
-}
 
 /**
  * «+ Приключение» в колонке «Сюжета»: приключения сеттинга, ещё не взятые в

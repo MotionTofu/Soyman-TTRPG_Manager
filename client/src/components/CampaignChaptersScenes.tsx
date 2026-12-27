@@ -1,3 +1,4 @@
+import { currentAdventureId } from "./campaign/overview";
 import { memo, useCallback, useEffect, useMemo, useState, type MouseEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
@@ -569,27 +570,6 @@ function countByStatus(scenes: StoryScene[]) {
     else pending++;
   }
   return { done, skipped, pending };
-}
-
-/**
- * Текущее приключение кампании (гриллинг «Сюжета» 2026-10-23, Q7): где лежит
- * сцена ближайшей ещё не сыгранной сессии, иначе — сцена последней сыгранной.
- * Прошедшие даты плана не в счёт: несыгранное само переезжает в новую сессию,
- * а в старой остаётся след.
- */
-function currentAdventureId(tree: CampaignAdventureTree[]): number | null {
-  const today = new Date().toLocaleDateString("sv");
-  let next: { date: string; adv: number } | null = null;
-  let last: { date: string; adv: number } | null = null;
-  for (const adv of tree) {
-    for (const s of [...adv.scenes, ...adv.chapters.flatMap((c) => c.scenes)]) {
-      for (const x of s.sessions) {
-        if (!x.played && x.date >= today && (!next || x.date < next.date)) next = { date: x.date, adv: adv.id };
-        if (x.played && (!last || x.date > last.date)) last = { date: x.date, adv: adv.id };
-      }
-    }
-  }
-  return (next ?? last)?.adv ?? null;
 }
 
 export const SceneList = memo(function SceneList({

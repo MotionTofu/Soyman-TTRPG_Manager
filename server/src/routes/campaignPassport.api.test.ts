@@ -36,6 +36,33 @@ describe("паспорт кампании", () => {
     await request(app).put(`/api/campaigns/${campaignId}/passport`).send({ passport: { premise: "Город сокровищ", stakes: "Ренна ищет брата" } });
   });
 
+  it("не затирает старые ответы и проверяет закрепления и одновременную правку", async () => {
+    const sid = db.prepare("INSERT INTO settings (name,folder_path) VALUES ('Основа','Основа')").run().lastInsertRowid;
+    const entry = db.prepare("INSERT INTO setting_entries (setting_id,category,title) VALUES (?, 'article','Ведомость')").run(sid).lastInsertRowid;
+    const other = db.prepare("INSERT INTO settings (name,folder_path) VALUES ('Другая','Другая')").run().lastInsertRowid;
+    const old = { experience: "  Тревога  ", tension: "а".repeat(22000), unknown: { v: 42 }, promise: "Было" };
+    const id = db.prepare("INSERT INTO campaigns (name, setting_id, passport) VALUES ('Игра',?,?)").run(sid, JSON.stringify(old)).lastInsertRowid;
+    const path = `/api/campaigns/${id}`;
+    const materials = [`entry:${entry}`];
+    const raw = () => JSON.parse(db.prepare("SELECT passport FROM campaigns WHERE id=?").pluck().get(id) as string);
+    expect((await request(app).get(path + "/passport/materials")).body).toEqual([{ref: materials[0],name:"Ведомость"}]);
+    await request(app).put(path + "/passport").send({ passport: { materials, intro: "Письмо", first_prep: "До первой игры" } }).expect(200);
+    await request(app).put(path).send({ passport_patch: { regularity: "По субботам" } }).expect(200);
+    expect(raw()).toEqual({ ...old, materials, intro: "Письмо", first_prep: "До первой игры", regularity: "По субботам" });
+    await request(app).put(path + "/passport").send({ passport: { promise: "Новое" }, before: { promise: "Иное" } }).expect(409);
+    expect(raw().promise).toBe("Было");
+    await request(app).put(path + "/passport").send({ passport: { promise: "" } }).expect(200);
+    expect(raw().promise).toBeUndefined();
+    await request(app).put(path).send({ setting_id: other }).expect(200);
+    expect((await request(app).get(path)).body.passport_materials).toEqual([]);
+    await request(app).put(path + "/passport").send({ passport: { materials } }).expect(409);
+    await request(app).put(path).send({ setting_id: sid }).expect(200);
+    expect((await request(app).get(path)).body.passport_materials).toHaveLength(1);
+    db.prepare("UPDATE campaigns SET passport='{' WHERE id=?").run(id);
+    await request(app).put(path + "/passport").send({ passport: { intro: "Другое" } }).expect(409);
+    expect(db.prepare("SELECT passport FROM campaigns WHERE id=?").pluck().get(id)).toBe("{");
+  });
+
   it("«Препродакшен» переезжает: дописывается ниже, длинное не режется, повтор не дублирует", () => {
     const long = "нить ".repeat(1000).trim();
     db.prepare(

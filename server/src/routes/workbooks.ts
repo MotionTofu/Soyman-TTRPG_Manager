@@ -1,5 +1,6 @@
 import {Router} from "express";
 import {registerPracticalTemplate} from "../db/workbooks";
+import {workshopTemplate,isWorkshopTemplate} from "../services/campaignWorkshop";
 import {developmentTemplate,isDevelopmentTemplate} from "../services/settingDevelopment";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
@@ -45,28 +46,36 @@ function insertInstance(author:number,templateId:number,title:string,answers:Wor
  return id;})();}
 // Создание вместе с первым ответом. Два открытых окна не должны создать
 // разные тетради или записать новые ответы поверх существующих.
-workbooksRouter.post("/projects/setting/:projectId/development",(req:AuthedRequest,res)=>{
+for(const type of ["setting","campaign"] as const){
+ const workshop=type==="campaign";
+ const template=workshop?workshopTemplate:developmentTemplate;
+ const matches=workshop?isWorkshopTemplate:isDevelopmentTemplate;
+ const path=workshop?"/projects/campaign/:projectId/workshop":"/projects/setting/:projectId/development";
+ workbooksRouter.post(path,(req:AuthedRequest,res)=>{
  const id=Number(req.params.projectId),author=req.user!.id;
  if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Неизвестный проект"});
- const project=db.prepare("SELECT name FROM settings WHERE id=? AND archived_at IS NULL").get(id) as {name:string}|undefined;
- if(!project)return res.status(404).json({error:"Сеттинг не найден"});
+ const project=db.prepare(workshop
+  ?"SELECT name FROM campaigns WHERE id=? AND archived_at IS NULL AND role='gm'"
+  :"SELECT name FROM settings WHERE id=? AND archived_at IS NULL").get(id) as {name:string}|undefined;
+ if(!project)return res.status(404).json({error:workshop?"Кампания не найдена":"Сеттинг не найден"});
  const answers:unknown=req.body?.answers;
- try{validateWorkbookAnswers(developmentTemplate,answers);}catch(e){return res.status(400).json({error:(e as Error).message});}
- if(!developmentTemplate.sheets.some(s=>{
+ try{validateWorkbookAnswers(template,answers);}catch(e){return res.status(400).json({error:(e as Error).message});}
+ if(!template.sheets.some(s=>{
   const value=answers[s.key]?.[s.fields[0].key];
   return Array.isArray(value)?value.some(row=>Object.entries(row).some(([k,v])=>k!=="_id"&&typeof v==="string"&&v.trim())):typeof value==="string"&&value.trim();
  }))return res.status(400).json({error:"Сначала добавьте материал"});
  const created=db.transaction(()=>{
-  const linked=db.prepare("SELECT template_id FROM workbook_instances WHERE project_type=? AND project_id=? AND author_user_id=? AND archived_at IS NULL").all("setting",id,author) as {template_id:number}[];
-  if(linked.some(r=>isDevelopmentTemplate(definition(r.template_id))))return null;
-  const templateId=registerPracticalTemplate(db,developmentTemplate);
-  const title="Разработка · "+project.name;
-  return insertInstance(author,templateId,title.slice(0,500),answers,undefined,"setting",id);
+  const linked=db.prepare("SELECT template_id FROM workbook_instances WHERE project_type=? AND project_id=? AND author_user_id=? AND archived_at IS NULL").all(type,id,author) as {template_id:number}[];
+  if(linked.some(r=>matches(definition(r.template_id))))return null;
+  const templateId=registerPracticalTemplate(db,template);
+  const title=(workshop?"Мастерская · ":"Разработка · ")+project.name;
+  return insertInstance(author,templateId,title.slice(0,500),answers,undefined,type,id);
  })();
  if(!created)return res.status(409).json({error:"Тетрадь уже создана в другом окне. Откройте её заново."});
  req.params.id=String(created);
  res.status(201).json(present(instance(req)!));
 });
+}
 
 workbooksRouter.get('/templates',(_req,res)=>res.json(db.prepare('SELECT id,template_key,version,title,archived_at FROM workbook_templates ORDER BY title,version DESC').all()));
 workbooksRouter.get('/templates/:id',(req,res)=>{const t=definition(Number(req.params.id));return t?res.json(t):res.status(404).json({error:'Шаблон не найден'});});
@@ -86,6 +95,7 @@ workbooksRouter.get('/instances',(req:AuthedRequest,res)=>{
  if(req.query.project_type)rows=rows.filter(row=>row.project_type===req.query.project_type&&row.project_id===Number(req.query.project_id));
  res.json(rows.map(row=>{const {answers_json,...summary}=row,t=definition(row.template_id);const details=req.query.project_type?{
    ...(req.query.project_type==='setting'?{development:isDevelopmentTemplate(t)}:{}),
+   ...(req.query.project_type==='campaign'?{workshop:isWorkshopTemplate(t)}:{}),
    sheetLinks:t?.sheets.map(({key,title})=>({key,title})),
   }:{};
   return {...summary,...details,template_title:t?.title,template_version:t?.version,sheets:t?.sheets.length??0,progress:t?workbookProgress(t,JSON.parse(answers_json)):{total:0,filled:0}};}));

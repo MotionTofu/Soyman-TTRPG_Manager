@@ -49,6 +49,7 @@ function Seg<T extends string>({ label, value, options, labels, onChange }: { la
 }
 
 type Props = {
+  worldName?: string;
   campaignId: number;
   /** Сеттинг кампании — для упоминаний в тексте. */
   settingId: number | null;
@@ -74,7 +75,10 @@ export function RecordFormModal(props: Props) {
   const { campaignId, settingId, onClose, record, replace } = props;
   const ownerType = record ? record.owner_type : props.ownerType;
   const ownerId = record ? record.owner_id : props.ownerId;
-  const aspects = RECORD_ASPECTS[ownerType];
+  const address = record?.aspect ?? props.aspect ?? "";
+  const aspects = ownerType === "campaign" && address.startsWith("world:")
+    ? [{ key: address, label: props.worldName || record?.owner_name || "Объект кампании" }]
+    : RECORD_ASPECTS[ownerType];
   const sessions = useResource<SessionSummary[]>(campaignPaths.sessions(campaignId)).data ?? NO_SESSIONS;
   const run = useAction();
 
@@ -135,11 +139,11 @@ export function RecordFormModal(props: Props) {
           if (text.trim() && !saving) void save();
         }}
       >
-        <h2>{title}</h2>
+        <h2>{title}{props.worldName && " · " + props.worldName}</h2>
         {replace && <p className="muted">Прежняя запись останется в «Истории замен».</p>}
         <label className="stack">
           <span className="paper-label">Графа</span>
-          <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={replace}>
+          <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={replace || address.startsWith("world:")}>
             {aspects.map((a) => (
               <option key={a.key} value={a.key}>
                 {a.label}

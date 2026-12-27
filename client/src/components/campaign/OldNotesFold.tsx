@@ -13,10 +13,10 @@ import { WORKBOOK_AFFECTS, type InstanceSummary } from "../workbooks/model";
 // свёртка пропадает.
 export function OldNotesFold({ campaignId, settingId }: { campaignId: number; settingId: number | null }) {
   const notes = useResource<CampaignEntry[]>(campaignPaths.entries(campaignId, "gm_notes")).data;
-  const workbooks = useResource<InstanceSummary[]>(`/workbooks/instances?project_type=campaign&project_id=${campaignId}`).data;
+  const workbooks = useResource<(InstanceSummary & {workshop?:boolean})[]>(`/workbooks/instances?project_type=campaign&project_id=${campaignId}`).data;
   const [moving, setMoving] = useState(false);
   if (!notes || notes.length === 0) return null;
-  const live = (workbooks ?? []).filter((w) => !w.archived_at);
+  const live = (workbooks ?? []).filter((w) => !w.archived_at && !w.workshop);
   return (
     <details className="paper-fold">
       <summary>

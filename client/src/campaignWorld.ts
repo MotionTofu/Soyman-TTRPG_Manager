@@ -12,6 +12,7 @@ export interface WorldEntity {
   entity_id: number;
   name: string;
   category: string | null;
+  description?: string;
   manual: boolean;
   can_remove: boolean;
   records: number;
@@ -51,12 +52,12 @@ export function useSetCampaignEntityState(campaignId: number) {
   const run = useAction();
   const touched = useAfterWrite();
   const { offerUndo } = useUndoDelete();
-  return async (entity: WorldEntity, state: CampaignEntityState) => {
+  return async (entity: WorldEntity, state: CampaignEntityState, details?: { session_id: number | null; note: string }) => {
     if (entity.state === state) return;
     const affects = recordAffects(campaignId, entity.entity_type, entity.entity_id);
     const path = `${campaignPaths.world(campaignId)}/${entity.entity_type}/${entity.entity_id}/state`;
-    const result = await run(labelled("Состояние в кампании", () => write.put<StateChange>(path, { state })), { affects, retry: false });
-    if (!result || result.record_id == null) return;
+    const result = await run(labelled("Состояние в кампании", () => write.put<StateChange>(path, { state, ...(details && { ...details, before: entity.state }) })), { affects, retry: false });
+    if (!result || result.record_id == null) return false;
     offerUndo({
       entityName: entity.name,
       message: `${entity.name}: ${campaignEntityStateLabel(entity.entity_type, state)}`,
@@ -65,5 +66,6 @@ export function useSetCampaignEntityState(campaignId: number) {
         touched(affects);
       },
     });
+    return true;
   };
 }

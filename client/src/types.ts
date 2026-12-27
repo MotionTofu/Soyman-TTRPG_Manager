@@ -418,7 +418,10 @@ export interface RosterPlayer extends Player {
   last_session_attended?: number | null;
 }
 
+export interface CampaignMaterial { ref: string; name: string }
+
 export interface CampaignDetail extends Campaign {
+  passport_materials?: CampaignMaterial[];
   /** Паспорт кампании (спека campaign-paper, Q16) — ключи CAMPAIGN_PASSPORT_FIELDS. */
   passport?: Record<string, string>;
   roster: RosterPlayer[];
@@ -1468,7 +1471,7 @@ export interface StoryMilestone {
   title: string;
   description: string;
   position: number;
-  state?: { achieved: number; note: string } | null;
+  state?: { achieved: number; note: string; marked_session_id?: number|null } | null;
 }
 
 export interface StorySecret {
@@ -1483,7 +1486,7 @@ export interface StorySecret {
   /** Достоверность (словарь граф §1): известно · слух · спорно; пусто — не указана. */
   certainty?: "" | "known" | "rumor" | "disputed" | "reported";
   position: number;
-  state?: { revealed: number; note: string } | null;
+  state?: { revealed: number; note: string; revealed_session_id?: number|null } | null;
 }
 
 export interface CastMember {

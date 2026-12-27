@@ -7,7 +7,7 @@ import fs from "fs";
 import path from "path";
 import os from "os";
 import { db } from "../db/db";
-import {ensureProjectWorkbook,placeProjectWorkbooks} from "../services/projectWorkbooks";
+import {placeProjectWorkbooks} from "../services/projectWorkbooks";
 import type {AuthedRequest} from "../services/auth";
 import { eventSessions, withEventParticipants, withEventSessions } from "../services/chronicle";
 import { SESSION_NUMBER_SQL } from "../services/sessionNumber";
@@ -31,11 +31,14 @@ import { FOLDER_MISSING_ERROR, folderMissing, repairCampaignFolder } from "../se
 import { campaignEarnings } from "../services/finance";
 import { requireAuth } from "../services/auth";
 import { broadcastCharacterUpdate, broadcastToCampaign } from "../services/realtime";
-import { parseCampaignPassport, serializeCampaignPassport } from "../services/settingWorld";
+import { parseCampaignPassport } from "../services/settingWorld";
+import { campaignMaterials, mergeCampaignPassport, passportMaterials } from "../services/campaignPassport";
 import { parseDueSession, withDue } from "../services/reminderDue";
 import { campaignSpotlight } from "../services/battles";
 
+import { partyRouter } from "./campaignParty";
 export const campaignsRouter = Router();
+campaignsRouter.use(partyRouter);
 const ALLOWED_IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".gif", ".webp", ".avif"]);
 const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/gif", "image/webp", "image/avif"]);
 const upload = multer({
@@ -122,7 +125,7 @@ campaignsRouter.get("/:id", (req, res) => {
        LEFT JOIN settings st ON st.id = c.setting_id
        WHERE c.id = ?`
     )
-    .get(req.params.id) as { background_image_path: string | null; folder_path: string | null } | undefined;
+    .get(req.params.id) as { background_image_path: string | null; folder_path: string | null; passport: string; setting_id: number | null } | undefined;
   if (!row) return res.status(404).json({ error: "not found" });
   const roster = db
     .prepare(
@@ -144,7 +147,8 @@ campaignsRouter.get("/:id", (req, res) => {
   const finance = campaignEarnings(Number(req.params.id));
   res.json({
     ...withFolderState(withBgUrl(row)),
-    passport: parseCampaignPassport((row as { passport?: unknown }).passport),
+    passport: parseCampaignPassport(row.passport),
+    passport_materials: passportMaterials(row),
     roster: roster.map(withBgUrl),
     finance,
   });
@@ -210,13 +214,19 @@ campaignsRouter.delete("/extra-payments/:paymentId", (req, res) => {
   res.json({ ok: true });
 });
 
-// Паспорт кампании (спека campaign-paper, Q7/Q16): закрытый набор ключей,
-// приходит целиком — пустые поля отбрасываются.
+campaignsRouter.get("/:id/passport/materials", (req, res) => {
+  const row = db.prepare("SELECT setting_id FROM campaigns WHERE id = ?").get(req.params.id) as { setting_id: number | null } | undefined;
+  if (!row) return res.status(404).json({ error: "not found" });
+  res.json(campaignMaterials(row.setting_id));
+});
+
 campaignsRouter.put("/:id/passport", (req, res) => {
-  if (!db.prepare("SELECT 1 FROM campaigns WHERE id = ?").get(req.params.id)) return res.status(404).json({ error: "not found" });
-  const passport = serializeCampaignPassport((req.body as { passport?: unknown })?.passport);
-  db.prepare("UPDATE campaigns SET passport = ? WHERE id = ?").run(passport, req.params.id);
-  res.json({ passport: parseCampaignPassport(passport) });
+  const row = db.prepare("SELECT passport, setting_id FROM campaigns WHERE id = ?").get(req.params.id) as { passport: string; setting_id: number | null } | undefined;
+  if (!row) return res.status(404).json({ error: "not found" });
+  const result = mergeCampaignPassport(row, req.body?.passport, req.body?.before);
+  if (!result.json) return res.status(409).json({ error: result.error });
+  db.prepare("UPDATE campaigns SET passport = ? WHERE id = ?").run(result.json, req.params.id);
+  res.json({ passport: parseCampaignPassport(result.json), passport_materials: passportMaterials({ ...row, passport: result.json }) });
 });
 
 campaignsRouter.post("/:id/background", upload.single("file"), async (req, res) => {
@@ -331,9 +341,6 @@ campaignsRouter.post("/", (req, res) => {
       currency ?? "RUB",
       folder
     );
-  const author=(req as AuthedRequest).user;
-  // У ваншота тетрадь — его приключения (спека workbook-rework, Q19), тетрадь кампании не заводится.
-  if(author?.role==="gm"&&type!=="oneshot")ensureProjectWorkbook(db,author.id,"campaign",Number(created.lastInsertRowid));
   return created;})();
   res.status(201).json(db.prepare("SELECT * FROM campaigns WHERE id = ?").get(info.lastInsertRowid));
 });
@@ -342,7 +349,7 @@ campaignsRouter.put("/:id", (req, res) => {
   const existing = db
     .prepare("SELECT * FROM campaigns WHERE id = ?")
     .get(req.params.id) as
-    | { folder_path: string; name: string; currency: string | null }
+    | { folder_path: string; name: string; currency: string | null; passport: string; setting_id: number | null }
     | undefined;
   if (!existing) return res.status(404).json({ error: "not found" });
   const {
@@ -387,6 +394,8 @@ campaignsRouter.put("/:id", (req, res) => {
     });
   }
   if (active(Number(req.params.id)) && role==="player") return res.status(409).json({error:"Кампания содержит журнал мастера"});
+  const edited = req.body.passport_patch === undefined ? null : mergeCampaignPassport(existing, req.body.passport_patch, req.body.before);
+  if (edited && !edited.json) return res.status(409).json({error: edited.error});
   let folderPath = existing.folder_path;
   if (name && name !== existing.name) {
     // Папка пропала: молча завести новую нельзя — если её просто перенесли,
@@ -402,6 +411,7 @@ campaignsRouter.put("/:id", (req, res) => {
     if (key in body) { sets.push(`${col} = ?`); vals.push(body[key] as unknown); }
   }
   // name/role/type/status/payment_* — тоже через presence, чтобы не затирать, но и дать шанс очистить группу тем
+  if (edited) { sets.push("passport = ?"); vals.push(edited.json); }
   setIfPresent("name", "name");
   setIfPresent("role", "role");
   setIfPresent("system_id", "system_id");
@@ -627,7 +637,7 @@ campaignsRouter.get("/:id/player-journals", (req, res) => {
   const rows = db
     .prepare(
       `SELECT e.id, e.campaign_id, e.player_id, e.character_id, e.kind, e.name,
-              e.description, e.created_at,
+              e.description, e.created_at, e.session_id,
               p.name as player_name, c.character_name as character_name
        FROM world_exploration_entries e
        LEFT JOIN players p ON p.id = e.player_id
