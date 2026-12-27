@@ -1,10 +1,10 @@
-import { EmbeddedWorkbook } from "./WorkbookPage";
+import { SettingDevelopment } from "../components/setting/SettingDevelopment";
 import type { LibraryCatalog } from "../components/mastering/libraryTypes";
 import type { SoundSetSummary } from "../sound/types";
 import { DSeg } from "../components/DSeg";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { dataKeys, type Affect } from "../data/entities";
 import { useAction, useAfterWrite, useEntity, useResource, useSaveEntity, write } from "../data/hooks";
@@ -56,7 +56,7 @@ import { CampaignWizard } from "../components/CampaignWizard";
 import { EntityTabWorkspace } from "../components/EntityTabWorkspace";
 import { PopulationTab } from "../components/PopulationTab";
 import { SettingOverview, type SettingCounts } from "../components/setting/SettingOverview";
-import { SettingWorldTab } from "../components/setting/SettingWorldTab";
+import { SettingEncyclopedia } from "../components/setting/SettingEncyclopedia";
 import { SettingGalleryTab } from "../components/setting/SettingGalleryTab";
 import { SettingLibraryTab } from "../components/setting/SettingLibraryTab";
 import { SettingAudioTab } from "../components/setting/SettingAudioTab";
@@ -66,9 +66,9 @@ import { ChronicleMonthStrip } from "../components/chronicle/ChronicleMonthStrip
 import { seasonAt, timeTone, type TimeTone } from "../components/chronicle/time";
 import { importSettingFile } from "../components/setting/importSetting";
 import { plural } from "../sceneKinds";
-import type { InstanceSummary } from "../components/workbooks/model";
 import "./setting-profile.css";
 import "./setting-d.css";
+import "./setting-encyclopedia.css";
 
 import type { System } from "../types";
 import type {
@@ -83,7 +83,7 @@ import type {
   SettingGroup,
 } from "../types";
 
-// Порядок вкладок профиля сеттинга, в том числе в меню «Ещё».
+// Порядок вкладок профиля сеттинга.
 const TABS = [
   "Обзор",
   "Мир",
@@ -92,15 +92,15 @@ const TABS = [
   "Хроника",
   "Приключения",
   "Галерея",
-  "Тетрадь",
+  "Разработка",
   "Сокровищница",
   "Граф связей",
   "Библиотека",
   "Аудиотека",
 ] as const;
 type Tab = (typeof TABS)[number];
-const CORE_TABS: readonly Tab[] = ["Обзор", "Мир", "География", "Население"];
 const TAB_ALIASES: Readonly<Record<string, string>> = {
+  Тетрадь: "Разработка",
   "Хроника мира": "Хроника",
   Ресурсы: "Галерея",
   Заметки: "Мир",
@@ -116,7 +116,6 @@ const NO_TIMELINES: SettingCalendarTimeline[] = [];
 const NO_CAMPAIGNS: Campaign[] = [];
 const NO_GROUPS: SettingGroup[] = [];
 const NO_ARTIFACTS: Artifact[] = [];
-const NO_WORKBOOKS: InstanceSummary[] = [];
 
 export function SettingDetailPage() {
   const { id } = useParams();
@@ -132,7 +131,15 @@ export function SettingDetailPage() {
   // Фон и тамбнейл живут в карточке «Изображения сеттинга» внизу «Обзора» и
   // заливаются сразу по выбору файла — не откладываются до «Сохранить» рядом с
   // именем, как было раньше.
-  const [tab, selectTab] = useTabState(TABS, "Обзор", TAB_ALIASES);
+  const [tab] = useTabState(TABS, "Обзор", TAB_ALIASES);
+  const [params, setParams] = useSearchParams();
+  function selectTab(next: Tab, entry?: number | "notes") {
+    const url = new URLSearchParams(params);
+    url.set("tab", next);
+    if (entry) url.set("entry", String(entry));
+    else url.delete("entry");
+    setParams(url);
+  }
   const [showExport, setShowExport] = useState(false);
   // Редкие действия «Обзора» переехали под «…» (Q2): окна по пунктам меню.
   const [dialog, setDialog] = useState<"name" | "groups" | "links" | null>(null);
@@ -143,7 +150,6 @@ export function SettingDetailPage() {
   // а хроника — персонажей кампаний.
   const onChronicle = tab === "Хроника";
   const counts = useResource<SettingCounts>(`/settings/${settingId}/counts`).data ?? null;
-  const workbooks = useResource<InstanceSummary[]>(`/workbooks/instances?project_type=setting&project_id=${settingId}`).data ?? NO_WORKBOOKS;
   const treasuryCount = useResource<Artifact[]>(tab === "Сокровищница" ? settingPaths.inSetting("artifact", settingId) : null).data?.length;
   const libraryCount = useResource<LibraryCatalog>(tab === "Библиотека" ? `/book-library/books?setting=${settingId}&include_unplaced=1&limit=200` : null).data?.books.filter((b) => b.source_type !== "workbook").length;
   const audioCount = useResource<SoundSetSummary[]>(tab === "Аудиотека" ? "/sound-sets" : null).data?.filter((s) => s.setting_id === settingId).length;
@@ -593,18 +599,11 @@ export function SettingDetailPage() {
     Население: counts ? counts.beings + counts.communities : 0,
     Хроника: counts?.events,
     Приключения: counts?.adventures,
-    Тетрадь: workbooks.length,
+    Сокровищница: treasuryCount,
+    Библиотека: libraryCount,
+    Аудиотека: audioCount,
+    "Граф связей": graphCount,
   };
-  const hasWorkbook = workbooks.length > 0;
-  const tabsWithContent: Partial<Record<Tab, boolean>> = {
-    Хроника: counts?.hasChronicle,
-    Приключения: counts?.hasAdventures,
-    Галерея: counts?.hasGallery,
-    Тетрадь: hasWorkbook,
-  };
-  const available = TABS.filter((t) => t !== "Тетрадь" || hasWorkbook);
-  const shownTabs = available.filter((t) => CORE_TABS.includes(t) || tabsWithContent[t]);
-  const hiddenTabs = available.filter((t) => !shownTabs.includes(t));
 
   return (
     <EntityPage
@@ -641,10 +640,7 @@ export function SettingDetailPage() {
         { label: "Импорт", onClick: () => importInputRef.current?.click() },
         { label: "Архивировать", danger: true, onClick: archiveSetting },
       ]}
-      tabs={shownTabs.map((t) => ({ id: t, count: tabCounts[t] || undefined }))}
-      hiddenTabs={hiddenTabs}
-      promoteHiddenTab
-      hiddenTabCounts={{ Сокровищница: treasuryCount, Библиотека: libraryCount, Аудиотека: audioCount, "Граф связей": graphCount }}
+      tabs={TABS.map((t) => ({ id: t, count: tabCounts[t] || undefined }))}
       tab={tab}
       onTab={(t) => selectTab(t as Tab)}
       overlays={
@@ -743,7 +739,8 @@ export function SettingDetailPage() {
           savePatch={save}
           onNewCampaign={openCampaignWizard}
           onGenres={() => setGenrePickerOpen(true)}
-          onWorld={() => selectTab("Мир")}
+          onSection={selectTab}
+          onWorld={(entry) => selectTab("Мир", entry)}
           onGallery={() => selectTab("Галерея")}
         />
       )}
@@ -756,7 +753,7 @@ export function SettingDetailPage() {
           onCreated={() => setCampaignWizardOpen(false)}
         />
       )}
-      {tab === "Мир" && <SettingWorldTab key={settingId} settingId={settingId} />}
+      {tab === "Мир" && <SettingEncyclopedia key={settingId} setting={setting} initial={params.get("entry")} />}
       {tab === "География" && <GeographyTab settingId={settingId} />}
       {tab === "Население" && <PopulationTab settingId={settingId} />}
       {tab === "Приключения" && (
@@ -1027,23 +1024,8 @@ export function SettingDetailPage() {
       {tab === "Галерея" && <SettingGalleryTab setting={setting} />}
       {tab === "Библиотека" && <SettingLibraryTab settingId={settingId} />}
       {tab === "Аудиотека" && <SettingAudioTab settingId={settingId} />}
-      {tab === "Тетрадь" && (
-        // Одна тетрадь — разворотом в профиле, несколько — выбором, как у кампании.
-        <section className="paper-groups" aria-label="Тетрадь сеттинга">
-          <div className="setting-workbooks">
-            {workbooks.length === 1 ? <EmbeddedWorkbook id={workbooks[0].id} /> : workbooks.map((w) => (
-              <div className="setting-workbooks__row" key={w.id}>
-                <Link className="paper-rows__main" to={`/workbooks/${w.id}`}>
-                  {w.title} →
-                </Link>
-                <span className="paper-rows__sub">
-                  {w.template_title}
-                  {w.progress ? ` · заполнено ${w.progress.filled} из ${w.progress.total}` : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        </section>
+      {tab === "Разработка" && (
+        <SettingDevelopment key={settingId} setting={setting} onWorld={entry => selectTab("Мир", entry)} />
       )}
 
       {calendarMenu && (

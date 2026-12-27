@@ -25,19 +25,19 @@ function shelfWithoutSetting(database:Database.Database,role:"projects"|"campaig
   .run(randomUUID(),role==="campaigns"?"Тетради кампаний":"Тетради",role,role==="campaigns"?1:0).lastInsertRowid);
 }
 
-export function placeProjectWorkbooks(database:Database.Database,type:WorkbookProject,id:number) {
+export function placeProjectWorkbooks(database:Database.Database,type:WorkbookProject,id:number,onlyInstance?:number) {
  const row=project(database,type,id),sid=type==="setting"?id:row.setting_id??null;
  // Полки сеттингов во вкладке «Тетради» собираются по связям проектов.
  if(sid!==null){
   database.prepare(`UPDATE library_books SET shelf_id=NULL,department_id=NULL WHERE source_type='workbook'
    AND shelf_id IN (SELECT id FROM library_shelves WHERE workbook_role IS NOT NULL)
-   AND source_id IN (SELECT id FROM workbook_instances WHERE project_type=? AND project_id=?)`).run(type,id);
+   AND source_id IN (SELECT id FROM workbook_instances WHERE project_type=? AND project_id=? AND (? IS NULL OR id=?))`).run(type,id,onlyInstance??null,onlyInstance??null);
   return null;
  }
  if(!database.prepare('SELECT id FROM workbook_instances WHERE project_type=? AND project_id=? LIMIT 1').get(type,id))return null;
  const shelfId=shelfWithoutSetting(database,type==="campaign"?"campaigns":"projects");
  database.prepare(`UPDATE library_books SET shelf_id=?,department_id=NULL WHERE source_type='workbook' AND source_id IN
-  (SELECT id FROM workbook_instances WHERE project_type=? AND project_id=?)`).run(shelfId,type,id);
+  (SELECT id FROM workbook_instances WHERE project_type=? AND project_id=? AND (? IS NULL OR id=?))`).run(shelfId,type,id,onlyInstance??null,onlyInstance??null);
  return shelfId;
 }
 

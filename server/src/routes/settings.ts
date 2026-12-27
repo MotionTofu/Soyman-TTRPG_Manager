@@ -8,7 +8,7 @@ import os from "os";
 import { isGalleryResource } from "@soyman/shared";
 import { db } from "../db/db";
 import { requireKind } from "../db/entityKinds";
-import {ensureProjectWorkbook,placeProjectWorkbooks} from "../services/projectWorkbooks";
+import {placeProjectWorkbooks} from "../services/projectWorkbooks";
 import type {AuthedRequest} from "../services/auth";
 import { defaultStatus, settingNow, timePatch } from "../services/eventTime";
 import { buildAdventureExportData, importAdventureExport } from "./story";
@@ -29,7 +29,7 @@ import {
   writeReplacingOldFile,
 } from "../services/filesystem";
 import { renameEntityFolder } from "../services/vaultPaths";
-import { parsePassport, serializePassport } from "../services/settingWorld";
+import { parsePassport, updatePassport } from "../services/settingWorld";
 import {
   CALENDAR_PRESETS,
   applyCalendarPreset,
@@ -147,14 +147,11 @@ settingsRouter.post("/", (req, res) => {
   };
   if (!name) return res.status(400).json({ error: "name is required" });
   const folder = settingFolder(name);
-  const info = db.transaction(()=>{const created = db
+  const info = db
     .prepare(
       "INSERT INTO settings (name, description, folder_path, code) VALUES (?, ?, ?, ?)"
     )
     .run(name, description || "", folder, suggestCode("settings", name));
-  const author=(req as AuthedRequest).user;
-  if(author?.role==="gm")ensureProjectWorkbook(db,author.id,"setting",Number(created.lastInsertRowid));
-  return created;})();
   const newId = info.lastInsertRowid as number;
   const preset = calendar ? resolvePreset(calendar) : null;
   if (preset) applyCalendarPreset(newId, preset, calendar?.withEra === true);
@@ -280,8 +277,6 @@ settingsRouter.post("/wizard", (req, res) => {
         }
       }
 
-      const author=(req as AuthedRequest).user;
-      if(author?.role==="gm")ensureProjectWorkbook(db,author.id,"setting",newId);
       return newId;
     })();
     res.status(201).json(db.prepare("SELECT * FROM settings WHERE id = ?").get(settingId));
@@ -1280,15 +1275,24 @@ settingsRouter.delete("/:id/thumbnail", (req, res) => {
 settingsRouter.put("/:id", (req, res) => {
   const existing = db
     .prepare("SELECT * FROM settings WHERE id = ?")
-    .get(req.params.id) as { folder_path: string; name: string } | undefined;
+    .get(req.params.id) as { folder_path: string; name: string; passport: string } | undefined;
   if (!existing) return res.status(404).json({ error: "not found" });
   const { name, description, code, genres, passport } = req.body as {
     name?: string;
     description?: string;
     code?: string;
     genres?: { genre: string; subgenre?: string }[];
-    passport?: unknown;
+    passport?: import("../services/settingWorld").Passport;
   };
+  if (passport?.world_folders !== undefined && !parsePassport(JSON.stringify(passport)).world_folders) {
+    return res.status(400).json({ error: "Проверьте категории мира" });
+  }
+  if (passport?.pinned_entries !== undefined) {
+    const targets = new Set((db.prepare("SELECT id FROM setting_entries WHERE setting_id = ? AND category <> 'notes'").all(req.params.id) as {id:number}[]).map(r => r.id));
+    if (!Array.isArray(passport.pinned_entries) || passport.pinned_entries.some(id => !targets.has(id))) {
+      return res.status(400).json({ error: "В паспорте можно закрепить только записи этого мира" });
+    }
+  }
   let folderPath = existing.folder_path;
   if (name && name !== existing.name) {
     folderPath = renameEntityFolder(existing.folder_path, name);
@@ -1313,7 +1317,7 @@ settingsRouter.put("/:id", (req, res) => {
   }
   db.prepare(
     "UPDATE settings SET name = COALESCE(?, name), description = COALESCE(?, description), folder_path = ?, code = COALESCE(?, code), genres = COALESCE(?, genres), passport = COALESCE(?, passport) WHERE id = ?"
-  ).run(name ?? null, description ?? null, folderPath, code == null ? null : cleanCode(code), genresJson, passport === undefined ? null : serializePassport(passport), req.params.id);
+  ).run(name ?? null, description ?? null, folderPath, code == null ? null : cleanCode(code), genresJson, passport === undefined ? null : updatePassport(existing.passport, passport), req.params.id);
   placeProjectWorkbooks(db,"setting",Number(req.params.id));
   // Двойник кода не запрещается, только называется: код — подсказка человеку в
   // окне неработающей ссылки, а не ключ. Резолв идёт по uid цели, и совпадение

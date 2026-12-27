@@ -1,0 +1,154 @@
+.set-dev {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  padding: var(--sp-5);
+  container-type: inline-size;
+}
+.set-dev svg { width: 1.15em; height: 1.15em; flex: none; }
+.set-dev :is(button, select, textarea) { max-width: 100%; }
+.set-dev :is(.wiki-plain, .wiki-link, .d-btn) { white-space: normal; }
+.dev-tools button > span { min-width: 0; white-space: normal; }
+.dev-tools b { display: block; white-space: normal; }
+.set-dev :is(h2,h3,p) { margin: 0; }
+.dev-home, .dev-desk {
+  display: grid;
+  grid-template-columns: minmax(0,1.04fr) minmax(0,1fr);
+  gap: 4cqw;
+  align-items: center;
+}
+.dev-heading, .dev-between { justify-content: space-between; }
+.dev-heading { padding-block: var(--sp-3) var(--sp-5); border-bottom: var(--edge-width) solid var(--edge); }
+.dev-heading h2 { font: 400 clamp(36px,4cqw,60px)/1.1 var(--font-title); }
+.dev-private { display: inline-flex; gap: var(--sp-2); align-items: center; color: var(--muted); font-size: var(--fs-meta); }
+.set-dev .dev-hint { color: var(--muted); margin-block: var(--sp-5); font-size: var(--fs-lead); }
+.dev-tools button {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  width: 100%;
+  gap: var(--sp-5);
+  padding: var(--sp-5) var(--sp-3);
+  border-bottom: 1px solid var(--line);
+}
+.dev-tools button:first-child { border-top: 1px solid var(--line); }
+.dev-tools b, .dev-work h3, .dev-paper h3, .dev-previous h3 {
+  font: 500 var(--fs-h3)/1.28 var(--font-display);
+}
+.dev-tools small, .dev-entry small {
+  display: block;
+  margin-top: var(--sp-2);
+  font-size: var(--fs-data);
+  color: var(--muted);
+}
+.dev-tools svg:first-child { width: 1.7em; height: 1.7em; }
+.dev-cover {
+  display: grid;
+  position: relative;
+  min-height: 110px;
+  overflow: hidden;
+  border: var(--edge-width) solid var(--edge);
+  background: var(--ink);
+  color: var(--sheet);
+}
+.dev-cover:has(img) { aspect-ratio: 2.32; }
+.dev-cover:not(:has(img)) {
+  min-height: 0;
+  background: var(--sheet);
+  color: var(--ink);
+  border: none;
+  border-bottom: var(--edge-width) solid var(--edge);
+}
+.dev-cover:not(:has(img)) strong { margin: var(--sp-4) 0; transform: none; }
+.dev-cover img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.dev-cover strong {
+  position: relative;
+  align-self: start;
+  justify-self: start;
+  margin: 5%;
+  padding: var(--sp-2);
+  font: 400 clamp(28px,3.2cqw,54px)/1.1 var(--font-title);
+  transform: rotate(-3deg);
+  max-width: 90%;
+}
+.dev-cover img + strong { background: var(--sheet); color: var(--ink); }
+.dev-paper {
+  margin-inline: 3%;
+  padding: var(--sp-6);
+  border: 1px solid var(--edge);
+  border-top: none;
+  box-shadow: 4px 4px 0 var(--line);
+}
+.dev-paper h3, .dev-work h3.dev-question { font-size: clamp(22px,2.1cqw,34px); margin-block: var(--sp-6); }
+.dev-paper .d-btn { margin-left: auto; }
+.dev-counts { justify-content: center; color: var(--muted); margin-top: var(--sp-6); gap: var(--sp-6); }
+.dev-previous { margin-top: var(--sp-7); border-top: 1px solid var(--line); padding-top: var(--sp-5); }
+.dev-previous > div { margin-block: var(--sp-4); }
+.dev-previous details { border: 0; }
+.dev-previous details .wiki-row { padding-block: var(--sp-4); }
+.dev-desk { grid-template-columns: minmax(215px,24%) minmax(0,1fr); align-items: start; gap: 3cqw; }
+.dev-rail { border-right: 1px solid var(--line); padding-right: var(--sp-5); }
+.dev-rail .dev-cover, .dev-rail .dev-tools { margin-block: var(--sp-5); }
+.dev-rail .dev-cover strong { font-size: var(--fs-h3); }
+.dev-rail .dev-tools button { grid-template-columns: auto minmax(0,1fr); gap: var(--sp-3); padding-block: var(--sp-4); }
+.dev-rail .dev-tools b { font-size: var(--fs-lead); }
+.dev-rail .dev-tools svg { width: 1.2em; height: 1.2em; }
+.dev-tools button[aria-current], .dev-topics button[aria-pressed=true] {
+  background: var(--ink);
+  color: var(--sheet);
+  box-shadow: inset 4px 0 var(--acid);
+}
+.dev-work { width: 100%; max-width: 920px; margin-inline: auto; }
+.dev-work h2 { font: 500 var(--fs-h1)/1.2 var(--font-display); }
+.dev-work h3, .dev-case { margin-block: var(--sp-5) var(--sp-4); }
+.dev-work [role=status] { margin-top: var(--sp-3); font-weight: 600; }
+.dev-topics, .dev-actions { gap: var(--sp-3); margin-block: var(--sp-5); }
+.dev-work .dev-lines {
+  width: 100%;
+  display: block;
+  resize: vertical;
+  padding: var(--sp-4);
+  font-size: var(--fs-lead);
+  line-height: 1.8;
+  background-image: repeating-linear-gradient(transparent 0 calc(1.8em - 1px), var(--line) calc(1.8em - 1px) 1.8em);
+  background-position-y: var(--sp-4);
+}
+.dev-entry {
+  display: grid;
+  gap: var(--sp-2);
+  justify-items: start;
+  grid-template-columns: minmax(0,1fr);
+  border-bottom: 1px solid var(--line);
+  padding: var(--sp-4) var(--sp-2);
+  width: 100%;
+  text-align: left;
+}
+.dev-entry p, .dev-case h3, .dev-extract { white-space: pre-wrap; overflow-wrap: anywhere; }
+.dev-case { border: 1px solid var(--line); padding: var(--sp-5); }
+.dev-pair { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,240px),1fr)); gap: var(--sp-4); margin-bottom: var(--sp-5); }
+.dev-extract {
+  max-height: 12em;
+  overflow-y: auto;
+  border-left: 3px solid var(--line);
+  padding-left: var(--sp-4);
+  margin-block: var(--sp-4);
+}
+.dev-extract p { margin-top: var(--sp-2); }
+@container (max-width: 699px) {
+  .dev-home, .dev-desk { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); }
+  .dev-right { display: contents; }
+  .dev-cover { order: -1; }
+  .dev-cover:not(:has(img)) { display: none; }
+  .dev-paper { border-top: 1px solid var(--edge); margin: 0; padding: var(--sp-4); }
+  .dev-rail { padding: 0; border: 0; }
+  .dev-rail .dev-cover, .dev-rail > small { display: none; }
+  .dev-rail .dev-tools { display: flex; overflow: auto; margin-block: var(--sp-4); }
+  .dev-rail .dev-tools button { flex: none; width: auto; padding: var(--sp-3); border: 1px solid var(--line); }
+  .dev-rail .dev-tools b { font-size: var(--fs-data); white-space: nowrap; }
+  .dev-tools button { padding: var(--sp-4) 0; gap: var(--sp-3); }
+  .dev-tools b { font-size: var(--fs-lead); }
+  .dev-work h2 { font-size: var(--fs-h2); }
+  .dev-heading h2 { font-size: var(--fs-h2); }
+  .dev-counts { margin-top: 0; gap: var(--sp-3); }
+}
+@media (max-width: 600px) {
+  .set-dev { padding: var(--sp-2); }
+}

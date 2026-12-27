@@ -35,9 +35,8 @@ export function SettingLibraryTab({ settingId }: { settingId: number }) {
     });
   }
 
-  async function startWorkbook() {
-    const result = await run(() => write.post<{ id: number }>(`/workbooks/projects/setting/${settingId}/notebook`, {}), { affects: [{ path: "/workbooks" }, { path: "/book-library" }], retry: false });
-    if (result) navigate(`/workbooks/${result.id}`);
+  function startWorkbook() {
+    navigate(`/settings/${settingId}?tab=Разработка`);
   }
 
   return (

@@ -7,13 +7,14 @@
 const MAX_LEN = 2000;
 const MAX_SIGNATURES = 5;
 const ATLAS_CONTEXT = ["status", "scope", "branch", "basis", "knowledge", "access", "check", "revisit"] as const;
-const ATLAS_STATUS = ["accepted", "provisional", "idea"] as const;
+const ATLAS_STATUS = ["accepted", "provisional", "idea", "open_question"] as const;
 const RELATED_ENTRY_IDS = "related_entry_ids";
 
 export const PASSPORT_KEYS = ["promise", "premise", "experience", "tone", "scale", "not_this"] as const;
 
 /** Вид записи → ключи её полей. `notes` — «Задумки», у них только текст. */
 export const ENTRY_FIELDS: Record<string, readonly string[]> = {
+  article: [...ATLAS_CONTEXT],
   world_truth: ["formula", "strictness", "noticeable", "enables", "hinders", "exceptions", "exception_cost", "consequences", "conditions", ...ATLAS_CONTEXT],
   tradition: ["names", "where", "languages", "practices", "prestige", "contested", "axes", "rituals", "sacred", "schools", "syncretism", "transmission", "player_notice", "participants", "participation", ...ATLAS_CONTEXT],
   norm: ["declared", "practice", "exemptions", "at_risk", "authority", "exceptions", ...ATLAS_CONTEXT],
@@ -54,7 +55,31 @@ function parseJson(raw: unknown): unknown {
   }
 }
 
+type Folder = { id: string; name: string; includes?: string[] };
+
+const folderId = (v: unknown): v is string => typeof v === "string" && /^[a-z0-9_-]{1,80}$/i.test(v);
+function folders(raw: unknown): Folder[] | undefined {
+  if (!Array.isArray(raw) || !raw.length) return;
+  const seen = new Set<string>();
+  const result: Folder[] = [];
+  for (const item of raw) {
+    if (!folderId(item?.id) || typeof item.name !== "string" || !item.name.trim() || item.name.length > 100) return;
+    if (item.includes !== undefined && !Array.isArray(item.includes)) return;
+    for (const id of [item.id, ...(item.includes ?? [])]) {
+      if (!folderId(id) || seen.has(id)) return;
+      seen.add(id);
+    }
+    result.push({ id: item.id, name: item.name.trim(), ...(item.includes?.length ? { includes: item.includes } : {}) });
+  }
+  return result;
+}
+
 export interface Passport {
+  world_folders?: Folder[];
+  pinned_entries?: number[];
+  inspiration?: string;
+  activities?: string;
+  features?: string;
   promise?: string;
   premise?: string;
   experience?: string;
@@ -65,7 +90,11 @@ export interface Passport {
 }
 
 function cleanPassport(raw: unknown): Passport {
-  const out: Passport = pick(raw, PASSPORT_KEYS);
+  const out: Passport = pick(raw, [...PASSPORT_KEYS, "activities", "features", "inspiration"]);
+  const data = raw as Passport | null;
+  const groups = folders(data?.world_folders);
+  if (groups) out.world_folders = groups;
+  if (Array.isArray(data?.pinned_entries)) out.pinned_entries = normalizeRelatedEntryIds(data.pinned_entries);
   const list = raw && typeof raw === "object" ? (raw as { signature?: unknown }).signature : undefined;
   if (Array.isArray(list)) {
     const signature = list
@@ -83,8 +112,55 @@ export const parsePassport = (raw: unknown): Passport => cleanPassport(parseJson
 /** Из тела запроса — в колонку. Чужие ключи и пустые строки отбрасываются. */
 export const serializePassport = (raw: unknown): string => JSON.stringify(cleanPassport(raw));
 
+// Меняем только переданные поля. Тетрадь и старые клиенты не обязаны знать
+// о категориях и ссылках. Нетронутые значения сохраняем в их исходном виде.
+function mergeStored(stored: unknown, patch: unknown, cleaned: object, keys: readonly string[], previous: object) {
+  const prior = parseJson(stored);
+  const merged: Record<string, unknown> = prior && typeof prior === "object" ? { ...prior } : {};
+  if (patch && typeof patch === "object") {
+    for (const key of keys) {
+      if (!Object.hasOwn(patch, key)) continue;
+      const value = (patch as Record<string, unknown>)[key];
+      if (JSON.stringify(value) === JSON.stringify((previous as Record<string, unknown>)[key])) continue;
+      if (Object.hasOwn(cleaned, key)) merged[key] = (cleaned as Record<string, unknown>)[key];
+      else if ((typeof value === "string" && !value.trim()) || Array.isArray(value)) delete merged[key];
+    }
+  }
+  return merged;
+}
+
+export function updatePassport(stored: unknown, patch: Passport): string {
+  const clean = cleanPassport(patch);
+  return JSON.stringify(mergeStored(stored, patch, clean, [
+    ...PASSPORT_KEYS, "activities", "features", "inspiration", "signature", "pinned_entries", "world_folders",
+  ], parsePassport(stored)));
+}
+
+// Тип исходной анкеты остаётся ключом для Тетради. Категория энциклопедии
+// и шаблон — независимые настройки. Ответы разных шаблонов не затираются.
+const WIKI_FIELDS = [
+  "wiki_folder", "wiki_template", "wiki_tags", "wiki_context",
+  "phenomenon_when", "phenomenon_interaction", "law_limits",
+  "law_conditions", "law_signs", "law_effect", "custom_people", "custom_origin", "custom_break",
+  "conflict_sides", "conflict_stakes", "conflict_future", "secret_belief", "secret_rumors", "secret_truth", "secret_find",
+  "doc_author", "doc_location", "doc_check", "skill_rules", "skill_cost", "skill_limits", "supply_start", "supply_path", "supply_stop",
+];
+
+function fieldKeys(category: string) {
+  const own = ENTRY_FIELDS[category] ?? [];
+  return category === "notes" || !isEntryCategory(category) ? own : [...own, ...WIKI_FIELDS];
+}
+
 export function parseEntryFields(category: string, raw: unknown): Record<string, string> {
-  return pick(parseJson(raw), ENTRY_FIELDS[category] ?? []);
+  return pick(parseJson(raw), fieldKeys(category));
+}
+
+export function updateEntryFields(category: string, stored: unknown, patch: unknown, related: readonly number[]) {
+  const clean = JSON.parse(serializeEntryFields(category, patch));
+  const merged = mergeStored(stored, patch, clean, fieldKeys(category), parseEntryFields(category, stored));
+  if (related.length) merged[RELATED_ENTRY_IDS] = related;
+  else delete merged[RELATED_ENTRY_IDS];
+  return JSON.stringify(merged);
 }
 
 export function normalizeRelatedEntryIds(raw: unknown): number[] {
@@ -98,7 +174,7 @@ export function parseRelatedEntryIds(raw: unknown): number[] {
 }
 
 export function serializeEntryFields(category: string, raw: unknown, relatedEntryIds: readonly number[] = []): string {
-  const out = pick(raw, ENTRY_FIELDS[category] ?? []);
+  const out = pick(raw, fieldKeys(category));
   // Строгость — выбор из пяти (Q10), а не свободный текст.
   if (out.strictness && !(STRICTNESS as readonly string[]).includes(out.strictness)) delete out.strictness;
   // «Обещано» у деятельности (Q9) — флажок.
@@ -141,12 +217,13 @@ export const CAMPAIGN_PASSPORT_KEYS = [
   "open_outcome",
   "format",
   "horizon",
+  "regularity",
+  "intro",
+  "first_prep",
 ] as const;
-const CAMPAIGN_PASSPORT_MAX = 20000;
+export const CAMPAIGN_PASSPORT_MAX = 20000;
 export const parseCampaignPassport = (raw: unknown): Record<string, string> =>
-  pick(parseJson(raw), CAMPAIGN_PASSPORT_KEYS, CAMPAIGN_PASSPORT_MAX);
-export const serializeCampaignPassport = (raw: unknown): string =>
-  JSON.stringify(pick(raw, CAMPAIGN_PASSPORT_KEYS, CAMPAIGN_PASSPORT_MAX));
+  pick(parseJson(raw), CAMPAIGN_PASSPORT_KEYS, Number.MAX_SAFE_INTEGER);
 
 // Паспорт сессии (спека campaign-paper, Q42; лист 11 тетради кампании).
 // Обещание вечера живёт в sessions.idea_notes — здесь остальное.

@@ -169,7 +169,19 @@ export interface Setting {
   passport?: SettingPassport;
 }
 
+export interface WorldFolder {
+  id: string;
+  name: string;
+  /** При удалении папки её записи остаются на месте, меняется только принадлежность. */
+  includes?: string[];
+}
+
 export interface SettingPassport {
+  activities?: string;
+  inspiration?: string;
+  features?: string;
+  pinned_entries?: number[];
+  world_folders?: WorldFolder[];
   promise?: string;
   premise?: string;
   experience?: string;

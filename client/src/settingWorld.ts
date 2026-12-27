@@ -70,6 +70,7 @@ export const ATLAS_STATUS_OPTIONS = [
   { value: "accepted", label: "Принято" },
   { value: "provisional", label: "Временно" },
   { value: "idea", label: "Идея" },
+  { value: "open_question", label: "Открытый вопрос" },
 ] as const;
 
 export const ATLAS_CONTEXT_FIELDS = [

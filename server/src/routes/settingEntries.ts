@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db } from "../db/db";
-import { isEntryCategory, normalizeRelatedEntryIds, parseEntryFields, parseRelatedEntryIds, serializeEntryFields } from "../services/settingWorld";
+import { isEntryCategory, normalizeRelatedEntryIds, parseEntryFields, parseRelatedEntryIds, serializeEntryFields, updateEntryFields, parsePassport, updatePassport } from "../services/settingWorld";
 
 // Лёгкие записи «Мира» (разбор профиля сеттинга, Q3/Q10/Q11/Q19): вид записи
 // — category, поля вида — JSON-колонка fields, «видно игрокам» — флажок.
@@ -81,7 +81,9 @@ settingEntriesRouter.put("/:id", (req, res) => {
   };
   if (category !== undefined && !isEntryCategory(category))
     return res.status(400).json({ error: "unknown category" });
-  // «В мир ›» (Q19): задумка меняет вид; поля чужого вида отбрасываются.
+  // Только задумку превращаем в запись. Смена шаблона не меняет тип исходной анкеты.
+  if (category !== undefined && existing.category !== "notes" && category !== existing.category)
+    return res.status(400).json({ error: "Меняйте шаблон записи, сохраняя исходный вид" });
   const nextCategory = category ?? existing.category;
   let nextFields: string | null = null;
   if (fields !== undefined || category !== undefined || related_entry_ids !== undefined) {
@@ -90,11 +92,7 @@ settingEntriesRouter.put("/:id", (req, res) => {
       linkTargets(existing.setting_id),
       existing.id,
     );
-    nextFields = serializeEntryFields(
-      nextCategory,
-      fields === undefined ? parseEntryFields(existing.category, existing.fields) : fields,
-      related,
-    );
+    nextFields = updateEntryFields(nextCategory, existing.fields, fields, related);
   }
   const visible =
     nextCategory === "notes" ? 0 : visible_to_players === undefined ? null : visible_to_players ? 1 : 0;
@@ -111,6 +109,19 @@ settingEntriesRouter.put("/:id", (req, res) => {
 });
 
 settingEntriesRouter.delete("/:id", (req, res) => {
-  db.prepare("DELETE FROM setting_entries WHERE id = ?").run(req.params.id);
+  db.transaction(() => {
+    const row = db.prepare("SELECT setting_id FROM setting_entries WHERE id = ?").get(req.params.id) as { setting_id: number } | undefined;
+    if (!row) return;
+    db.prepare("DELETE FROM setting_entries WHERE id = ?").run(req.params.id);
+    // Удаляем только ссылку из паспорта. Не нормализуем остальные поля.
+    const setting = db.prepare("SELECT passport FROM settings WHERE id = ?").get(row.setting_id) as { passport: string };
+    const pins = parsePassport(setting.passport).pinned_entries;
+    const id = Number(req.params.id);
+    if (pins?.includes(id)) {
+      db.prepare("UPDATE settings SET passport = ? WHERE id = ?").run(
+        updatePassport(setting.passport, { pinned_entries: pins.filter(pin => pin !== id) }), row.setting_id,
+      );
+    }
+  })();
   res.json({ ok: true });
 });

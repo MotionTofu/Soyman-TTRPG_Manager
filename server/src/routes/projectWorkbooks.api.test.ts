@@ -25,9 +25,17 @@ beforeAll(()=>{
 const auth=(r:request.Test,token=gm)=>r.auth(token,{type:'bearer'});
 
 describe('тетради проектов и полки',()=>{
- it('автоматически создаёт три личные тетради для одной полки во вкладке «Тетради»',async()=>{
+ it('создаёт тетрадь сеттинга при первой записи, приключения и кампании — сразу',async()=>{
   const setting=await auth(request(app).post('/settings')).send({name:'Мир тетрадей'});expect(setting.status).toBe(201);
   const sid=setting.body.id;
+  const endpoint='/workbooks/projects/setting/'+sid+'/development';
+  const empty=await auth(request(app).post(endpoint)).send({answers:{}}).expect(400);
+  expect(empty.body.error).toBeTruthy();
+  expect(db.prepare("SELECT id FROM workbook_instances WHERE project_type='setting' AND project_id=?").get(sid)).toBeUndefined();
+  const answers={primer:{text:'Первая вводная'}};
+  const started=await auth(request(app).post(endpoint)).send({answers}).expect(201);
+  expect(started.body.answers).toEqual(answers);
+  await auth(request(app).post(endpoint)).send({answers}).expect(409);
   const adventure=await auth(request(app).post('/story/arcs')).send({name:'Ваншот',setting_id:sid});expect(adventure.status).toBe(201);
   const campaign=await auth(request(app).post('/campaigns')).send({name:'Проведение',setting_id:sid,type:'campaign'});expect(campaign.status).toBe(201);
   const rows=db.prepare('SELECT * FROM workbook_instances WHERE author_user_id=? ORDER BY id').all(author) as {id:number;project_type:string;project_id:number;revision:number;answers_json:string;template_id:number}[];
@@ -50,6 +58,28 @@ describe('тетради проектов и полки',()=>{
   const again=await auth(request(app).post(`/workbooks/projects/adventure/${adventure.body.id}/notebook`)).send({});
   expect(again.body.id).toBe(rows[1].id);expect(again.body.revision).toBe(1);
   expect(db.prepare('SELECT count(*) n FROM workbook_instances WHERE author_user_id=?').get(author)).toEqual({n:3});
+ });
+ it('не заменяет тетради старого образца и сохраняет их листы, ответы, версии и привязки',async()=>{
+  const sid=Number(db.prepare("INSERT INTO settings(name) VALUES('Город')").run().lastInsertRowid);
+  const old=ensureProjectWorkbook(db,author,'setting',sid);
+  const legacy={overview:{signature:"Цепи"},knowledge:{primer:"Старая вводная"},revision:{changes:[{_id:'x',change:'Обвал'}]},_notes:{overview:[{id:'one',body:'Запись',at:'вчера'}]}};
+  await auth(request(app).put('/workbooks/instances/'+old)).send({revision:1,answers:legacy}).expect(200);
+  const before=()=>db.prepare("SELECT * FROM workbook_instances WHERE id=?").get(old);
+  const snapshot=before();
+  const route='/workbooks/projects/setting/'+sid+'/development';
+  const answers={ideas:{items:[{_id:'row',question:'Почему?',text:'Сменился ветер'}]}};
+  const created=await auth(request(app).post(route)).send({answers}).expect(201);
+  expect(created.body.id).not.toEqual(old);
+  const path='/workbooks/instances/'+created.body.id;
+  await auth(request(app).put(path)).send({revision:1,answers:{...answers,primer:{text:'Новый текст'}}}).expect(200);
+  await auth(request(app).put(path)).send({revision:1,answers}).expect(409);
+  expect((await auth(request(app).get(path))).body.answers.primer.text).toBe('Новый текст');
+  await auth(request(app).get(path),other).expect(404);
+  const list=await auth(request(app).get('/workbooks/instances')).query({project_type:'setting',project_id:sid});
+  expect(list.body.find((r:{id:number})=>r.id===old)).toMatchObject({development:false,sheets:12,sheetLinks:expect.arrayContaining([{key:'overview',title:'Ядро и быстрый доступ'}])});
+  expect(list.body.find((r:{id:number})=>r.id===created.body.id)).toMatchObject({development:true,sheets:5});
+  expect(before()).toEqual(snapshot);
+  expect((await auth(request(app).get('/workbooks/instances/'+old))).body.answers).toEqual(legacy);
  });
  it('ваншот не заводит тетрадь кампании: его тетрадь — приключения',async()=>{
   const before=(db.prepare('SELECT count(*) n FROM workbook_instances WHERE author_user_id=?').get(author) as {n:number}).n;

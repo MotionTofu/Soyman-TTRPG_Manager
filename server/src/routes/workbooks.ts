@@ -1,4 +1,6 @@
 import {Router} from "express";
+import {registerPracticalTemplate} from "../db/workbooks";
+import {developmentTemplate,isDevelopmentTemplate} from "../services/settingDevelopment";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
 import {db} from "../db/db";
@@ -39,8 +41,33 @@ workbooksRouter.post('/projects/:type/:projectId/notebook',(req:AuthedRequest,re
 function insertInstance(author:number,templateId:number,title:string,answers:WorkbookAnswers={},uid=randomUUID(),projectType:string|null=null,projectId:number|null=null){
  return db.transaction(()=>{const id=Number(db.prepare('INSERT INTO workbook_instances(uid,author_user_id,template_id,title,answers_json,project_type,project_id) VALUES(?,?,?,?,?,?,?)').run(uid,author,templateId,title,JSON.stringify(answers),projectType,projectId).lastInsertRowid);
  db.prepare("INSERT INTO library_books(key,source_type,source_id) VALUES(?,'workbook',?)").run(`workbook:${uid}`,id);
- if(projectType&&projectId)placeProjectWorkbooks(db,projectType as WorkbookProject,projectId);
+ if(projectType&&projectId)placeProjectWorkbooks(db,projectType as WorkbookProject,projectId,id);
  return id;})();}
+// Создание вместе с первым ответом. Два открытых окна не должны создать
+// разные тетради или записать новые ответы поверх существующих.
+workbooksRouter.post("/projects/setting/:projectId/development",(req:AuthedRequest,res)=>{
+ const id=Number(req.params.projectId),author=req.user!.id;
+ if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Неизвестный проект"});
+ const project=db.prepare("SELECT name FROM settings WHERE id=? AND archived_at IS NULL").get(id) as {name:string}|undefined;
+ if(!project)return res.status(404).json({error:"Сеттинг не найден"});
+ const answers:unknown=req.body?.answers;
+ try{validateWorkbookAnswers(developmentTemplate,answers);}catch(e){return res.status(400).json({error:(e as Error).message});}
+ if(!developmentTemplate.sheets.some(s=>{
+  const value=answers[s.key]?.[s.fields[0].key];
+  return Array.isArray(value)?value.some(row=>Object.entries(row).some(([k,v])=>k!=="_id"&&typeof v==="string"&&v.trim())):typeof value==="string"&&value.trim();
+ }))return res.status(400).json({error:"Сначала добавьте материал"});
+ const created=db.transaction(()=>{
+  const linked=db.prepare("SELECT template_id FROM workbook_instances WHERE project_type=? AND project_id=? AND author_user_id=? AND archived_at IS NULL").all("setting",id,author) as {template_id:number}[];
+  if(linked.some(r=>isDevelopmentTemplate(definition(r.template_id))))return null;
+  const templateId=registerPracticalTemplate(db,developmentTemplate);
+  const title="Разработка · "+project.name;
+  return insertInstance(author,templateId,title.slice(0,500),answers,undefined,"setting",id);
+ })();
+ if(!created)return res.status(409).json({error:"Тетрадь уже создана в другом окне. Откройте её заново."});
+ req.params.id=String(created);
+ res.status(201).json(present(instance(req)!));
+});
+
 workbooksRouter.get('/templates',(_req,res)=>res.json(db.prepare('SELECT id,template_key,version,title,archived_at FROM workbook_templates ORDER BY title,version DESC').all()));
 workbooksRouter.get('/templates/:id',(req,res)=>{const t=definition(Number(req.params.id));return t?res.json(t):res.status(404).json({error:'Шаблон не найден'});});
 workbooksRouter.post('/templates',(req,res)=>{try{const id=templateImport(req.body);res.status(201).json({id,template:definition(id)});}catch(e){res.status(400).json({error:(e as Error).message});}});
@@ -57,7 +84,11 @@ workbooksRouter.get('/instances',(req:AuthedRequest,res)=>{
  rows=rows.filter(row=>req.query.archived==='1'?!!row.archived_at:!row.archived_at);
  if(req.query.template)rows=rows.filter(row=>definition(row.template_id)?.key===req.query.template);
  if(req.query.project_type)rows=rows.filter(row=>row.project_type===req.query.project_type&&row.project_id===Number(req.query.project_id));
- res.json(rows.map(row=>{const {answers_json,...summary}=row,t=definition(row.template_id);return {...summary,template_title:t?.title,template_version:t?.version,sheets:t?.sheets.length??0,progress:t?workbookProgress(t,JSON.parse(answers_json)):{total:0,filled:0}};}));
+ res.json(rows.map(row=>{const {answers_json,...summary}=row,t=definition(row.template_id);const details=req.query.project_type?{
+   ...(req.query.project_type==='setting'?{development:isDevelopmentTemplate(t)}:{}),
+   sheetLinks:t?.sheets.map(({key,title})=>({key,title})),
+  }:{};
+  return {...summary,...details,template_title:t?.title,template_version:t?.version,sheets:t?.sheets.length??0,progress:t?workbookProgress(t,JSON.parse(answers_json)):{total:0,filled:0}};}));
 });
 workbooksRouter.post('/instances',(req:AuthedRequest,res)=>{
  const parsed=projectSchema.extend({template_id:z.number().int().positive(),title:z.string().trim().min(1).max(500)}).safeParse(req.body);
