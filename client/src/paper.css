@@ -674,12 +674,20 @@
 .entity-record__acts {
   margin-left: auto;
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
   gap: var(--sp-3);
 }
 .entity-record__acts > button {
+  min-height: var(--control-height);
+  min-width: var(--control-height);
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
   border: 0;
   background: none;
-  padding: 0;
+  padding: var(--sp-2) var(--sp-3);
   font: inherit;
   color: var(--muted);
   text-decoration: underline;

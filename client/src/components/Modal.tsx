@@ -55,43 +55,35 @@ export function Modal({ onClose, onEscape, children, closeOnBackdropClick = true
 
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
-    // Фокус на первый интерактив внутри модалки только при монтировании — иначе каждый ререндер (набор текста) прыгал бы на первое поле
-    const getFocusable = () =>
-      modalRef.current?.querySelectorAll<HTMLElement>(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-    const first = autoFocus ? getFocusable()?.[0] : undefined;
-    if (first) first.focus();
-    else modalRef.current?.focus();
+    // Один список для начального фокуса и обхода по Tab. У закрытого
+    // details доступен только summary, а select может быть заблокирован.
+    const getFocusable = () => Array.from(modalRef.current?.querySelectorAll<HTMLElement>(
+      'button, [href], input, select, textarea, summary, [tabindex], [contenteditable="true"]'
+    ) ?? []).filter(el =>
+      el.tabIndex >= 0 && !el.matches(":disabled, [type=hidden]") &&
+      !el.closest("[hidden], [inert]") && el.checkVisibility?.({ checkVisibilityCSS: true }) !== false
+    );
+    const first = autoFocus ? getFocusable()[0] : undefined;
+    (first ?? modalRef.current)?.focus();
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalStack.at(-1) !== closeTop || e.defaultPrevented) return;
       if (e.key === "Escape") {
-        // Отвечает только верхняя модалка стека: нижняя молчит.
-        if (modalStack[modalStack.length - 1] !== closeTop) return;
         // У стилизованного select клавиши из списка доходят до document.
-        // Первый Escape закрывает только список, следующий — форму.
         if (globalThis.CSS?.supports?.("selector(select:open)") && modalRef.current?.querySelector("select:open")) return;
         e.stopPropagation();
         escapeRef.current();
         return;
       }
       if (e.key !== "Tab" || !modalRef.current) return;
-      const focusable = getFocusable();
-      if (!focusable || focusable.length === 0) return;
-      const list = Array.from(focusable).filter((el) => !el.hasAttribute("disabled") && el.tabIndex !== -1 && (el as HTMLElement).offsetParent !== null);
-      if (list.length === 0) return;
+      const list = getFocusable();
       const firstEl = list[0];
-      const lastEl = list[list.length - 1];
-      if (e.shiftKey) {
-        if (document.activeElement === firstEl) {
-          e.preventDefault();
-          lastEl.focus();
-        }
-      } else {
-        if (document.activeElement === lastEl) {
-          e.preventDefault();
-          firstEl.focus();
-        }
+      const lastEl = list.at(-1);
+      const active = document.activeElement;
+      if (!firstEl || !modalRef.current.contains(active) || active === modalRef.current ||
+          active === (e.shiftKey ? firstEl : lastEl)) {
+        e.preventDefault();
+        ((e.shiftKey ? lastEl : firstEl) ?? modalRef.current).focus();
       }
     };
     const closeTop = () => escapeRef.current();

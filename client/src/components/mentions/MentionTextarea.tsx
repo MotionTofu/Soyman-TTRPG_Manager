@@ -426,9 +426,22 @@ export const MentionTextarea = memo(function MentionTextarea({ id, value, onChan
       const popover = event.target instanceof Element ? event.target.closest(".rt-format-popover, .rt-popover-trigger") : null;
       if (!popover || !rootRef.current?.contains(popover)) setMenu(null);
     }
-    function escape(event: globalThis.KeyboardEvent) { if (event.key === "Escape") { setMenu(null); const location = cellSelectionRef.current; if (location) focusCell(location); else if (lastSelection.current) focusText(lastSelection.current[0], lastSelection.current[1]); } }
-    document.addEventListener("mousedown", outside); document.addEventListener("keydown", escape);
-    return () => { document.removeEventListener("mousedown", outside); document.removeEventListener("keydown", escape); };
+    // Ссылка и форматирование закрываются раньше родительского диалога.
+    function escape(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape" || !(event.target instanceof Node) || !rootRef.current?.contains(event.target)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(null);
+      const location = cellSelectionRef.current;
+      if (location) focusCell(location);
+      else if (lastSelection.current) focusText(lastSelection.current[0], lastSelection.current[1]);
+    }
+    document.addEventListener("mousedown", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      document.removeEventListener("keydown", escape, true);
+    };
   }, [menu]);
 
   const keep = (event: React.MouseEvent | React.PointerEvent) => event.preventDefault();

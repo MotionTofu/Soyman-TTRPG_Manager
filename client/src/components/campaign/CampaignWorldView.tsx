@@ -210,7 +210,7 @@ export function CampaignWorldView({ id, setting, sessions, focus, story, cover }
         (o.description ? (o.localId ? "" : "Из сеттинга · ") + o.description : "Установленных сведений пока нет."),
     );
   const none = (
-    <p className="cw-blank">По этим условиям ничего нет. {button("Сбросить фильтры", () => adjust(blank))}</p>
+    <p className="cw-blank">По этим условиям ничего нет. {button("Сбросить фильтры", () => adjust(blank), "d-btn d-btn--quiet")}</p>
   );
   const add = button("＋ Добавить объект", () => menu(setting ? "add" : "local"), "d-btn d-btn--primary");
   const quick = button("＋ Запись", () => menu("choose"), "d-btn");
@@ -560,7 +560,7 @@ export function CampaignWorldView({ id, setting, sessions, focus, story, cover }
               ☆ В фокусе
             </button>
           )}
-          {button("Сбросить", () => adjust(blank))}
+          {button("Сбросить", () => adjust(blank), "d-btn d-btn--quiet")}
         </div>
       )}
       {tab === 0 ? (

@@ -1,6 +1,6 @@
 import { DSeg } from "../DSeg";
 import { NavIcon, type NavIconName } from "../NavIcons";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useAction, useResource, write } from "../../data/hooks";
 import { useConfirm } from "../../hooks/useConfirm";
 import { stripMentions, syncMentionLinks } from "../../mentions";
@@ -157,13 +157,10 @@ function Encyclopedia({ setting, initial, entries }: {setting: Setting; initial:
             <div className="wiki-row">
               {notebook && <button className="d-btn d-btn--sm" onClick={() => setEdit({mode:"promote",source:active,folder:folderOf(null,folders).id})}>В мир</button>}
               <button className="d-btn d-btn--sm" onClick={() => setEdit({mode:"edit",source:active,folder:folderOf(active,folders).id})}><NavIcon name="edit" /> Править</button>
-              <details className="wiki-more">
-                <summary aria-label="Действия с записью">•••</summary>
-                <div>
-                  <button className="wiki-plain" onClick={() => setEdit({mode:"copy",source:active,folder:folderOf(active,folders).id})}>Дублировать</button>
-                  <button className="wiki-plain" onClick={() => remove(active)}>Удалить</button>
-                </div>
-              </details>
+              <ArticleMenu
+                duplicate={() => setEdit({mode:"copy",source:active,folder:folderOf(active,folders).id})}
+                remove={() => remove(active)}
+              />
             </div>
           </div>
           {(!notebook || active.title) && <h2>{titleOf(active)}</h2>}
@@ -216,4 +213,40 @@ function EntryDetails({ entry, reading }: {entry: SettingEntry; reading: boolean
     {details("Подробности",[...groups.active,...groups.previous],reading || !entry.content)}
     {details("Контекст записи",groups.context)}
   </>;
+}
+
+function ArticleMenu({ duplicate, remove }: { duplicate: () => void; remove: () => void }) {
+  const menu = useRef<HTMLDetailsElement>(null);
+  function close() {
+    if (!menu.current) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  }
+  useEffect(() => {
+    function outside(event: Event) {
+      const current = menu.current;
+      if (current?.open && event.target instanceof Node && !current.contains(event.target)) current.open = false;
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && menu.current?.open) {
+        event.preventDefault();
+        close();
+      }
+    }
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, []);
+  return <details ref={menu} className="wiki-more">
+    <summary aria-label="Действия с записью">•••</summary>
+    <div>
+      <button className="wiki-plain" onClick={() => { close(); duplicate(); }}>Дублировать</button>
+      <button className="wiki-plain" onClick={() => { close(); remove(); }}>Удалить</button>
+    </div>
+  </details>;
 }

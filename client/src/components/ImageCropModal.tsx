@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LegacyFormActions } from "./LegacyFormActions";
 import { Modal } from "./Modal";
 
 export type CropShape = "background" | "square" | "thumbnail";
@@ -176,13 +177,13 @@ export function ImageCropModal({ file, shape, preview, onCancel, onSkip, onConfi
           style={{ flex: 1 }}
         />
       </label>
-      <div className="row" style={{ justifyContent: "flex-end" }}>
-        <button onClick={onCancel}>Отмена</button>
-        <button onClick={() => onSkip(file)}>Пропустить и загрузить как есть</button>
+      <LegacyFormActions>
         <button className="primary" onClick={handleConfirm} disabled={!natural}>
           Обрезать и загрузить
         </button>
-      </div>
+        <button onClick={() => onSkip(file)}>Пропустить и загрузить как есть</button>
+        <button onClick={onCancel}>Отмена</button>
+      </LegacyFormActions>
     </Modal>
   );
 }

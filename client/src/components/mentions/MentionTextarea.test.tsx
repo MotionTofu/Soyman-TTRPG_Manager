@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Modal } from "../Modal";
 import { MentionTextarea } from "./MentionTextarea";
 import { MentionText } from "./MentionText";
 import { createTextTable, findTextTables, serializeTextTable } from "./tableDocument";
@@ -201,4 +202,24 @@ describe("MentionTextarea panels and visual tables", () => {
     expect(findTextTables(source())).toHaveLength(0);
     expect(source()).toBe("До\n\nПосле");
   });
+});
+
+it("первый Escape закрывает только ссылку и возвращает выделение черновика", async () => {
+  const close = vi.fn();
+  render(<Modal onClose={close}><Harness initial="Текст черновика" /></Modal>);
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  focus(input);
+  input.setSelectionRange(1, 5);
+  fireEvent.select(input);
+  fireEvent.keyDown(input, { key: "k", code: "KeyK", ctrlKey: true });
+  const url = screen.getByRole("textbox", { name: "Адрес ссылки" });
+  await waitFor(() => expect(document.activeElement).toBe(url));
+  fireEvent.keyDown(url, { key: "Escape" });
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  expect(url.isConnected).toBe(false);
+  expect(source()).toBe("Текст черновика");
+  expect([input.selectionStart, input.selectionEnd]).toEqual([1, 5]);
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(close).toHaveBeenCalledOnce();
 });

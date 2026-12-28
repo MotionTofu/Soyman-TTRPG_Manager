@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useMeetingCommand } from "../data/useMeetingCommand";
 import { calendarDay } from "@shared/firstMeeting";
 import { CampaignWorkshop } from "../components/campaign/CampaignWorkshop";
@@ -1087,7 +1088,7 @@ function PlayersAndCharactersTab({
                 Добавить игрока ▾
               </button>
             </div>
-            {addMenu && (
+            {addMenu && createPortal(
               <ContextMenu
                 x={addMenu.x}
                 y={addMenu.y}
@@ -1101,7 +1102,8 @@ function PlayersAndCharactersTab({
                   },
                 ]}
                 onClose={() => setAddMenu(null)}
-              />
+              />,
+              document.body,
             )}
           </header>
         )}
@@ -1733,12 +1735,12 @@ function OverviewTab({
     <div className="dossier campaign-overview">
       {/* Обложка меняется щелчком по изображению. */}
       <figure className="campaign-overview__cover">
-        <button type="button" title="Сменить обложку" onClick={() => thumbInput.current?.click()}>
+        <button type="button" disabled={campaign.folder_missing} title={campaign.folder_missing ? "Нет папки кампании" : "Сменить обложку"} onClick={() => thumbInput.current?.click()}>
           {coverSrc ? <img src={coverSrc} alt={`Обложка: ${campaign.name}`} /> : <span className="campaign-overview__cover-empty">{campaign.system_name || "Обложка"}</span>}
         </button>
-        <figcaption>Обложка · сменить</figcaption>
+        <figcaption>{campaign.folder_missing ? "Обложка · нет папки" : "Обложка · сменить"}</figcaption>
       </figure>
-      <input ref={thumbInput} hidden type="file" accept={IMAGE_ACCEPT} onChange={(e) => thumbCrop.onSelect(e.target.files?.[0] ?? null)} />
+      <input ref={thumbInput} disabled={campaign.folder_missing} hidden type="file" accept={IMAGE_ACCEPT} onChange={(e) => thumbCrop.onSelect(e.target.files?.[0] ?? null)} />
       {thumbCrop.modal}
       {editing === "main" && mainForm}
       <div className="campaign-overview__cols">

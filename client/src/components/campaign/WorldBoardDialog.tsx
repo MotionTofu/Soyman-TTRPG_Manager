@@ -176,7 +176,7 @@ export function WorldBoardDialog({ id, setting, sessions, board, items, articles
     (view === "local" && !name.trim()) ||
     (view === "state" && state === item?.state);
   return (
-    <Modal ariaLabel={title} className="wiki-dialog" closeOnBackdropClick={false} onClose={quit}>
+    <Modal key={view} ariaLabel={title} className="wiki-dialog" closeOnBackdropClick={false} onClose={quit}>
       <form
         className="wiki-form plot-form"
         onSubmit={(e) => {

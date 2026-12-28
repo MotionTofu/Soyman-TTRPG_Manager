@@ -458,7 +458,13 @@
   padding-top: var(--sp-5);
   border-top: 1px solid var(--line);
 }
-:root .profile-extra { margin-right: auto; }
+/* Дополнительные варианты занимают свою строку, оставляя пару команд вместе. */
+:root .profile-extra {
+  flex: 1 1 100%;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+:root .modal .profile-extra > button { flex: 1 1 auto; }
 :root .profile-dates {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
@@ -474,9 +480,6 @@
 :root .modal .profile-actions button,
 :root .modal .wiki-actions button { min-width: 0; max-width: 100%; }
 @media (max-width: 560px) {
-  :root .modal .profile-extra { flex-basis: 100%; }
-  :root .modal .profile-extra button { flex: 1 1 auto; }
-  :root .modal .wizard-actions .profile-extra { display: flex; }
   :root .modal :is(.wiki-actions,.profile-actions) > button:not(.wiki-link) {
     padding-inline: var(--sp-3);
     flex: 1 1 0;
