@@ -2345,10 +2345,10 @@ export function MapEditorPage() {
       {loading && <p className="muted">Загрузка карты…</p>}
 
       {loadError && (
-        <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span>Не удалось открыть карту: {loadError}</span>
-          {canEdit && <button type="button" onClick={() => { void downloadStoredMapOriginal(Number(id)).catch((e) => setLoadError(String(e instanceof Error ? e.message : e))); }}>Скачать исходный документ</button>}
-          <Link to="/maps" className="primary" style={{ padding: "6px 12px", textDecoration: "none" }}>
+        <div className="card map-editor-load-error">
+          <span role="alert">Не удалось открыть карту: {loadError}</span>
+          {canEdit && <button type="button" className="d-btn" onClick={() => { void downloadStoredMapOriginal(Number(id)).catch((e) => setLoadError(String(e instanceof Error ? e.message : e))); }}>Скачать исходный документ</button>}
+          <Link to="/maps" className="d-btn d-btn--primary">
             К списку
           </Link>
         </div>

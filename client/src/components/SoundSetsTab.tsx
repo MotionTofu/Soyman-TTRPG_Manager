@@ -1,3 +1,4 @@
+import { ActionMenu } from "./ActionMenu";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { dataKeys } from "../data/entities";
@@ -353,13 +354,13 @@ export function SoundSetsTab() {
             <div className="ss-editor-head">
               <span className="ss-editor-title">{current.name}</span>
               <span className="sl-section-spacer" />
-              <details className="cs-more media-sound__menu">
+              <ActionMenu className="cs-more media-sound__menu">
                 <summary aria-label="Действия набора">⋯</summary>
                 <div>
-                  <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setNaming("rename"); }}>Переименовать</button>
-                  <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); void removeSet(current.id); }}>Удалить</button>
+                  <button type="button" onClick={() => { setNaming("rename"); }}>Переименовать</button>
+                  <button type="button" onClick={() => { void removeSet(current.id); }}>Удалить</button>
                 </div>
-              </details>
+              </ActionMenu>
               {engine ? (
                 <button
                   className="d-btn d-btn--primary"

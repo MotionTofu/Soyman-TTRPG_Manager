@@ -83,7 +83,7 @@ export function ProfileText({ draftKey, title, value, onSave, emptyLabel, help, 
       {local.notice}
       <div inert={saving}><MentionTextarea ariaLabel={title} value={draft} onChange={text => { setDraft(text); local.write({ text }); }} rows={rows} defaultSettingId={defaultSettingId} /></div>
       {error && <span role="alert">{error}</span>}
-      <div className="row"><button type="button" className="d-btn" onClick={save} disabled={saving || local.conflict}>Сохранить</button><button type="button" className="d-btn d-btn--ghost" onClick={() => { local.clear(); setEditing(false); }} disabled={saving}>Отмена</button></div>
+      <div className="row"><button type="button" className="d-btn" onClick={() => { local.clear(); setEditing(false); }} disabled={saving}>Отмена</button><button type="button" className="d-btn d-btn--primary" onClick={save} disabled={saving || local.conflict}>Сохранить</button></div>
     </div> : value ? <div className="profile-prose" data-scene-search={searchField}><MentionText text={value} /></div> : <div className="profile-invitation"><NavIcon name="edit" /><span>{emptyLabel ?? `Добавьте ${title.toLocaleLowerCase()}.`}</span><button type="button" className="d-btn d-btn--sm" onClick={start}>+ {title}</button></div>}
     {children}
   </ProfileBlock>;

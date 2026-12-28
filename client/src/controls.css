@@ -66,7 +66,7 @@
   outline: 2px solid currentColor;
   outline-offset: var(--sp-1);
 }
-:root :is(.d-dots, .entity-dots, .sys-toc__more, .canvas-index__more, .sl-preview, .cs-more summary, .wiki-more summary, .wiki-nav > .wiki-row > .wiki-plain:has(svg:only-child), .modal-x, .entity-page__more) {
+:root :is(.d-dots, .entity-dots, .sys-toc__more, .canvas-index__more, .sl-preview, .cs-more summary[aria-label], .wiki-more summary, .wiki-nav > .wiki-row > .wiki-plain:has(svg:only-child), .modal-x, .entity-image-delete, .entity-page__more) {
   flex: none;
   width: var(--control-height);
   height: var(--control-height);
@@ -377,14 +377,14 @@
   border-color: var(--ui-border);
   background: var(--ui-soft);
 }
-:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items,.entity-search-results,.rt-format-popover) {
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.wb-menu__list,.library-menu__items,.entity-search-results,.rt-format-popover) {
   background: var(--sheet);
   color: var(--ink);
   border: 1px solid var(--ui-border);
   border-radius: var(--sp-3);
   box-shadow: 0 8px 26px rgb(0 0 0 / 14%);
 }
-:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items) button {
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.wb-menu__list,.library-menu__items) button {
   min-height: max(36px, var(--control-height));
   border-radius: var(--ui-radius);
   padding: var(--sp-3) var(--control-inset);
@@ -392,7 +392,7 @@
   text-transform: none;
   letter-spacing: normal;
 }
-:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items) button:not(.danger):is(:hover,:focus-visible,.open) {
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.wb-menu__list,.library-menu__items) button:not(.danger):is(:hover,:focus-visible,.open) {
   color: var(--ink);
   background: var(--ui-soft);
 }
@@ -582,6 +582,7 @@
 }
 :root .entity-page .population__toolbar > button[aria-haspopup] { min-width: var(--control-height); }
 :root .entity-page :is(.place-card__foot, .campaign-col) > button { min-height: var(--control-height); }
+:root body :is(.sl-more, .canvas-index__open, .creature-card__more),
 :root .entity-page .plot-list button { min-height: var(--control-height); }
 
 :root :is(.row,.entry-card__acts,.exit-form__actions,.sp-inworld-edit__actions,.participation__actions):has(> button.primary:last-child) {
@@ -636,3 +637,27 @@
   letter-spacing: normal;
 }
 :root .player-profile__account > summary { row-gap: var(--sp-2); }
+
+/* Список команд остаётся внутри видимой области даже у края экрана. */
+:root body details.action-menu > div {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:root body details.action-menu > div > :is(button,a) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: max(36px, var(--control-height));
+  padding: var(--sp-3) var(--control-inset);
+  text-align: left;
+  font: 500 var(--fs-data)/1.25 var(--font-body);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

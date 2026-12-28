@@ -1,3 +1,4 @@
+import { ActionMenu } from "../components/ActionMenu";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useQueries} from "@tanstack/react-query";
 import {Link,Navigate,useLocation,useNavigate,useParams,useSearchParams} from "react-router-dom";
@@ -133,14 +134,14 @@ export function BookLibraryPage(){
    onClick={()=>setParams({tab:"misc"})}>Разное</button><button aria-label="Создать подраздел" onClick={()=>setOrganization({kind:"department",id:null,name:"",department:null,position:departments.length})}>+</button></div>
  <div className="library-sheet d-sheet">
  {catalogTab==="workbooks"?<LibraryWorkbooks/>:catalogTab==="misc"?<LibraryMisc/>:<>
- <div className="mastering-toolbar"><label className="mastering-search"><NavIcon name="search"/><input type="search" aria-label="Поиск по всем книгам" placeholder="Найти в книгах и заметках…" value={query} onChange={event=>setQuery(event.target.value)}/></label><button onClick={()=>setFiltersOpen(!filtersOpen)}>Фильтры</button><button onClick={()=>upload.current?.click()}>Загрузить PDF / .md</button><button onClick={()=>setOrganization({kind:"shelf",id:null,name:"",department:department==="room"||department==="none"?null:Number(department),position:shelves.length})}>+ Полка</button><details className="library-menu">
+ <div className="mastering-toolbar"><label className="mastering-search"><NavIcon name="search"/><input type="search" aria-label="Поиск по всем книгам" placeholder="Найти в книгах и заметках…" value={query} onChange={event=>setQuery(event.target.value)}/></label><button onClick={()=>setFiltersOpen(!filtersOpen)}>Фильтры</button><button onClick={()=>upload.current?.click()}>Загрузить PDF / .md</button><button onClick={()=>setOrganization({kind:"shelf",id:null,name:"",department:department==="room"||department==="none"?null:Number(department),position:shelves.length})}>+ Полка</button><ActionMenu className="library-menu">
    <summary className="d-btn" aria-label="Действия библиотеки">⋯</summary>
    <div className="library-menu__items">
-    <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");newBook();}}>Книга без файла…</button>
-    <button type="button" onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");setOrganization({kind:"department",id:null,name:"",department:null,position:departments.length});}}>Подраздел…</button>
+    <button type="button" onClick={() => { newBook();}}>Книга без файла…</button>
+    <button type="button" onClick={() => { setOrganization({kind:"department",id:null,name:"",department:null,position:departments.length});}}>Подраздел…</button>
     <Link to="/archive">Показать архив</Link>
    </div>
-  </details><input ref={upload} type="file" accept=".pdf,.md,.zip" hidden onChange={event=>{void importFile(event.target.files?.[0]);event.target.value="";}}/></div>
+  </ActionMenu><input ref={upload} type="file" accept=".pdf,.md,.zip" hidden onChange={event=>{void importFile(event.target.files?.[0]);event.target.value="";}}/></div>
  {department!=="room"&&department!=="none"&&<button className="library-department-settings" onClick={()=>{const item=departments.find(item=>item.id===Number(department));if(item)setOrganization({kind:"department",id:item.id,name:item.name,position:item.position,department:null});}}>Настройки подраздела</button>}
  {filtersOpen&&<div className="mastering-filters"><label>Формат<select value={format} onChange={e=>setFormat(e.target.value)}><option value="">Все</option><option value="pdf">PDF</option><option value="markdown">Маркдаун</option><option value="workbook">Тетрадь</option></select></label><label>Система<select value={system} onChange={e=>setSystem(e.target.value)}><option value="">Все</option><option value="none">Без системы</option>{systems.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label><input type="checkbox" checked={notesOnly} onChange={e=>setNotesOnly(e.target.checked)}/>С заметками</label></div>}
  {first.error&&<LoadErrorCard message={first.error} onRetry={first.reload}/>} {first.loading&&!first.data&&<ListSkeleton variant="tiles"/>}

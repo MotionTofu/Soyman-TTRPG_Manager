@@ -1,3 +1,4 @@
+import { ActionMenu } from "../components/ActionMenu";
 import { useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useResource } from "../data/hooks";
@@ -80,16 +81,16 @@ function Catalog({ frame }: { frame: CatalogFrame }) {
         {view === "rows" && steps && <span className="d-note">{steps}</span>}
         {!mobile && !item.archivedAt && <CutsceneLaunchActions id={item.id} name={item.name} catalog />}
       </div>
-      <details className="cs-more media-cutscene__menu">
+      <ActionMenu className="cs-more media-cutscene__menu">
         <summary aria-label={`Другие действия катсцены «${item.name}»`}>⋯</summary>
         <div>
           {!mobile && <Link to={route} state={catalogState}>Открыть мастерскую</Link>}
           {!mobile && <button type="button" disabled={duplicating !== null} aria-label={`Дублировать катсцену «${item.name}»`}
             onClick={() => void duplicate(item.id)}>{duplicating === item.id ? "Дублирование…" : "Дублировать"}</button>}
-          <button type="button" onClick={event => { event.currentTarget.closest("details")?.removeAttribute("open"); setReading(item); }}>Читать текст</button>
+          <button type="button" onClick={() => { setReading(item); }}>Читать текст</button>
           {!mobile && <CutsceneArchiveAction id={item.id} name={item.name} archived={!!item.archivedAt} />}
         </div>
-      </details>
+      </ActionMenu>
     </article>;
   }
   return frame(!mobile && <button type="button" className="d-btn d-btn--primary" onClick={() => setCreating(true)}>+ Новая катсцена</button>, <>

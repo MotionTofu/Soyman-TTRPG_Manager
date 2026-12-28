@@ -82,6 +82,11 @@ button.maps-item:hover { border-color: var(--edge); }
 /* ── Окна блока (пачка 3, доски Map-Win-*): каркас — общий Modal, внутри —
    подписи машинописью над полем, поля с кромкой, переключатели строкой. ── */
 .modal.maps-win { display: flex; flex-direction: column; gap: var(--sp-5); }
+/* У форм карт нет отдельного списка с прокруткой, как у подборщиков. */
+.modal.modal-wide.maps-win:not(.workspace-generator) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .modal.maps-win--wide { width: min(900px, calc(100vw - 32px)); max-width: 900px; }
 .maps-win .stack { gap: var(--sp-5); }
 .maps-lbl,
@@ -172,8 +177,8 @@ button.maps-item:hover { border-color: var(--edge); }
 @media (max-width: 700px) {
   .maps-win__cols, .maps-win__cols.maps-sheet__cols { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
 }
-.maps-win :is(.modal-footer, .workspace-generator-actions, .maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x) { height: 40px; padding: 0 var(--sp-6); border: var(--edge-width) solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: .08em; text-transform: uppercase; }
-.maps-win :is(.modal-footer, .workspace-generator-actions, .maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x):hover:not(:disabled) { background: var(--tab); }
+.maps-win :is(.maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x) { height: 40px; padding: 0 var(--sp-6); border: var(--edge-width) solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-family: var(--font-display); font-size: var(--fs-meta); letter-spacing: .08em; text-transform: uppercase; }
+.maps-win :is(.maps-win__col, .maps-win__row) > button:not(.primary, .maps-thumb__x):hover:not(:disabled) { background: var(--tab); }
 .maps-win .workspace-generator-settings button { height: 30px; padding: 0 var(--sp-4); border: var(--edge-width) solid var(--edge); border-radius: 0; background: var(--sheet); box-shadow: none; color: var(--ink); font-size: var(--fs-meta); }
 .maps-win .workspace-generator-settings button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); }
 .maps-win .workspace-generator-preview canvas { border: var(--edge-width) solid var(--edge); }

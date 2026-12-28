@@ -1,3 +1,4 @@
+import { ActionMenu } from "../components/ActionMenu";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ListPage } from "../components/ListPage";
@@ -117,15 +118,12 @@ export function LibraryMisc() {
   return <>
     {confirmDialog}
     <div className="library-registry__actions">
-      <details className="library-menu">
+      <ActionMenu className="library-menu">
         <summary className="d-btn d-btn--primary">+ Добавить ▾</summary>
         <div className="library-menu__items">
-          {categories.map(item => <button key={item.id} type="button" onClick={event => {
-            event.currentTarget.closest("details")?.removeAttribute("open");
-            setCreating(item.id);
-          }}>{item.name}…</button>)}
+          {categories.map(item => <button key={item.id} type="button" onClick={() => setCreating(item.id)}>{item.name}…</button>)}
         </div>
-      </details>
+      </ActionMenu>
     </div>
     <ListPage title="Разное" ds embedded groups={[]} allCount={records.length} activeGroup={kind} onGroupChange={setKind}
       extraTabs={categories.map(item => ({ ...item, count: records.filter(record => record.kind === item.id).length }))}

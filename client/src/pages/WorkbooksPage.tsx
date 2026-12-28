@@ -1,3 +1,4 @@
+import { ActionMenu } from "../components/ActionMenu";
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAction, useResource, write } from "../data/hooks";
@@ -115,15 +116,12 @@ export function LibraryWorkbooks() {
   }
 
   function templateEntry(item: TemplateSummary) {
-    const menu = <details className="library-menu">
+    const menu = <ActionMenu className="library-menu">
       <summary className="d-btn d-btn--sm" aria-label={`Действия: ${item.title}`}>⋯</summary>
       <div className="library-menu__items">
-        <button type="button" onClick={event => {
-          event.currentTarget.closest("details")?.removeAttribute("open");
-          setVersions(item);
-        }}>Версии</button>
+        <button type="button" onClick={() => setVersions(item)}>Версии</button>
       </div>
-    </details>;
+    </ActionMenu>;
     const start = <button type="button" className="d-btn d-btn--sm" onClick={() => setCreating(item.id)}>Начать тетрадь</button>;
     if (view === "rows") return <div key={item.id} className="reg-row" role="row">
       <span role="cell" className="reg-row__name">{item.title}</span>

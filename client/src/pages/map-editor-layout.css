@@ -17,6 +17,18 @@
 }
 
 .map-editor > .map-editor-breadcrumbs { grid-row: 1; }
+/* Ошибка загрузки занимает всю область ниже шапки, включая узкие экраны. */
+.map-editor > .map-editor-load-error {
+  grid-row: 2 / -1;
+  align-self: start;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-5);
+  max-height: 100%;
+  overflow: auto;
+}
+.map-editor-load-error > span { flex: 1 1 18rem; overflow-wrap: anywhere; }
 .map-editor > .map-editor-menubar { grid-row: 2; }
 .map-editor > .map-editor-summary { grid-row: 3; }
 .map-editor > .map-editor-commandbar { grid-row: 4; }

@@ -76,8 +76,7 @@
   flex-direction: column;
   inline-size: 6.75rem;
   block-size: auto;
-  min-block-size: 7.5rem;
-  padding: 0 var(--sp-1);
+  padding: calc(4.625rem + var(--sp-5)) var(--sp-1) 0;
   background: transparent;
   color: var(--ink);
   border: 0;

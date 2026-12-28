@@ -63,7 +63,7 @@ export function DungeonGenerator({ open, current, seed, disabled = false, onClos
   }
   return <Modal ariaLabel="Быстрое подземелье" className="workspace-editor-label-dialog workspace-generator maps-win maps-win--wide" wide
     closeOnBackdropClick={false} onClose={() => { if (!busy) onClose(); }}>
-    <div className="workspace-editor-panel-heading"><h2>Быстрое подземелье</h2><button disabled={busy} aria-label="Закрыть генератор" onClick={onClose}>×</button></div>
+    <h2>Быстрое подземелье</h2>
     <div className="workspace-generator-body">
       <fieldset disabled={busy || disabled} className="workspace-generator-settings"><legend>Параметры</legend>
         <div className="workspace-generator-presets">{DUNGEON_PRESETS.map((preset) => <button type="button" key={preset.name} onClick={() => update(preset)}>{preset.name}</button>)}</div>

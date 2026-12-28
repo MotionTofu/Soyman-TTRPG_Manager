@@ -1,3 +1,4 @@
+import { ActionMenu } from "../components/ActionMenu";
 import {useEffect,useRef,useState} from "react";
 import {Link,useParams,useSearchParams} from "react-router-dom";
 import {useResource,write} from "../data/hooks";
@@ -43,13 +44,13 @@ function WorkbookEditor({id,popout,embedded=false}:{id:string;popout:boolean;emb
  const actions=<div className="wb-toolbar">
   {!popout&&!embedded&&meta}
   {!popout&&<button type="button" className="d-btn d-btn--sm" onClick={()=>openSecondWindow(`/workbook-window/${id}?sheet=${sheetKey??""}`)}>Отдельное окно</button>}
-  <details className="wb-menu"><summary>Ещё</summary><div className="wb-menu__list">
+  <ActionMenu className="wb-menu"><summary>Ещё</summary><div className="wb-menu__list">
    <button type="button" onClick={()=>downloadWorkbook(`${document.title}.md`,workbookMarkdown(template,document.title,answers,{type:document.project_type,id:document.project_id}),"text/markdown")}>Экспорт в Markdown</button>
    <button type="button" disabled={editor.dirty()} onClick={async()=>{try{const bundle=await readOnce(`/workbooks/instances/${id}/export`);downloadWorkbook(`${document.title}.workbook.json`,JSON.stringify(bundle,null,2));}catch(e){editor.setError((e as Error).message);}}}>Экспорт с шаблоном</button>
    <button type="button" disabled={editor.dirty()||importing||bindingBusy} onClick={()=>setUpgrade(!upgrade)}>Версии шаблона</button>
    <button type="button" disabled={editor.dirty()||importing||bindingBusy||!!document.archived_at} onClick={()=>setBinding(true)}>{document.project_type?"Изменить связанный проект":"Связать с проектом"}</button>
    {document.project_type&&document.project_id&&<Link to={`/${PROJECT_PATHS[document.project_type]}/${document.project_id}`}>Связанный проект</Link>}
-  </div></details>
+  </div></ActionMenu>
   {!popout&&!embedded&&<Link className="wb-close" to="/mastering?tab=workbooks" aria-label="Закрыть тетрадь" title="К тетрадям"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></Link>}
  </div>;
  const content=<div ref={box} className={`workbook${popout?" workbook--popout":""}${embedded?" workbook--embedded":""}`}>
