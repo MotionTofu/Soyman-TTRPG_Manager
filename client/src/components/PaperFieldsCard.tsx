@@ -110,11 +110,11 @@ export function PaperFieldsCard({
             ))}
           </div>
           <div className="row">
-            <button type="button" className="primary" onClick={submit} disabled={saving || local.conflict}>
-              Сохранить
-            </button>
             <button type="button" onClick={() => { local.clear(); setEditing(false); }} disabled={saving}>
               Отмена
+            </button>
+            <button type="button" className="primary" onClick={submit} disabled={saving || local.conflict}>
+              Сохранить
             </button>
           </div>
         </div>

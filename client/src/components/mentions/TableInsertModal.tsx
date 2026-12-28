@@ -65,8 +65,8 @@ export function TableInsertModal({ onInsert, onInsertTable, onClose }: { onInser
           ))}
         </div>
         <div className="row">
-          <button className="primary" onClick={() => onInsertTable ? onInsertTable(createTextTable(rows, cols, cells)) : onInsert?.(tableMarkdown(cells, cols))}>Создать</button>
           <button onClick={onClose}>Отмена</button>
+          <button className="primary" onClick={() => onInsertTable ? onInsertTable(createTextTable(rows, cols, cells)) : onInsert?.(tableMarkdown(cells, cols))}>Создать</button>
         </div>
       </div>
     </Modal>

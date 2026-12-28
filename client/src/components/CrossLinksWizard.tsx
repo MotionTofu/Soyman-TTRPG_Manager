@@ -165,6 +165,7 @@ export function CrossLinksWizard({
           {steps.map((s) => (
             <button
               key={s.key}
+              aria-pressed={s.key === stepKey}
               className={s.key === stepKey ? "primary" : ""}
               onClick={() => goTo(s.key)}
             >

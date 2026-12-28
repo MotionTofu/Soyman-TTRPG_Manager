@@ -54,10 +54,10 @@ export function CreateCampaignTile() {
                 (D&D 5.5, Legend in the Mist и т.д.).
               </p>
               <div className="row">
+                <button onClick={() => setShowMissing(null)}>Отмена</button>
                 <button className="primary" onClick={() => { setShowMissing(null); navigate("/systems"); }}>
                   Перейти к системам
                 </button>
-                <button onClick={() => setShowMissing(null)}>Отмена</button>
               </div>
             </div>
           </div>
@@ -74,10 +74,10 @@ export function CreateCampaignTile() {
                 Создайте его или импортируйте из существующего файла.
               </p>
               <div className="row">
+                <button onClick={() => setShowMissing(null)}>Отмена</button>
                 <button className="primary" onClick={() => { setShowMissing(null); navigate("/settings"); }}>
                   Перейти к сеттингам
                 </button>
-                <button onClick={() => setShowMissing(null)}>Отмена</button>
               </div>
             </div>
           </div>

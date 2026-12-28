@@ -164,11 +164,11 @@ function AddVessel({ campaignId, onDone }: { campaignId: number; onDone: () => v
         </>
       )}
       <div className="row">
-        <button type="submit" className="primary" disabled={entryId == null}>
-          Завести
-        </button>
         <button type="button" onClick={onDone}>
           Отмена
+        </button>
+        <button type="submit" className="primary" disabled={entryId == null}>
+          Завести
         </button>
       </div>
     </form>

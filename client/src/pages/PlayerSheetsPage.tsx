@@ -269,11 +269,11 @@ export function PlayerSheetsPage() {
               <h3>Конфликт идентичности персонажа</h3>
               <p>В SoyMan найдено несколько персонажей с такой идентичностью. Автоматически выбрать один из них нельзя.</p>
               <div className="row" style={{ gap: 8 }}>
-                <button type="button" className="primary" disabled={decisionBusy} onClick={() => void resolvePortable("copy")}>
-                  {decisionBusy ? "Создаём…" : "Создать копию"}
-                </button>
                 <button type="button" disabled={decisionBusy} onClick={closeDecision}>
                   Отмена
+                </button>
+                <button type="button" className="primary" disabled={decisionBusy} onClick={() => void resolvePortable("copy")}>
+                  {decisionBusy ? "Создаём…" : "Создать копию"}
                 </button>
               </div>
             </>
@@ -367,11 +367,11 @@ export function PlayerSheetsPage() {
           </label>
           {createError && <p className="error">{createError}</p>}
           <div className="row" style={{ gap: 8 }}>
-            <button type="button" className="primary" disabled={saving} onClick={() => void create()}>
-              {saving ? "Создаю…" : "Создать"}
-            </button>
             <button type="button" onClick={() => setCreating(false)} disabled={saving}>
               Отмена
+            </button>
+            <button type="button" className="primary" disabled={saving} onClick={() => void create()}>
+              {saving ? "Создаю…" : "Создать"}
             </button>
           </div>
         </div>

@@ -444,7 +444,6 @@
   --sb-ink: var(--text-bright);
   --sb-muted: var(--muted);
 
-  color-scheme: dark;
 }
 
 /* Тумблер «Рамки и обводки» (Настройки → Интерфейс, themes.ts).
@@ -3933,6 +3932,9 @@ body.live-hide-search.live-hide-dock .app-content {
 /* Wraps a page's <h1> so a particle-field can float around/behind it
    without affecting layout (inline-block sizes to the heading itself). */
 .section-heading {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   position: relative;
   display: inline-block;
 }
@@ -3955,6 +3957,12 @@ body.live-hide-search.live-hide-dock .app-content {
 }
 .section-heading--compact .particle-field {
   inset: -8px -12px;
+}
+
+/* Декор заголовка помещается в боковые отступы узкой страницы. */
+.page-fill > .section-heading .particle-field { inset-inline: calc(-1 * var(--sp-4)); }
+@media (max-width: 860px) {
+  .section-heading .particle-field { inset-inline: calc(-1 * var(--sp-4)); }
 }
 
 /* Sub-section header pattern (SectionHeading level="section", ticket 14):
@@ -5195,21 +5203,6 @@ th, td {
   margin: var(--sp-3) calc(-1 * var(--sp-7)) 0;
   padding: var(--sp-6) var(--sp-7) 0;
   border-top: 1px solid var(--line);
-}
-/* Главное действие окна — кислота (§6.5), опасное — малиновое (общий button.danger). */
-.modal button.primary {
-  height: 40px;
-  padding: 0 var(--sp-7);
-  border: 0;
-  background: var(--acid) var(--skin-acid-wash) center / 360px;
-  color: var(--acid-text);
-  font-family: var(--font-ui);
-  font-size: var(--fs-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.modal button.primary:hover {
-  filter: brightness(1.05);
 }
 /* Телефон: подтверждение, ввод и сообщение — шторкой снизу, кнопки под палец. */
 @media (pointer: coarse) {

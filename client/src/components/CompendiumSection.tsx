@@ -3181,10 +3181,10 @@ function EntryNode(props: NodeProps) {
               </details>
             )}
             <div className="row">
+              <button onClick={props.onCancel}>Отмена</button>
               <button className="primary" onClick={props.onSave}>
                 Сохранить
               </button>
-              <button onClick={props.onCancel}>Отмена</button>
             </div>
           </div>
         </>)

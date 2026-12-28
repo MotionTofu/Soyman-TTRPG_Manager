@@ -138,8 +138,8 @@ export function LitmChallengeEditor({ initial, busy, onSave, onCancel }: {
       </Section>
 
       <div className="lb-ed__foot">
-        <button type="submit" className="d-btn primary" disabled={busy}>{busy ? "Сохраняем…" : "Сохранить"}</button>
         <button type="button" className="d-btn" disabled={busy} onClick={onCancel}>Отмена</button>
+        <button type="submit" className="d-btn primary" disabled={busy}>{busy ? "Сохраняем…" : "Сохранить"}</button>
       </div>
     </form>
   );

@@ -122,11 +122,11 @@ function Participation({
               />
             </label>
             <div className="participation__actions">
-              <button type="button" className="primary" onClick={save}>
-                Сохранить
-              </button>
               <button type="button" onClick={() => setEditing(false)}>
                 Отмена
+              </button>
+              <button type="button" className="primary" onClick={save}>
+                Сохранить
               </button>
             </div>
           </div>

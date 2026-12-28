@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "./LegacyFormActions";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAfterWrite, write } from "../data/hooks";
@@ -173,7 +174,7 @@ export function AdventureWizard({ settingId, campaignId, attachToCampaignId, onC
             Далее
           </button>
         </div>
-        <div className="row wizard-actions">
+        <LegacyFormActions className="row wizard-actions">
           <button className="primary" disabled={!canCreate} onClick={() => create("close")}>
             {saving ? "Создаю…" : "Создать и вернуться"}
           </button>
@@ -188,7 +189,7 @@ export function AdventureWizard({ settingId, campaignId, attachToCampaignId, onC
           <button onClick={onClose} disabled={saving}>
             Отмена
           </button>
-        </div>
+        </LegacyFormActions>
       </div>
     </Modal>
   );

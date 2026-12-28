@@ -143,9 +143,6 @@ export function PlayerCabinetPage() {
           {editingName ? (
             <div className="row">
               <input value={nameDraft} onChange={(e) => setNameDraft(e.target.value)} />
-              <button className="primary" onClick={saveName} disabled={nameSaving}>
-                {nameSaving ? "Сохранение…" : "Сохранить"}
-              </button>
               <button
                 onClick={() => {
                   setEditingName(false);
@@ -154,6 +151,9 @@ export function PlayerCabinetPage() {
                 disabled={nameSaving}
               >
                 Отмена
+              </button>
+              <button className="primary" onClick={saveName} disabled={nameSaving}>
+                {nameSaving ? "Сохранение…" : "Сохранить"}
               </button>
             </div>
           ) : (

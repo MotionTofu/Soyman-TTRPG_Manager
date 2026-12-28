@@ -457,11 +457,11 @@ function CargoSection({
       {/* Предмет сеттинга — упоминанием: «@» в поле открывает выбор. */}
       <MentionTextarea value={text} onChange={setText} rows={1} placeholder="Что везём — «@» для предмета сеттинга" defaultSettingId={settingId} />
       <input className="vessel-cargo__amount" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Сколько" />
-      <button type="submit" className="primary" disabled={!text.trim()}>
-        Сохранить
-      </button>
       <button type="button" onClick={() => setEditing(null)}>
         Отмена
+      </button>
+      <button type="submit" className="primary" disabled={!text.trim()}>
+        Сохранить
       </button>
     </form>
   );

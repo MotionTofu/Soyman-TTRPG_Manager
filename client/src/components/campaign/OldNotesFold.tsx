@@ -139,11 +139,11 @@ function MoveToWorkbook({
           ))}
         </fieldset>
         <div className="row">
-          <button type="button" className="primary" disabled={!sheetKey || picked.size === 0} onClick={() => void move()}>
-            Перенести {picked.size === notes.length ? "все" : picked.size}
-          </button>
           <button type="button" onClick={onClose}>
             Отмена
+          </button>
+          <button type="button" className="primary" disabled={!sheetKey || picked.size === 0} onClick={() => void move()}>
+            Перенести {picked.size === notes.length ? "все" : picked.size}
           </button>
         </div>
       </div>

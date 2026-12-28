@@ -402,10 +402,10 @@ function CycleEditor({
       <span className="muted">Дни считаются с нуля: от 0 до {period - 1}. «По» меньше «с» — отрезок через конец оборота.</span>
 
       <div className="row">
+        <button onClick={onDone}>Отмена</button>
         <button className="primary" onClick={finish}>
           Готово
         </button>
-        <button onClick={onDone}>Отмена</button>
         {cycle.campaign_id != null && (
           <button type="button" className="cycle-card__to-setting" onClick={() => void toSetting()}>
             Перенести в сеттинг

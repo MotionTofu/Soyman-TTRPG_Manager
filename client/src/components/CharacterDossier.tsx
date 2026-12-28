@@ -280,34 +280,24 @@ export function CharacterRelationsModal({
   readOnly?: boolean;
   onClose: () => void;
 }) {
-  if (readOnly) {
-    return (
-      <Modal wide className="sheet-side-modal" ariaLabel="Отношения" onClose={onClose}>
-        <div className="sheet-side-modal-head">
-          <h2>Отношения · {character.character_name}</h2>
-          <button type="button" onClick={onClose}>
-            Закрыть
-          </button>
-        </div>
-        <PlayerRelationsList characterId={character.id} />
-      </Modal>
-    );
-  }
   return (
-    <Modal wide className="sheet-side-modal" ariaLabel="Отношения" onClose={onClose}>
-      <div className="sheet-side-modal-head">
+    <Modal wide className="sheet-side-modal character-relations-modal" ariaLabel="Отношения" onClose={onClose}>
+      <div className="character-relations-head">
         <h2>Отношения · {character.character_name}</h2>
-        <GraphNeighbourhoodLink type="character" id={character.id} />
-        <button type="button" onClick={onClose}>
-          Закрыть
-        </button>
+        {!readOnly && <GraphNeighbourhoodLink type="character" id={character.id} />}
       </div>
-      <RelationsTab
-        entityType="character"
-        entityId={character.id}
-        entityName={character.character_name}
-        defaultSettingId={character.campaign_setting_id ?? undefined}
-      />
+      <div className="character-relations-body">
+        {readOnly ? (
+          <PlayerRelationsList characterId={character.id} />
+        ) : (
+          <RelationsTab
+            entityType="character"
+            entityId={character.id}
+            entityName={character.character_name}
+            defaultSettingId={character.campaign_setting_id ?? undefined}
+          />
+        )}
+      </div>
     </Modal>
   );
 }

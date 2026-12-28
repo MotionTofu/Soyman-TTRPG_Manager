@@ -472,11 +472,11 @@ function CastRole({
       <div className="cast-role cast-role--edit">
         <input value={role} placeholder="Роль в сцене" aria-label="Роль в сцене" onChange={(e) => setRole(e.target.value)} />
         <input value={tactic} placeholder="Тактика: как действует здесь" aria-label="Тактика" onChange={(e) => setTactic(e.target.value)} />
-        <button type="button" className="primary" onClick={save}>
-          Сохранить
-        </button>
         <button type="button" onClick={() => setEditing(false)}>
           Отмена
+        </button>
+        <button type="button" className="primary" onClick={save}>
+          Сохранить
         </button>
       </div>
     );

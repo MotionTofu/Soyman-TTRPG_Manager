@@ -432,11 +432,11 @@ export function ListPage({
                   if (e.key === "Escape") setCreatingGroup(false);
                 }}
               />
-              <button className="primary small" onClick={() => void handleCreateGroup()} disabled={!newGroupName.trim()}>
-                Создать
-              </button>
               <button className="small" onClick={() => setCreatingGroup(false)}>
                 Отмена
+              </button>
+              <button className="primary small" onClick={() => void handleCreateGroup()} disabled={!newGroupName.trim()}>
+                Создать
               </button>
             </div>
           )}

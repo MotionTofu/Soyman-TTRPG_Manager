@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "./LegacyFormActions";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAfterWrite, write } from "../data/hooks";
@@ -249,7 +250,7 @@ export function SettingWizard({ onClose }: { onClose: () => void }) {
             Далее
           </button>
         </div>
-        <div className="row wizard-actions">
+        <LegacyFormActions className="row wizard-actions">
           <button className="primary" disabled={!canCreate} onClick={() => create("close")}>
             Создать и вернуться
           </button>
@@ -257,7 +258,7 @@ export function SettingWizard({ onClose }: { onClose: () => void }) {
             Создать и перейти в сеттинг
           </button>
           <button onClick={onClose}>Отмена</button>
-        </div>
+        </LegacyFormActions>
       </div>
     </Modal>
   );

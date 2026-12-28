@@ -1153,10 +1153,10 @@ export function SettingDetailPage() {
               <span className="muted" style={{ fontSize: "var(--fs-micro)" }}>Оставьте пустым — событие точечное. Заполните — период («осада март–май»).</span>
             </details>
             <div className="row">
+              <button onClick={() => setEventModal(null)}>Отмена</button>
               <button className="primary" onClick={saveEventModal}>
                 Сохранить
               </button>
-              <button onClick={() => setEventModal(null)}>Отмена</button>
             </div>
           </div>
         </Modal>
@@ -1195,12 +1195,12 @@ function NameDialog({ setting, onSave, onClose }: { setting: Setting; onSave: (n
             onChange={(e) => setCode(e.target.value)}
           />
         </label>
-        <div className="row">
-          <button type="submit" className="primary">
-            Сохранить
-          </button>
+        <div className="row profile-actions">
           <button type="button" onClick={onClose}>
             Отмена
+          </button>
+          <button type="submit" className="primary">
+            Сохранить
           </button>
         </div>
       </form>
@@ -1634,7 +1634,7 @@ function SettingExportModal({
   }
 
   return (
-    <Modal onClose={() => { if (!busy) onClose(); }}>
+    <Modal className="profile-export" onClose={() => { if (!busy) onClose(); }}>
       <h3>Экспорт сеттинга</h3>
       <div className="stack">
         <span className="muted">
@@ -1688,7 +1688,7 @@ function SettingExportModal({
         </label>
         {busy && <ExportProgress label="Идёт экспорт…" />}
         {error && !busy && <ExportProgress error={error} />}
-        <div className="row" style={{ justifyContent: "flex-end" }}>
+        <div className="row profile-actions">
           <button disabled={busy} onClick={onClose}>Отмена</button>
           <button className="primary" disabled={busy} onClick={doExport}>
             {busy ? "Экспортируем…" : "Скачать"}

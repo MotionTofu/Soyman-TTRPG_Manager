@@ -258,11 +258,11 @@ function FlowEditor({
         ))}
       </div>
       <div className="row">
-        <button type="button" className="primary" onClick={() => onSave(draft)}>
-          Сохранить
-        </button>
         <button type="button" onClick={onCancel}>
           Отмена
+        </button>
+        <button type="button" className="primary" onClick={() => onSave(draft)}>
+          Сохранить
         </button>
       </div>
     </div>
@@ -319,11 +319,11 @@ function AddBackstage({
             ))}
         </optgroup>
       </select>
-      <button type="button" className="primary" onClick={add} disabled={!pick}>
-        Добавить
-      </button>
       <button type="button" onClick={onDone}>
         Отмена
+      </button>
+      <button type="button" className="primary" onClick={add} disabled={!pick}>
+        Добавить
       </button>
     </div>
   );

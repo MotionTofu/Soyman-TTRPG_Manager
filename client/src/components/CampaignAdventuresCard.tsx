@@ -280,10 +280,10 @@ function AdventureBlock({
               </div>
             ))}
             <div className="row">
+              <button onClick={() => setEditMode(false)}>Отмена</button>
               <button className="primary" onClick={save}>
                 Сохранить
               </button>
-              <button onClick={() => setEditMode(false)}>Отмена</button>
             </div>
           </>
         )}

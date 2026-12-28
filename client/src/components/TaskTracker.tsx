@@ -165,11 +165,11 @@ function TaskRow({
           <input className="d-input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Заголовок" aria-label="Заголовок" />
           <MentionTextarea value={content} onChange={setContent} rows={3} defaultSettingId={defaultSettingId} />
           <div className="entry-card__acts">
-            <button type="button" className="d-btn d-btn--sm d-btn--primary" onClick={save}>
-              Сохранить
-            </button>
             <button type="button" className="d-btn d-btn--sm d-btn--quiet" onClick={() => setEditMode(false)}>
               Отмена
+            </button>
+            <button type="button" className="d-btn d-btn--sm d-btn--primary" onClick={save}>
+              Сохранить
             </button>
           </div>
         </div>

@@ -208,11 +208,11 @@ function EntryCard({
             <MentionTextarea value={content} onChange={setContent} rows={4} defaultSettingId={defaultSettingId} />
           </div>
           <div className="entry-card__acts">
-            <button type="button" className="d-btn d-btn--sm d-btn--primary" onClick={save}>
-              Сохранить
-            </button>
             <button type="button" className="d-btn d-btn--sm d-btn--quiet" onClick={() => setEditMode(false)}>
               Отмена
+            </button>
+            <button type="button" className="d-btn d-btn--sm d-btn--primary" onClick={save}>
+              Сохранить
             </button>
           </div>
         </>

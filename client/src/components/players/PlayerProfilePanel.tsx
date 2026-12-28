@@ -282,9 +282,6 @@ export function PlayerProfilePanel({ playerId }: { playerId: number }) {
                     autoComplete="new-password"
                   />
                   <div className="row">
-                    <button className="primary" onClick={account ? saveAccountEdit : createAccount}>
-                      Сохранить
-                    </button>
                     <button
                       onClick={() => {
                         setAccountEditing(false);
@@ -294,6 +291,9 @@ export function PlayerProfilePanel({ playerId }: { playerId: number }) {
                       }}
                     >
                       Отмена
+                    </button>
+                    <button className="primary" onClick={account ? saveAccountEdit : createAccount}>
+                      Сохранить
                     </button>
                   </div>
                   {accountError && <p className="error">{accountError}</p>}
@@ -334,11 +334,11 @@ export function PlayerProfilePanel({ playerId }: { playerId: number }) {
                 <MentionTextarea value={notesDraft} onChange={setNotesDraft} />
               </label>
               <div className="row">
-                <button className="primary" onClick={saveEdit} disabled={saving}>
-                  {saving ? "Сохранение…" : "Сохранить"}
-                </button>
                 <button onClick={() => setEditing(false)} disabled={saving}>
                   Отмена
+                </button>
+                <button className="primary" onClick={saveEdit} disabled={saving}>
+                  {saving ? "Сохранение…" : "Сохранить"}
                 </button>
               </div>
             </div>

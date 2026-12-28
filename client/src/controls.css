@@ -1,0 +1,635 @@
+/* Общие элементы приложения, включая модальные окна в порталах.
+   Размер целей задают --control-height и --tab-height из d-system.css. */
+:root {
+  --ui-border: color-mix(in srgb, var(--ink) 26%, var(--sheet));
+  --ui-soft: color-mix(in srgb, var(--ink) 5%, var(--sheet));
+  --ui-selected: color-mix(in srgb, var(--acid) 15%, var(--sheet));
+  --ui-radius: var(--sp-2);
+  color-scheme: light;
+}
+:root[data-theme-mode="dark"] { color-scheme: dark; }
+
+/* Команды. Кнопки-карточки, ссылки и обложки сохраняют свою раскладку. */
+:root :is(.d-btn, button.primary, .campaign-records__add, .creature-card__edit, .character-avatar-upload, .editable-card-add, .archive-row__act, .canvas-index__map),
+:root button.danger:not(.comp-mini,.context-menu-item),
+:root .population__toolbar > button[aria-haspopup],
+:root body :is(.row,.stack,.ledger,.page-head__actions,.mastering-toolbar,.mastering-shelf__actions,
+  .mastering-shelf__empty,.library-registry__actions,.res-toolbar,.empty-state-action,.cs-bindings__actions,
+  .entry-card__acts,.exit-form__actions,.extra-payment-form,.participation__actions,.sp-inworld-edit__actions,
+  .cast-role--edit,.setting-group-create-inline,.lb-ed__foot,.vessel-cargo__form,.modal-footer) > button:where(:not([class]),[class=""]),
+:root .modal :is(button:not([class]), button[class=""], .wizard-actions button, .profile-actions button):where(:not(.danger)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-3);
+  height: auto;
+  min-height: var(--control-height);
+  min-width: 0;
+  max-width: 100%;
+  padding: calc(var(--sp-2) - var(--sp-0)) var(--control-inset);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: 670 var(--fs-data)/1.12 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  box-shadow: none;
+}
+:root .d-btn.d-btn--quiet { border-color: transparent; background: transparent; }
+:root :is(.d-btn, .campaign-records__add, .creature-card__edit):not(.danger):not(:disabled):hover,
+:root button:where(:not([class]),[class=""]):enabled:hover {
+  background: var(--ui-soft);
+  border-color: var(--muted);
+  color: var(--ink);
+}
+:root :is(body,.modal) :is(.d-btn--primary, button.primary):not(.danger),
+:root :is(body,.modal) :is(.d-btn--primary, button.primary):not(.danger):hover {
+  background: var(--acid);
+  color: var(--acid-text);
+  border-color: transparent;
+  font-weight: 750;
+}
+:root :is(.d-btn--primary, button.primary):enabled:hover { filter: brightness(.93); }
+:root body button.danger:not(.comp-mini,.context-menu-item) {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: transparent;
+  min-height: var(--control-height);
+  border-radius: var(--ui-radius);
+}
+:root :is(button, input, select, textarea):disabled { opacity: .48; cursor: default; }
+:root :is(button, summary, a):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: var(--sp-1);
+}
+:root :is(.d-dots, .entity-dots, .sys-toc__more, .canvas-index__more, .sl-preview, .cs-more summary, .wiki-more summary, .wiki-nav > .wiki-row > .wiki-plain:has(svg:only-child), .modal-x, .entity-page__more) {
+  flex: none;
+  width: var(--control-height);
+  height: var(--control-height);
+  min-height: var(--control-height);
+  border-radius: var(--ui-radius);
+  padding: 0;
+}
+:root .wiki-more summary { display: grid; place-items: center; }
+:root .wiki-more summary:hover { background: var(--ui-soft); }
+:root .wiki-header .d-btn,
+:root .entity-page .population__toolbar .population__create.d-btn {
+  height: auto;
+  font-size: var(--fs-data);
+  padding-inline: var(--control-inset);
+}
+@media (min-width: 861px) and (pointer: fine) {
+  :root[data-target="0"] .d-btn--sm { min-height: 30px; }
+}
+
+/* Не меняем геометрию разлинованных листов и редактируемых узлов. */
+:root body :is(input, select, textarea, label):not(:where(
+  .sheet-page *, .sheet-layout *, .sb-scope *, .react-flow *, .canvas-stage *, .cm-editor *,
+  .sr-only, [hidden]
+)) {
+  /* Поля. Нативный select сохраняет управление с клавиатуры и системный
+     выбор на телефоне. В поддерживающих браузерах оформляем также список. */
+  &:is(
+    input:not([type]), input:is([type="text"], [type="search"], [type="number"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="url"], [type="email"], [type="password"], [type="tel"]),
+    select:not([multiple]), textarea:not(.rt-table-cell-input)
+  ) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    padding: calc(var(--sp-2) - var(--sp-0)) var(--control-inset);
+    font: 450 var(--fs-data)/1.3 var(--font-body);
+    text-transform: none;
+    letter-spacing: normal;
+    background: var(--field);
+    color: var(--ink);
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius);
+    &:not(textarea) { min-height: var(--control-height); }
+  }
+  &:is(input[type="date"],input[type="time"], .wiki-header input, .d-select, .list-page__search, .res-toolbar__search) {
+    height: var(--control-height);
+  }
+  &:is(input[type="file"]) {
+    height: auto;
+    border-radius: var(--ui-radius);
+    border-color: var(--ui-border);
+  }
+  &:is(textarea):not(.rt-table-cell-input) {
+    padding: var(--sp-4) var(--control-inset);
+    font-size: var(--fs-body);
+    line-height: 1.5;
+  }
+  &:is(input,textarea,select):not(:disabled):hover { border-color: var(--muted); }
+  &:is(input,textarea,select):focus-visible {
+    border-color: var(--ink);
+    outline: 1px solid var(--ink);
+    outline-offset: 0;
+  }
+  &:is(input,textarea,select)[aria-invalid="true"] { border-color: var(--mark); outline-color: var(--mark); }
+  &:is(input,textarea)::placeholder { color: var(--muted); opacity: .94; }
+  &:is(select) option { background: var(--field); color: var(--ink); }
+  &:is(select)[aria-label="Добавить подробность"]:not([multiple]) {
+    justify-self: start;
+    width: auto;
+    border-style: dashed;
+    background: var(--sheet);
+    font-weight: 670;
+  }
+  @supports (appearance: base-select) {
+    @media (min-width: 861px) and (pointer: fine) {
+      &:is(select):not([multiple],[size],.plot-phone,.pc-mobile,.wiki-nav select),
+      &:is(select):not([multiple],[size],.plot-phone,.pc-mobile,.wiki-nav select)::picker(select) {
+        appearance: base-select;
+      }
+      &:is(select):not([multiple],[size],.plot-phone,.pc-mobile,.wiki-nav select) {
+        align-items: center;
+        gap: var(--sp-3);
+        text-overflow: ellipsis;
+      }
+      &:is(select)::picker-icon {
+        content: "";
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-right: var(--edge-width) solid currentColor;
+        border-bottom: var(--edge-width) solid currentColor;
+        transform: translateY(-2px) rotate(45deg);
+      }
+      &:is(select)::picker(select) {
+        background: var(--sheet);
+        color: var(--ink);
+        border: 1px solid var(--ui-border);
+        border-radius: var(--sp-3);
+        padding: var(--sp-2);
+        margin-block: var(--sp-2);
+        max-width: calc(100vw - var(--sp-6));
+        max-height: min(330px, 60dvh);
+        box-shadow: 0 8px 26px rgb(0 0 0 / 14%);
+      }
+      &:is(select) option {
+        border-radius: var(--ui-radius);
+        min-height: max(36px, var(--control-height));
+        padding: var(--sp-3) var(--control-inset);
+        white-space: normal;
+        overflow-wrap: anywhere;
+        background: var(--sheet);
+      }
+      &:is(select) option:is(:hover, :focus, :checked) { background: var(--ui-soft); }
+      &:is(select) option:checked { font-weight: 700; }
+      &:is(select) option::checkmark { order: 1; margin-left: auto; }
+    }
+  }
+
+  /* Варианты выбора и флажки. Для системного режима контрастности
+     оставляем родные элементы браузера. */
+  &:is(label):has(> input:is([type="checkbox"],[type="radio"])) {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    min-height: var(--control-height);
+    min-width: 0;
+    gap: var(--sp-4);
+    cursor: pointer;
+    font: 500 var(--fs-data)/1.3 var(--font-body);
+    overflow-wrap: anywhere;
+  }
+  &:is(label):has(> input:disabled) { color: var(--muted); cursor: default; }
+  @media (forced-colors: none) {
+    &:is([type="checkbox"],[type="radio"]):not([role="switch"]) {
+      appearance: none;
+      display: inline-grid;
+      place-items: center;
+      box-sizing: border-box;
+      flex: none;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      margin: 0;
+      border: 1px solid var(--muted);
+      border-radius: 3px;
+      background: var(--field);
+      cursor: pointer;
+    }
+    &[type="checkbox"]:not([role="switch"]):is(:checked,:indeterminate) {
+      background: var(--ink);
+      border-color: var(--ink);
+    }
+    &[type="checkbox"]:not([role="switch"]):checked::after {
+      content: "";
+      width: 9px;
+      height: 5px;
+      margin: 0;
+      border: solid var(--sheet);
+      border-width: 0 0 2px 2px;
+      transform: translateY(-1px) rotate(-45deg);
+    }
+    &[type="checkbox"]:indeterminate::after {
+      content: "";
+      width: 10px;
+      border-bottom: 2px solid var(--sheet);
+    }
+    &[type="radio"]:not([role="switch"]) { border-radius: 50%; }
+    &[type="radio"]:not([role="switch"]):checked { border-color: var(--ink); box-shadow: inset 0 0 0 4px var(--ink); }
+    &[role="switch"] {
+      appearance: none;
+      width: 34px;
+      height: 20px;
+      flex: none;
+      border: 1px solid transparent;
+      border-radius: 20px;
+      background: var(--ui-border);
+      padding: var(--sp-1);
+    }
+    &[role="switch"]::after {
+      content: "";
+      display: block;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--sheet);
+    }
+    &[role="switch"]:checked { background: var(--ink); }
+    &[role="switch"]:checked::after { margin-left: auto; }
+  }
+}
+
+:root .profile-session label,
+:root .modal :is(.stack,form) > label:not([class]):has(> :is(input:not([type="checkbox"],[type="radio"],[type="file"]),textarea,select,.rt-editor)),
+:root :is(.wiki-form-body,.record-form,.mention-picker-modal) label:has(> :is(input,textarea,select)):not(:has(> input:is([type="checkbox"],[type="radio"]))) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: var(--sp-3);
+}
+:root .profile-session label,
+:root :is(.wiki-form,.record-form,.editable-card-field) :is(label,.paper-label),
+:root .modal :is(.stack,form,.wizard) label:not([class]):has(> :is(input:not([type="checkbox"],[type="radio"],[type="file"]),textarea,select,.rt-editor)),
+:root label.editable-card-field,
+:root .wiki-details > summary {
+  font: 680 var(--fs-data)/1.3 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--ink);
+}
+:root .profile-session :is(select,input),
+:root :is(.record-form,.editable-card-field) :is(select,input:not([type="checkbox"],[type="radio"])) { width: 100%; }
+
+/* Вкладки и переключатели. Сохраняем существующие сетки и замену
+   вкладок списком в узких колонках. */
+:root body :is(.plot-tabs, .tabs) { border-bottom: 1px solid var(--line); }
+:root body :is(.plot-tabs button, .tabs > button:not(.entity-page__more,.entity-page__tabs-more)) {
+  position: relative;
+  border: none;
+  box-shadow: none;
+  min-height: max(40px, var(--tab-height));
+  background: transparent;
+  color: var(--muted);
+  font: 560 var(--fs-data)/1.2 var(--font-body);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root body :is(.plot-tabs button,.tabs > button:not(.entity-page__more,.entity-page__tabs-more)):hover { background: var(--ui-soft); color: var(--ink); }
+:root body :is(.plot-tabs button[aria-pressed="true"],.tabs > button.active) {
+  color: var(--ink);
+  background: transparent;
+  font-weight: 750;
+}
+:root body :is(.plot-tabs button[aria-pressed="true"],.tabs > button.active)::after {
+  content: "";
+  position: absolute;
+  inset: auto var(--sp-2) 0;
+  height: 3px;
+  border-radius: var(--ui-radius);
+  background: currentColor;
+}
+:root .entity-page .population__toolbar .population__seg,
+:root :is(.seg,.d-seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) {
+  max-width: 100%;
+  border: none;
+  background: var(--ui-soft);
+  border-radius: var(--sp-3);
+  padding: var(--sp-1);
+  gap: var(--sp-1);
+}
+:root :is(.seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) { flex-wrap: wrap; }
+:root body :is(.seg,.d-seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) > button:not(:disabled),
+:root :is(.seg,.d-seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) > button:disabled {
+  height: auto;
+  min-height: var(--control-height);
+  min-width: 0;
+  padding: var(--sp-2) var(--sp-4);
+  border: none;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: var(--ink);
+  font: 600 var(--fs-data)/1.2 var(--font-body);
+  text-align: center;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root :is(.seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) > button { flex: 1 1 auto; }
+:root .d-seg--scroll > button { flex: none; }
+:root body :is(.seg,.d-seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) > button:is(.active,.is-active,[aria-pressed="true"]):not(:disabled) {
+  background: var(--ink);
+  color: var(--sheet);
+  filter: none;
+}
+:root :is(.seg,.d-seg,.pc-modes,.population__seg,.xl-tabs,.canvas-index-tabs) > button:focus-visible { outline-offset: -3px; }
+
+/* Записи, метки и меню */
+:root :is(.wiki-category,.wiki-item,.pc-row,.cw-row,.plot-list button,.cw-pick,.co-item,.ws-item) {
+  border-radius: var(--ui-radius);
+}
+:root :is(.wiki-category,.wiki-item,.pc-row,.cw-row,.plot-list button):is([aria-pressed="true"],[aria-current="true"],.active) {
+  background: var(--ui-selected);
+  box-shadow: inset 4px 0 var(--acid);
+  color: var(--ink);
+}
+:root :is(.wiki-stamp,.maps-gch,.set-gch,.population__chip,.genre-chip,button.d-tag,.relation-target-chip,.d-chip) {
+  border-radius: var(--ui-radius);
+  font: 590 var(--fs-data)/1.25 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+  transform: none;
+}
+:root :is(.wiki-stamp,.relation-target-chip) {
+  background: var(--ui-soft);
+  border: 0;
+  padding: var(--sp-2) var(--sp-4);
+  color: var(--ink);
+}
+:root button:is(.maps-gch,.set-gch,.population__chip,.genre-chip,.d-tag,.d-chip) { min-height: var(--control-height); }
+:root :is(.set-gch,.maps-gch,.genre-chip,.population__chip) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:root :is(span.set-gch,span.maps-gch) {
+  font-size: var(--fs-meta);
+  border-color: var(--ui-border);
+  background: var(--ui-soft);
+}
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items,.entity-search-results,.rt-format-popover) {
+  background: var(--sheet);
+  color: var(--ink);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--sp-3);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 14%);
+}
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items) button {
+  min-height: max(36px, var(--control-height));
+  border-radius: var(--ui-radius);
+  padding: var(--sp-3) var(--control-inset);
+  font: 500 var(--fs-data)/1.25 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root :is(.context-menu,.wiki-more > div,.cs-more > div,.library-menu__items) button:not(.danger):is(:hover,:focus-visible,.open) {
+  color: var(--ink);
+  background: var(--ui-soft);
+}
+
+/* Редактор сохраняет место под вставку упоминаний и ссылок до фокуса. */
+:root .rt-editor .rt-editor-tools .rt-btn {
+  height: var(--control-height);
+  min-width: var(--control-height);
+  border-radius: var(--ui-radius);
+  color: var(--ink);
+}
+:root body .rt-editor textarea.rt-prose-input:first-child {
+  padding-inline-end: calc(2 * var(--control-height) + var(--sp-5));
+  min-height: calc(var(--control-height) + var(--sp-4));
+}
+:root .modal .wiki-main-text .rt-editor textarea.rt-prose-input:first-child { min-height: 6em; }
+:root .rt-editor :is(.rt-editor-strip,.rt-editor-tools) {
+  background: var(--ui-soft);
+  border-radius: var(--ui-radius);
+}
+:root .rt-editor .rt-btn:hover { background: var(--ui-border); }
+
+/* Общая рамка и подвал, без изменения размера специальных окон
+   (досье, отношения, кадрирование и широкие формы с внутренней прокруткой). */
+:root .modal {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--sp-4);
+  overscroll-behavior: contain;
+  box-shadow: 0 12px 45px rgb(0 0 0 / 18%);
+}
+:root .modal:where([class="modal"],.profile-export,.profile-session):not([style]) {
+  width: min(510px, 100%);
+  max-width: 100%;
+  max-height: min(92dvh, 100%);
+}
+:root .modal[class="modal modal-wide"] { overflow-y: auto; }
+:root .modal > .wizard > .row:first-child > h3,
+:root .modal > :is(h2,h3):first-child,
+:root .modal > :is(.stack,form,.wiki-form) > :is(h2,h3):first-child {
+  font-family: var(--font-body);
+  font-size: var(--fs-h2);
+  font-weight: 760;
+  text-transform: none;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+:root .modal:has(> .wizard > .row:first-child > h3) { padding-top: var(--sp-7); }
+:root .modal > .wizard > .row:first-child:has(> h3) {
+  flex-wrap: wrap;
+  padding-right: var(--control-height);
+  padding-bottom: var(--sp-5);
+  border-bottom: 1px solid var(--line);
+}
+:root .modal .modal-x { top: var(--sp-4); right: var(--sp-4); }
+:root :is(.profile-actions,.wiki-actions,.modal-footer) {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+}
+:root .profile-actions {
+  padding-top: var(--sp-5);
+  border-top: 1px solid var(--line);
+}
+:root .profile-extra { margin-right: auto; }
+:root .profile-dates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: var(--sp-5);
+}
+:root .modal:is(.profile-export,.profile-session,:has(> .record-form)) .profile-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--sp-7));
+  background: var(--sheet);
+  margin-bottom: calc(-1 * var(--sp-7));
+  padding-bottom: var(--sp-6);
+}
+:root .modal .profile-actions button,
+:root .modal .wiki-actions button { min-width: 0; max-width: 100%; }
+@media (max-width: 560px) {
+  :root .modal .profile-extra { flex-basis: 100%; }
+  :root .modal .profile-extra button { flex: 1 1 auto; }
+  :root .modal .wizard-actions .profile-extra { display: flex; }
+  :root .modal :is(.wiki-actions,.profile-actions) > button:not(.wiki-link) {
+    padding-inline: var(--sp-3);
+    flex: 1 1 0;
+  }
+  :root .modal :is(.wiki-actions,.profile-actions) > .wiki-link { flex-basis: 100%; }
+  :root .modal .wiki-actions { gap: var(--sp-3); }
+  :root .modal :is(.seg,.pc-modes) > button { padding-inline: var(--sp-2); }
+}
+
+:root .plot-meeting label {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  width: min(100%, 290px);
+  font-size: var(--fs-data);
+}
+:root .plot-meeting label select { width: 100%; }
+:root :is(.wiki-list h2, .wiki-item strong, .wiki-article h3) {
+  font: 720 var(--fs-h3)/1.25 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root .wiki-nav > .wiki-plain { min-height: var(--control-height); }
+@container (max-width: 360px) {
+  :root .entity-page .wiki-header .d-seg > button:not(:disabled) { padding-inline: var(--sp-1); font-size: var(--fs-data); }
+  :root .wiki-header .d-btn { padding-inline: var(--sp-1); font-size: var(--fs-data); }
+  :root .wiki-nav > .wiki-plain { gap: var(--sp-1); padding-inline: 0; font-size: var(--fs-data); }
+  :root .wiki-nav .wiki-row { gap: var(--sp-1); }
+  :root .entity-page .wiki-nav select:not([multiple]) {
+    padding-inline: var(--sp-2);
+    font-size: var(--fs-data);
+  }
+  :root .entity-page .wiki-filters select { flex-basis: 110px; padding-inline: var(--sp-2); font-size: var(--fs-data); }
+}
+
+:root .modal:is(.profile-export,.profile-session,:has(> .record-form)) {
+  scroll-padding-bottom: calc(var(--control-height) + var(--sp-8));
+}
+:root .modal.wiki-dialog .wiki-form > h2 {
+  margin-inline: 0;
+  padding-inline: 0 var(--control-height);
+  padding-bottom: var(--sp-4);
+  border-bottom: 1px solid var(--line);
+}
+:root .modal.wiki-dialog .wiki-form-body { margin-inline: 0; padding-inline: var(--sp-1); }
+:root .modal .relation-target-chip > button[title] {
+  background: transparent;
+  min-height: 26px;
+  min-width: 26px;
+  padding: 0;
+  border: none;
+}
+:root :is(.wiki-nav h2.d-plate, .d-gh .d-plate, .set-ov .d-plate) {
+  background: transparent;
+  color: var(--ink);
+  text-transform: none;
+  font: 720 var(--fs-h3)/1.25 var(--font-body);
+  letter-spacing: normal;
+}
+:root :is(.wiki-actions,.profile-actions,.modal-footer):has(> button.primary, > .d-btn--primary) {
+  align-items: stretch;
+}
+
+/* Составные поля рисуют одну рамку вокруг значка и строки поиска. */
+:root body :is(.d-field, .mastering-search, .sl-search, .media-gallery__search, .population__toolbar .population__search) {
+  height: var(--control-height);
+  min-width: 0;
+  background: var(--field);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+}
+:root body :is(.d-field, .mastering-search, .sl-search, .media-gallery__search):focus-within {
+  outline: 1px solid var(--ink);
+  border-color: var(--ink);
+}
+:root body :is(.app-shell,.modal) :is(.d-field, .mastering-search, .sl-search, .media-gallery__search) input:not([type="hidden"]) {
+  min-height: 0;
+  height: 100%;
+  border: none;
+  padding: 0;
+  outline: 0;
+  background: transparent;
+}
+:root .entity-page .population__toolbar .population__chip,
+:root .entity-page .chr-tc {
+  border-radius: var(--ui-radius);
+  height: auto;
+  min-height: var(--control-height);
+  font: 590 var(--fs-data)/1.25 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+}
+:root .entity-page .chr-tc.is-on {
+  background: var(--ui-soft);
+  border-color: var(--ui-border);
+}
+:root .rg-legend__all {
+  font: 550 var(--fs-data)/1.25 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root .entity-page .population__toolbar > button[aria-haspopup] { min-width: var(--control-height); }
+:root .entity-page :is(.place-card__foot, .campaign-col) > button { min-height: var(--control-height); }
+:root .entity-page .plot-list button { min-height: var(--control-height); }
+
+:root :is(.row,.entry-card__acts,.exit-form__actions,.sp-inworld-edit__actions,.participation__actions):has(> button.primary:last-child) {
+  flex-wrap: wrap;
+  align-items: center;
+}
+:root .modal .row:has(> button.primary:last-child) { justify-content: flex-end; }
+:root :is(.d-btn.is-on, .d-btn[aria-pressed="true"], .canvas-index-tab.is-active) {
+  color: var(--sheet);
+  background: var(--ink);
+}
+:root .app-content input[type="file"] { min-width: 0; max-width: 100%; }
+:root input[type="file"]::file-selector-button {
+  min-height: var(--control-height);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--sheet);
+  color: var(--ink);
+  padding-inline: var(--control-inset);
+  margin-right: var(--sp-4);
+  cursor: pointer;
+  font: 670 var(--fs-data)/1.12 var(--font-body);
+}
+:root input[type="file"]::file-selector-button:hover { background: var(--ui-soft); }
+
+:root .sl-preview-volume input { min-width: 0; }
+:root .sl-alert > .d-btn { flex: none; }
+@media (max-width: 560px) {
+  :root .sl-alert { flex-wrap: wrap; }
+  :root .sl-alert-body { flex-basis: 65%; }
+  :root .sl-alert > .d-btn { margin-left: auto; }
+}
+
+:root .sys-toc-mobile > button.d-btn { justify-content: space-between; }
+:root .player-profile__interest > .card:has(> .editable-card-add) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+}
+:root .player-profile__interest > .card > .editable-card-add { grid-column: 1 / -1; }
+:root .modal label:not([class]) > :is(select,input:not([type="checkbox"],[type="radio"],[type="file"],[type="range"],[type="color"]),textarea):only-child { width: 100%; }
+
+:root .reg-tile > .entity-dots:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  color: var(--sheet);
+  background: var(--ink);
+}
+:root :is(.sl-preview, .sys-toc__more, .canvas-index__more):hover { background: var(--ui-soft); }
+:root :is(.sp-inworld, .sw-tile.is-add, .place-card__add) {
+  border-radius: var(--ui-radius);
+  min-height: var(--control-height);
+  font: 600 var(--fs-data)/1.2 var(--font-body);
+  text-transform: none;
+  letter-spacing: normal;
+}
+:root .player-profile__account > summary { row-gap: var(--sp-2); }

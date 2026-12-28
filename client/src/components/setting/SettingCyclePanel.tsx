@@ -330,11 +330,11 @@ function CycleGroupModal({
           ))}
         </div>
         <div className="row">
-          <button type="submit" className="primary" disabled={!name.trim()}>
-            {group ? "Сохранить" : "Создать"}
-          </button>
           <button type="button" onClick={onClose}>
             Отмена
+          </button>
+          <button type="submit" className="primary" disabled={!name.trim()}>
+            {group ? "Сохранить" : "Создать"}
           </button>
           {group && (
             <button type="button" className="danger" onClick={remove}>

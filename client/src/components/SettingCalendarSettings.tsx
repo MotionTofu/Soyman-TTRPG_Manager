@@ -170,8 +170,8 @@ export function SettingCalendarSettings({ settingId }: Props) {
           </div>
 
           <div className="row">
-            <button className="primary" onClick={save}>Сохранить</button>
             <button onClick={() => setEditing(false)}>Отмена</button>
+            <button className="primary" onClick={save}>Сохранить</button>
           </div>
         </div>
       )}

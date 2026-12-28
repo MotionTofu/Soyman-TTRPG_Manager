@@ -645,10 +645,10 @@ function ArticleCard({
           >
             <MentionTextarea value={content} onChange={setContent} rows={4} defaultSettingId={defaultSettingId} />
             <div className="row" style={{ marginTop: 8 }}>
+              <button onClick={handleCancel} disabled={saving}>Отмена</button>
               <button className="primary" onClick={save} disabled={saving}>
                 {saving ? "Сохранение…" : "Сохранить"}
               </button>
-              <button onClick={handleCancel} disabled={saving}>Отмена</button>
             </div>
           </div>
         ) : (

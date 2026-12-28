@@ -538,10 +538,10 @@ function MainEditor({
         />
       </label>
       <div className="row" style={{ alignItems: "center" }}>
+        <button onClick={cancelEdit}>Отмена</button>
         <button className="primary" onClick={save} disabled={!dirty || saving}>
           {saving ? "Сохранение…" : "Сохранить"}
         </button>
-        <button onClick={cancelEdit}>Отмена</button>
         {!dirty && (
           <span className="muted" style={{ fontSize: "var(--fs-micro)" }}>
             Все изменения сохранены

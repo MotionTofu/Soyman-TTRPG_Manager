@@ -277,11 +277,11 @@ export const AutoFeatureListEdit = memo(function AutoFeatureListEdit({
             <input autoFocus placeholder="Название" value={draftName} onChange={(e) => setDraftName(e.target.value)} />
             <MentionTextarea value={draftDescription} onChange={setDraftDescription} rows={2} />
             <div className="row">
-              <button type="button" className="primary" onClick={confirmAdd}>
-                Добавить
-              </button>
               <button type="button" onClick={cancelAdd}>
                 Отмена
+              </button>
+              <button type="button" className="primary" onClick={confirmAdd}>
+                Добавить
               </button>
             </div>
           </div>

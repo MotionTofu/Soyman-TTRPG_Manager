@@ -333,10 +333,10 @@ function ChapterCard<T extends ChapterLike>({
                 <MentionTextarea value={content} onChange={setContent} rows={8} defaultSettingId={defaultSettingId} />
               </div>
               <div className="row">
+                <button onClick={() => setEditMode(false)}>Отмена</button>
                 <button className="primary" onClick={save}>
                   Сохранить
                 </button>
-                <button onClick={() => setEditMode(false)}>Отмена</button>
               </div>
             </>
           ) : (

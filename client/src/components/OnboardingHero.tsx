@@ -300,11 +300,11 @@ export function OnboardingHero({ systems, settings, campaigns, players = [], ses
             </label>
             {sessionError && <span className="backup-info error">{sessionError}</span>}
             <div className="row">
-              <button className="primary" onClick={createSession} disabled={sessionCreating}>
-                {sessionCreating ? "Создаю…" : "Создать"}
-              </button>
               <button onClick={() => setShowSessionModal(false)} disabled={sessionCreating}>
                 Отмена
+              </button>
+              <button className="primary" onClick={createSession} disabled={sessionCreating}>
+                {sessionCreating ? "Создаю…" : "Создать"}
               </button>
             </div>
           </div>

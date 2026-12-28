@@ -475,11 +475,11 @@ function ArtifactHead({
           <span className="editable-card-field-label">Секрет</span>
           <MentionTextarea value={secretDraft} onChange={setSecretDraft} rows={2} autoGrow defaultSettingId={settingId} />
           <div className="row">
-            <button type="button" className="primary" onClick={save} disabled={saving}>
-              {saving ? "Сохраняю…" : "Сохранить"}
-            </button>
             <button type="button" onClick={() => setEditing(false)} disabled={saving}>
               Отмена
+            </button>
+            <button type="button" className="primary" onClick={save} disabled={saving}>
+              {saving ? "Сохраняю…" : "Сохранить"}
             </button>
           </div>
         </div>

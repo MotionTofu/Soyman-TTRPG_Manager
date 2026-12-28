@@ -595,11 +595,11 @@ export function StoragesSettingsPage() {
                   {renamingId === s.id ? (
                     <span style={{ flex: 1, display: "flex", gap: 6, alignItems: "center" }}>
                       <input value={renameDraft} onChange={(e) => setRenameDraft(e.target.value)} autoFocus disabled={renamingSaving} onKeyDown={(e) => { if (e.key === "Enter") void saveRename(); if (e.key === "Escape") setRenamingId(null); }} style={{ flex: 1 }} aria-label="Новое название хранилища" />
-                      <button className="primary" onClick={saveRename} disabled={renamingSaving} style={{ height: 26, padding: "0 8px" }}>
-                        {renamingSaving ? "…" : "Сохранить"}
-                      </button>
                       <button onClick={() => setRenamingId(null)} disabled={renamingSaving} style={{ height: 26 }}>
                         Отмена
+                      </button>
+                      <button className="primary" onClick={saveRename} disabled={renamingSaving} style={{ height: 26, padding: "0 8px" }}>
+                        {renamingSaving ? "…" : "Сохранить"}
                       </button>
                     </span>
                   ) : (

@@ -5,8 +5,25 @@
    следует теме приложения (Q4). */
 
 /* ---- Шапка: имя заголовочным шрифтом, строка-досье машинописью. ---- */
+/* Учитываем поля .app-content с обеих сторон. 100vw включает ещё
+   и полосу прокрутки, из-за чего правый край уходил под неё. */
 body.sheet-fullscreen .sheet-bar {
+  width: calc(100% + 2 * var(--sp-4));
   gap: var(--sp-4) var(--sp-6);
+}
+@media (max-width: 860px) {
+  body.sheet-fullscreen .sheet-page:not(:has(.dnd-app-dossier-sheet)) {
+    margin-inline: calc(-1 * var(--sp-4));
+  }
+  body.sheet-fullscreen .sheet-page:not(:has(.dnd-app-dossier-sheet)) .sheet-bar { width: 100%; }
+}
+body.sheet-fullscreen .sheet-bar > :is(.sheet-bar-back, .sheet-bar-toggle, .sheet-bar-btn) {
+  border-radius: var(--sp-2);
+  border-width: 1px;
+}
+@media (max-width: 480px) {
+  body.sheet-fullscreen .sheet-bar { column-gap: var(--sp-4); }
+  body.sheet-fullscreen .sheet-bar-status { flex-basis: auto; max-width: 36%; }
 }
 body.sheet-fullscreen .sheet-bar-title {
   flex-direction: row;
@@ -35,17 +52,15 @@ body.sheet-fullscreen .sheet-bar-status {
 }
 .sheet-bar > button.sheet-bar-btn {
   flex: none;
-  height: 36px;
+  height: var(--control-height);
   padding: 0 var(--sp-5);
   border: var(--edge-width) solid var(--nav-ink);
   border-radius: 0;
   background: transparent;
   color: var(--nav-ink);
-  font-family: var(--font-ui);
-  font-size: var(--fs-meta);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font: 670 var(--fs-data)/1.12 var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
 }
 .sheet-bar > button.sheet-bar-btn:hover {
   background: var(--nav-ink);

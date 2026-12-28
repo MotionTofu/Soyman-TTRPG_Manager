@@ -295,10 +295,10 @@ export function SceneDetailPage() {
                         onChange={(e) => setTransitionLabel(e.target.value)}
                         style={{ flex: "1 1 140px" }}
                       />
+                      <button className="d-btn d-btn--ghost" onClick={() => setAddingTransition(false)}>Отмена</button>
                       <button className="primary" onClick={addTransition} disabled={!transitionTarget}>
                         Добавить
                       </button>
-                      <button className="d-btn d-btn--ghost" onClick={() => setAddingTransition(false)}>Отмена</button>
                     </div>
                     )}
                   </div>

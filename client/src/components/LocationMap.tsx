@@ -344,10 +344,10 @@ export function LocationMap({
               Всегда показывать подписи пинов
             </label>
             <div className="row">
+              <button onClick={() => setShowSettings(false)}>Отмена</button>
               <button className="primary" onClick={saveSettings}>
                 Сохранить
               </button>
-              <button onClick={() => setShowSettings(false)}>Отмена</button>
             </div>
           </div>
         </Modal>
@@ -373,6 +373,7 @@ export function LocationMap({
               Оставить копию карты здесь
             </label>
             <div className="row">
+              <button onClick={() => setTransferOpen(false)}>Отмена</button>
               <button
                 className="primary"
                 disabled={transferTarget == null || transferTarget === locationId || transferring}
@@ -380,7 +381,6 @@ export function LocationMap({
               >
                 {transferring ? "Переношу…" : "Перенести"}
               </button>
-              <button onClick={() => setTransferOpen(false)}>Отмена</button>
             </div>
           </div>
         </Modal>

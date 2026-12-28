@@ -38,7 +38,7 @@ function Editor({ title, children, close, save, busy, disabled, extra }: {
       <h2>{title}</h2>
       <div className="wiki-form-body">{children}</div>
       <div className="wiki-actions">
-        {extra}
+        {extra && <div className="wiki-row profile-extra">{extra}</div>}
         <button className="d-btn" disabled={busy} onClick={close}>Отмена</button>
         <button className="d-btn d-btn--primary" disabled={busy || disabled} onClick={save}>Сохранить</button>
       </div>

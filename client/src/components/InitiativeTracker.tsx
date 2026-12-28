@@ -591,11 +591,11 @@ function DndInitiativeTracker({ sessionId, title }: Props & { title?: ReactNode 
               />
             </label>
             <div className="row">
-              <button type="button" className="primary" onClick={addCustom} disabled={!customName.trim()}>
-                Добавить
-              </button>
               <button type="button" onClick={closeCustom}>
                 Отмена
+              </button>
+              <button type="button" className="primary" onClick={addCustom} disabled={!customName.trim()}>
+                Добавить
               </button>
             </div>
           </div>

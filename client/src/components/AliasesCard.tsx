@@ -79,10 +79,10 @@ export function AliasesCard({
             />
           </label>
           <div className="row">
+            <button onClick={() => setEditing(false)}>Отмена</button>
             <button className="primary" onClick={() => void save()}>
               Сохранить
             </button>
-            <button onClick={() => setEditing(false)}>Отмена</button>
           </div>
         </div>
       ) : (

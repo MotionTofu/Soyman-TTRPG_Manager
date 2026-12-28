@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "./LegacyFormActions";
 import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { Link } from "react-router-dom";
 import { useSearch } from "../data/search";
@@ -107,6 +108,7 @@ export function RelationsTab({ entityType, entityId, entityName, defaultSettingI
   // Адресатов может быть сразу несколько: тон и название у них общие, а лор —
   // свой у каждой связи, поэтому он спрашивается только когда адресат один.
   const [targets, setTargets] = useState<SearchResult[]>(initialTarget ? [initialTarget] : []);
+  const targetName = targets.length === 1 ? targets[0].title : "выбранные";
   const [direction, setDirection] = useState<"outgoing" | "incoming">("outgoing");
   const [mirror, setMirror] = useState(false);
   const [draftTone, setDraftTone] = useState<RelationTone>("neutral");
@@ -362,12 +364,12 @@ export function RelationsTab({ entityType, entityId, entityName, defaultSettingI
                   defaultSettingId={defaultSettingId}
                 />
               </label>
-              <div className="row">
+              <LegacyFormActions>
                 <button className="primary" onClick={() => saveEdit(r.id)}>
                   Сохранить
                 </button>
                 <button onClick={() => setEditingId(null)}>Отмена</button>
-              </div>
+              </LegacyFormActions>
             </>
           ) : (
             <>
@@ -508,10 +510,10 @@ export function RelationsTab({ entityType, entityId, entityName, defaultSettingI
               onChange={(e) => setDirection(e.target.value as "outgoing" | "incoming")}
             >
               <option value="outgoing">
-                {entityName} ⟶ выбранные (отношение {entityName} к ним)
+                {entityName} → {targetName}
               </option>
               <option value="incoming">
-                выбранные ⟶ {entityName} (их отношение к {entityName})
+                {targetName} → {entityName}
               </option>
             </select>
           </label>
@@ -557,12 +559,12 @@ export function RelationsTab({ entityType, entityId, entityName, defaultSettingI
               <span className="muted">Подробности у каждой связи свои — впишутся потом, в самих связях.</span>
             </div>
           )}
-          <div className="row">
+          <LegacyFormActions>
             <button className="primary" onClick={confirmAdd}>
               {targets.length > 1 ? `Добавить связи (${targets.length})` : "Добавить связь"}
             </button>
             <button onClick={resetDraft}>Отмена</button>
-          </div>
+          </LegacyFormActions>
         </div>
       )}
 

@@ -2083,8 +2083,8 @@ function BoardTile({
             onKeyDown={(e) => { if (e.key === "Escape") setRenaming(null); }}
             style={{ flex: 1, minWidth: 0 }}
           />
-          <button type="submit" className="primary" disabled={!renaming.trim()}>OK</button>
           <button type="button" onClick={() => setRenaming(null)}>Отмена</button>
+          <button type="submit" className="primary" disabled={!renaming.trim()}>OK</button>
         </form>
       )}
       <div className="muted" style={{ fontFamily: "var(--font-mono)", fontSize: "var(--fs-meta)" }}>
@@ -2188,10 +2188,10 @@ function GroupAdd({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Escape") setForm(null); }}
         />
+        <button type="button" onClick={() => setForm(null)}>Отмена</button>
         <button type="submit" className="primary" disabled={!name.trim() || busy}>
           {busy ? "Создаю…" : "Создать"}
         </button>
-        <button type="button" onClick={() => setForm(null)}>Отмена</button>
       </form>
     );
   }
@@ -6302,10 +6302,10 @@ export function CanvasPage() {
                         onChange={(e) => setNewBoardName(e.target.value)}
                         onKeyDown={(e) => { if (e.key === "Escape") setNewBoardName(null); }}
                       />
+                      <button type="button" onClick={() => setNewBoardName(null)}>Отмена</button>
                       <button type="submit" className="primary" disabled={!newBoardName.trim() || creatingBoard}>
                         {creatingBoard ? "Создаю…" : "Создать"}
                       </button>
-                      <button type="button" onClick={() => setNewBoardName(null)}>Отмена</button>
                     </form>
                   )}
                 </div>

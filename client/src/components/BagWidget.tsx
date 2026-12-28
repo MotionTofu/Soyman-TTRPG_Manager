@@ -287,10 +287,10 @@ function UnloadModal({
           })}
         </div>
         <div className="row">
+          <button onClick={onCancel}>Отмена</button>
           <button className="primary" onClick={confirm}>
             Выгрузить
           </button>
-          <button onClick={onCancel}>Отмена</button>
         </div>
       </div>
     </Modal>

@@ -572,10 +572,10 @@ export function SessionDetailPage() {
           if (e.key === "Escape") setEditingTitle(false);
         }}
       />
+      <button onClick={() => setEditingTitle(false)}>Отмена</button>
       <button className="primary" onClick={saveTitle}>
         Сохранить
       </button>
-      <button onClick={() => setEditingTitle(false)}>Отмена</button>
     </div>
   );
 
@@ -888,10 +888,10 @@ export function SessionDetailPage() {
                       <span className="sp-inworld-edit__error">{inworldValidationError}</span>
                     )}
                     <div className="sp-inworld-edit__actions">
+                      <button onClick={() => setEditingInworldDate(false)}>Отмена</button>
                       <button className="primary" onClick={saveInworldDate} disabled={!!inworldValidationError}>
                         Сохранить дату
                       </button>
-                      <button onClick={() => setEditingInworldDate(false)}>Отмена</button>
                     </div>
                     {calendar.months.length === 0 && (
                       <span className="muted sp-inworld-edit__hint">
@@ -970,6 +970,7 @@ export function SessionDetailPage() {
                   «{pendingReveal.title}» отметится как раскрытая в этой сессии и попадёт в «Раскрылось в этот вечер». Отменить можно в течение 5 секунд.
                 </p>
                 <div className="row">
+                  <button onClick={() => setPendingReveal(null)}>Отмена</button>
                   <button
                     className="primary"
                     onClick={() => {
@@ -980,7 +981,6 @@ export function SessionDetailPage() {
                   >
                     Раскрыть
                   </button>
-                  <button onClick={() => setPendingReveal(null)}>Отмена</button>
                 </div>
               </div>
             </Modal>

@@ -102,11 +102,11 @@ export function ExtraPayments({ campaignId, roster, currency }: { campaignId: nu
             ))}
           </select>
           <input value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} placeholder="За что" aria-label="Комментарий" />
-          <button type="button" className="primary" disabled={!(Number(draft.amount) > 0)} onClick={() => void add()}>
-            Записать
-          </button>
           <button type="button" onClick={() => setAdding(false)}>
             Отмена
+          </button>
+          <button type="button" className="primary" disabled={!(Number(draft.amount) > 0)} onClick={() => void add()}>
+            Записать
           </button>
         </div>
       ) : null}

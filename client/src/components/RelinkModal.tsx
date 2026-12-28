@@ -110,10 +110,10 @@ export function RelinkModal({
             </p>
             {error ? <p style={{ color: "var(--accent)" }}>{error}</p> : null}
             <div className="row">
+              <button onClick={onClose}>Отмена</button>
               <button className="primary" onClick={apply} disabled={busy || !newPath.trim()}>
                 Привязать
               </button>
-              <button onClick={onClose}>Отмена</button>
             </div>
           </>
         ) : (

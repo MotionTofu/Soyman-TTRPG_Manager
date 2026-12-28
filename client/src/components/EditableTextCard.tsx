@@ -199,10 +199,10 @@ export function EditableTextCard({
             )}
           </div>
           <div className="row">
+            <button disabled={saving} onClick={cancelEdit}>Отмена</button>
             <button className="primary" disabled={saving || local.conflict} onClick={handleSave}>
               Сохранить
             </button>
-            <button disabled={saving} onClick={cancelEdit}>Отмена</button>
             {extraAction && (
               <>
                 <span style={{ flex: 1 }} />

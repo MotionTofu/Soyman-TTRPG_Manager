@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "../LegacyFormActions";
 import { useMemo, useState } from "react";
 import { useAction, useResource, write } from "../../data/hooks";
 import { labelled } from "../../data/notices";
@@ -199,14 +200,14 @@ export function RecordFormModal(props: Props) {
             <option value="">вне встречи</option>
           </select>
         </label>
-        <div className="row">
+        <LegacyFormActions>
           <button type="submit" className="primary" disabled={!text.trim() || saving}>
             {replace ? "Заменить" : "Сохранить"}
           </button>
           <button type="button" onClick={onClose}>
             Отмена
           </button>
-        </div>
+        </LegacyFormActions>
       </form>
     </Modal>
   );

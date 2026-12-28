@@ -175,6 +175,7 @@ export function TidyCompendiumDialog({ systemId, onClose }: { systemId: number; 
             </p>
           )}
           <div className="row" style={{ marginTop: 12 }}>
+            <button onClick={onClose}>Отмена</button>
             <button
               className="primary"
               onClick={() => (plan.candidates.length ? setStep("candidates") : run())}
@@ -182,7 +183,6 @@ export function TidyCompendiumDialog({ systemId, onClose }: { systemId: number; 
             >
               Дальше
             </button>
-            <button onClick={onClose}>Отмена</button>
           </div>
         </div>
       )}

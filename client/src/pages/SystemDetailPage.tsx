@@ -457,10 +457,10 @@ export function SystemDetailPage() {
           {exportBusy && <ExportProgress label="Идёт экспорт…" />}
           {exportError && !exportBusy && <ExportProgress error={exportError} />}
           <div className="row" style={{ marginTop: 12 }}>
+            <button disabled={exportBusy} onClick={() => { setExporting(false); setExportError(null); }}>Отмена</button>
             <button className="primary" disabled={exportBusy} onClick={() => exportSystem(exportImages)}>
               {exportBusy ? "Экспортируем…" : "Экспорт"}
             </button>
-            <button disabled={exportBusy} onClick={() => { setExporting(false); setExportError(null); }}>Отмена</button>
           </div>
         </Modal>
       )}

@@ -337,8 +337,8 @@ function SecretsContent({ campaign }: PanelProps) {
           <p style={{ margin: 0, fontWeight: 600 }}>Раскрыть «{pendingReveal.title}»?</p>
           <p className="muted" style={{ margin: "4px 0 8px" }}>Отметка уйдёт игрокам и попадёт в резюме сессии.</p>
           <div className="row">
-            <button className="primary" onClick={confirmReveal}>Раскрыть</button>
             <button onClick={() => setPendingReveal(null)}>Отмена</button>
+            <button className="primary" onClick={confirmReveal}>Раскрыть</button>
           </div>
         </div>
       )}

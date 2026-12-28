@@ -243,8 +243,8 @@ export function SettingOverview({
                 {tooLong && <p role="alert">Каждый ответ в паспорте может содержать до 2000 знаков.</p>}
               </div>
               <div className="wiki-actions">
-                <button className="d-btn d-btn--primary" disabled={!name.trim() || saving || !!tooLong} onClick={savePassport}>Сохранить</button>
                 <button className="d-btn" onClick={() => setDraft(null)}>Отмена</button>
+                <button className="d-btn d-btn--primary" disabled={!name.trim() || saving || !!tooLong} onClick={savePassport}>Сохранить</button>
               </div>
             </div>
           </Modal>}

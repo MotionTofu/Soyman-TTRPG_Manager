@@ -224,11 +224,11 @@ export function PlaceExitForm({
       </div>
 
       <div className="exit-form__actions">
-        <button className="primary" onClick={() => void submit()} disabled={!target || saving}>
-          {saving ? "…" : "Добавить выход"}
-        </button>
         <button type="button" onClick={onClose} disabled={saving}>
           Отмена
+        </button>
+        <button className="primary" onClick={() => void submit()} disabled={!target || saving}>
+          {saving ? "…" : "Добавить выход"}
         </button>
       </div>
     </div>

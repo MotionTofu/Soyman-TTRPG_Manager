@@ -1332,6 +1332,7 @@ export function StatblockList({
               <option value="zip_character">{FORMAT_LABELS.zip_character}</option>
               <option value="zip_creature">{FORMAT_LABELS.zip_creature}</option>
             </select>
+            <button onClick={() => setAdding(false)}>Отмена</button>
             <button
               className="primary"
               onClick={
@@ -1344,7 +1345,6 @@ export function StatblockList({
             >
               Добавить
             </button>
-            <button onClick={() => setAdding(false)}>Отмена</button>
           </div>
         </div>
       ) : (
@@ -2073,10 +2073,10 @@ function StatblockCard({
               />
             </label>
             <div className="row">
+              <button onClick={cancelEdit}>Отмена</button>
               <button className="primary" onClick={save}>
                 Сохранить
               </button>
-              <button onClick={cancelEdit}>Отмена</button>
             </div>
             {saveError && <p className="sb-save-error">{saveError}</p>}
           </>

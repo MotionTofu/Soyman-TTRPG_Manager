@@ -143,9 +143,6 @@ export function EntityFieldsCard({
           />
           {editExtras}
           <div className="row">
-            <button className="primary" onClick={save}>
-              Сохранить
-            </button>
             <button
               onClick={() => {
                 setValues(toFieldValues(fields));
@@ -153,6 +150,9 @@ export function EntityFieldsCard({
               }}
             >
               Отмена
+            </button>
+            <button className="primary" onClick={save}>
+              Сохранить
             </button>
           </div>
         </>

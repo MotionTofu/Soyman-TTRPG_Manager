@@ -891,6 +891,7 @@ export function DndLevelUpWizard({ value, onApply, onClose, levelUpDraft }: Prop
               Уровень, класс, способности или уже полученные умения изменились после того, как оно было начато.
             </span>
             <div className="row">
+              <button onClick={onClose}>Отмена</button>
               <button
                 className="primary"
                 onClick={() => {
@@ -902,7 +903,6 @@ export function DndLevelUpWizard({ value, onApply, onClose, levelUpDraft }: Prop
               >
                 Начать повышение заново
               </button>
-              <button onClick={onClose}>Отмена</button>
             </div>
           </div>
         ) : (

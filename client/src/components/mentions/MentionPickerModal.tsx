@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "../LegacyFormActions";
 import { useState } from "react";
 import { useAction, useResource, write } from "../../data/hooks";
 import { useSearch } from "../../data/search";
@@ -285,7 +286,7 @@ export function MentionPickerModal({
                   Как отображается
                   <input value={label} onChange={(e) => setLabel(e.target.value)} />
                 </label>
-                <div className="row">
+                <LegacyFormActions>
                   <button
                     type="button"
                     className="primary"
@@ -296,7 +297,7 @@ export function MentionPickerModal({
                   <button type="button" onClick={() => setSelected(null)}>
                     Отмена
                   </button>
-                </div>
+                </LegacyFormActions>
               </div>
             )}
           </>
@@ -394,7 +395,7 @@ export function MentionPickerModal({
                 </details>
               </>
             )}
-            <div className="row">
+            <LegacyFormActions>
               <button
                 type="button"
                 className="primary"
@@ -406,7 +407,7 @@ export function MentionPickerModal({
               <button type="button" onClick={() => initialCreate ? onClose() : setCreating(false)}>
                 Отмена
               </button>
-            </div>
+            </LegacyFormActions>
           </>
         )}
       </div>

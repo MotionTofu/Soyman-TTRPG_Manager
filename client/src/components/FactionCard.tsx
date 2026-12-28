@@ -81,11 +81,11 @@ export function FactionCard({
           <span className="editable-card-field-label">Секрет</span>
           <textarea rows={3} value={secretDraft} onChange={(e) => setSecretDraft(e.target.value)} />
           <div className="row">
-            <button type="button" className="primary" onClick={save} disabled={saving}>
-              {saving ? "Сохраняю…" : "Сохранить"}
-            </button>
             <button type="button" onClick={() => setEditing(false)} disabled={saving}>
               Отмена
+            </button>
+            <button type="button" className="primary" onClick={save} disabled={saving}>
+              {saving ? "Сохраняю…" : "Сохранить"}
             </button>
           </div>
         </div>

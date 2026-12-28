@@ -98,6 +98,62 @@ body.sheet-fullscreen .dnd-personality-grid:has(~ .character-dossier-extra) .sb-
 .character-dossier-modal .sheet-side-modal-head { flex-wrap: wrap; }
 .character-dossier-modal .sheet-side-modal-head h2 { font-family: var(--font-display); font-size: var(--fs-h2); color: var(--ink); }
 .character-dossier-modal > .modal-x { display: none; }
+
+/* Список отношений прокручивается независимо от заголовка и кнопки закрытия. */
+.modal.modal-wide.character-relations-modal {
+  max-width: 1080px;
+  max-height: min(92dvh, 100%);
+  padding: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.character-relations-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-6);
+  padding: var(--sp-6) calc(var(--sp-7) + 32px) var(--sp-6) var(--sp-7);
+  border-bottom: 1px solid var(--line);
+  max-height: 35dvh;
+  overflow-y: auto;
+  flex: none;
+}
+.character-relations-modal .character-relations-head h2 {
+  flex: 1 1 16em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-family: var(--font-display);
+}
+.character-relations-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sp-6) var(--sp-7);
+}
+.character-relations-body .row { flex-wrap: wrap; }
+.character-relations-body :is(input, select, textarea, button, .relation-target-chip) { min-width: 0; max-width: 100%; }
+.character-relations-body button { white-space: normal; }
+.character-relations-body .relation-search input { width: 100%; }
+.character-relations-body .entity-search-results { min-width: 0; width: 100%; }
+.character-relations-body .relation-add > * { flex-basis: auto; }
+.character-relations-body .seg { max-width: 100%; }
+.character-relations-body .empty-state { padding: var(--sp-6) var(--sp-4); }
+
+@media (min-width: 900px) {
+  .character-relations-body > .stack:has(> .relation-group) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .character-relations-body > .stack > :not(.relation-group) { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .character-relations-head { padding: var(--sp-5) calc(var(--sp-7) + 32px) var(--sp-5) var(--sp-5); }
+  .character-relations-body { padding: var(--sp-5); }
+  .character-relations-body .seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  .character-relations-body .seg button { padding: var(--sp-3) var(--sp-1); letter-spacing: normal; }
+}
+
 .paper-scope.character-dossier-extra .chevron-summary > .danger { color: var(--muted); }
 .paper-scope.character-dossier-extra .chevron-summary > .danger:hover { color: var(--danger); }
 .character-dossier-extra .row { flex-wrap: wrap; min-width: 0; }

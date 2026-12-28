@@ -781,11 +781,11 @@ export function CampaignDetailPage() {
         />
       )}
       {movingSession && (
-        <Modal onClose={() => setMovingSession(null)}>
+        <Modal className="profile-session" onClose={() => setMovingSession(null)}>
           <h2>Изменить дату</h2>
           <div className="stack">
-            <div className="row" style={{ gap: 8 }}>
-              <label style={{ flex: 1 }}>
+            <div className="profile-dates">
+              <label>
                 Дата
                 <input
                   type="date"
@@ -793,7 +793,7 @@ export function CampaignDetailPage() {
                   onChange={(e) => e.target.value && setMovingSession({ ...movingSession, date: e.target.value })}
                 />
               </label>
-              <label style={{ flex: 1 }}>
+              <label>
                 Начало
                 <input
                   type="time"
@@ -802,7 +802,7 @@ export function CampaignDetailPage() {
                 />
               </label>
             </div>
-            <div className="row" style={{ justifyContent: "flex-end" }}>
+            <div className="row profile-actions">
               <button onClick={() => setMovingSession(null)}>Отмена</button>
               <button className="primary" onClick={() => void saveMovedSession()}>Сохранить</button>
             </div>
@@ -810,15 +810,15 @@ export function CampaignDetailPage() {
         </Modal>
       )}
       {creatingDate && (
-        <Modal onClose={() => setCreatingDate(null)}>
+        <Modal className="profile-session" onClose={() => setCreatingDate(null)}>
           <h2>Сессия — {formatDateKeyRu(creatingDate)}</h2>
           <div className="stack">
-            <div className="row" style={{ gap: 8 }}>
-              <label style={{ flex: 1 }}>
+            <div className="profile-dates">
+              <label>
                 Дата
                 <input type="date" value={creatingDate} onChange={(e) => e.target.value && setCreatingDate(e.target.value)} />
               </label>
-              <label style={{ flex: 1 }}>
+              <label>
                 Начало
                 <input type="time" value={newStartTime} onChange={(e) => setNewStartTime(e.target.value)} />
               </label>
@@ -893,7 +893,7 @@ export function CampaignDetailPage() {
                 </select>
               </label>
             )}
-            <div className="row" style={{ justifyContent: "flex-end" }}>
+            <div className="row profile-actions">
               <button onClick={() => setCreatingDate(null)} disabled={creatingSession}>Отмена</button>
               <button className="primary" onClick={createSession} disabled={creatingSession}>
                 {creatingSession ? "Создаю…" : "Сохранить"}

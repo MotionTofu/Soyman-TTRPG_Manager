@@ -795,11 +795,11 @@ function EquipmentInlineForm({
         />
         Проклят
       </label>
-      <button type="button" className="primary" onClick={onSave} disabled={!draft.name.trim()}>
-        Сохранить
-      </button>
       <button type="button" onClick={onCancel}>
         Отмена
+      </button>
+      <button type="button" className="primary" onClick={onSave} disabled={!draft.name.trim()}>
+        Сохранить
       </button>
       {onRemove && (
         <button type="button" className="danger" onClick={onRemove}>
@@ -2271,6 +2271,9 @@ function DndEquipmentPickerModal({
           ))}
         </div>
         <div className="row picker-footer" style={{ gap: 8 }}>
+          <button type="button" onClick={onClose}>
+            Отмена
+          </button>
           <button
             type="button"
             className="primary"
@@ -2281,9 +2284,6 @@ function DndEquipmentPickerModal({
             }}
           >
             Добавить{picked.size > 0 ? ` (${picked.size})` : ""}
-          </button>
-          <button type="button" onClick={onClose}>
-            Отмена
           </button>
         </div>
       </div>

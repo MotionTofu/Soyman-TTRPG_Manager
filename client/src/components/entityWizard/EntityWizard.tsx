@@ -1,3 +1,4 @@
+import { LegacyFormActions } from "../LegacyFormActions";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Modal } from "../Modal";
@@ -141,7 +142,7 @@ export function EntityWizard({
           <input type="checkbox" checked={createAnother} onChange={(e) => setCreateAnother(e.target.checked)} />
           Создать ещё одного
         </label>
-        <div className="row wizard-actions">
+        <LegacyFormActions className="row wizard-actions">
           <button className="primary" disabled={!canCreate} onClick={() => create("close")}>
             {createAnother ? "Создать" : "Создать и вернуться"}
           </button>
@@ -149,7 +150,7 @@ export function EntityWizard({
             {spec.gotoLabel ?? `Создать и перейти в профиль ${spec.labelGenitive}`}
           </button>
           <button onClick={onClose}>Отмена</button>
-        </div>
+        </LegacyFormActions>
       </div>
     </Modal>
   );

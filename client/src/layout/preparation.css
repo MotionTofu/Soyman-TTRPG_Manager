@@ -1,6 +1,6 @@
 :root {
   --work-step: 0px;
-  --work-command: 40px;
+  --work-command: 32px;
   --work-gap: var(--sp-4);
   --work-fg: var(--ink);
   --work-surface: var(--paper);

@@ -419,6 +419,9 @@ export const ResourcesSection = memo(function ResourcesSection({
               <textarea value={draftMarkdown} onChange={(e) => setDraftMarkdown(e.target.value)} rows={5} />
             </label>}
             <div className="row">
+              <button type="button" onClick={() => setModalOpen(false)}>
+                Отмена
+              </button>
               <button
                 type="button"
                 className="primary"
@@ -426,9 +429,6 @@ export const ResourcesSection = memo(function ResourcesSection({
                 disabled={!draftName.trim() || (!draftFile && !draftLinkUrl.trim() && draftCategory !== "markdown")}
               >
                 Добавить
-              </button>
-              <button type="button" onClick={() => setModalOpen(false)}>
-                Отмена
               </button>
             </div>
           </div>
@@ -906,10 +906,10 @@ function ResourceRow({
         />
         <MentionTextarea value={notes} onChange={setNotes} rows={2} />
         <div className="row">
+          <button onClick={() => setEditMode(false)}>Отмена</button>
           <button className="primary" onClick={save}>
             Сохранить
           </button>
-          <button onClick={() => setEditMode(false)}>Отмена</button>
         </div>
       </div>
     );

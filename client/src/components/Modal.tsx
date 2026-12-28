@@ -68,6 +68,9 @@ export function Modal({ onClose, onEscape, children, closeOnBackdropClick = true
       if (e.key === "Escape") {
         // Отвечает только верхняя модалка стека: нижняя молчит.
         if (modalStack[modalStack.length - 1] !== closeTop) return;
+        // У стилизованного select клавиши из списка доходят до document.
+        // Первый Escape закрывает только список, следующий — форму.
+        if (globalThis.CSS?.supports?.("selector(select:open)") && modalRef.current?.querySelector("select:open")) return;
         e.stopPropagation();
         escapeRef.current();
         return;
