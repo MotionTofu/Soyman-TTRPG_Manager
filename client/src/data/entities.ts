@@ -158,6 +158,10 @@ function dependsOn(path: string, prefix: string | RegExp): boolean {
 
 export function matchesAffect(queryKey: QueryKey, affect: Affect): boolean {
   const [scope, a, b] = queryKey as readonly unknown[];
+  if(scope==="resource" && typeof a==="string" && pathHasPrefix(a,"/entity-relations/adventure-graph")){
+    if("path" in affect && /^\/(story|sessions|campaigns|settings|links|entity-relations|archive)(\/|\?|$)/.test(affect.path)) return true;
+    if("kind" in affect && ["scene","adventure","campaign","session","character","being","location","community","artifact"].includes(affect.kind)) return true;
+  }
   if ("path" in affect) {
     const boundCampaignId = /^\/campaigns\/(\d+)\/cutscenes$/.exec(affect.path)?.[1];
     const countsSettingId = typeof a === "string" ? /^\/settings\/(\d+)\/counts$/.exec(a)?.[1] : undefined;

@@ -522,6 +522,7 @@ export function CampaignDetailPage() {
         )
       }
       actions={[
+        { label: "Связи приключений", onClick: () => navigate("/graph/adventures?campaign_id=" + campaignId) },
         // Без папки загрузка вернёт 409 — пункт не предлагаем (в списке так же).
         ...(campaign.folder_missing ? [] : [
           { label: cover.uploading ? "Загрузка…" : "Сменить обложку", onClick: () => cover.pick(campaignId) },

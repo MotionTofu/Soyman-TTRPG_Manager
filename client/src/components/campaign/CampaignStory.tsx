@@ -317,6 +317,7 @@ export function CampaignStory({ id, cover, settingId, sessions, section, select,
               )}
             </div>
             <h2>{l.title}</h2>
+            <Link to={`/graph/adventures?campaign_id=${id}&focus=line:${l.id}`}>Показать в графе</Link>
           </div>
           {image && <img src={image} alt="" />}
         </div>

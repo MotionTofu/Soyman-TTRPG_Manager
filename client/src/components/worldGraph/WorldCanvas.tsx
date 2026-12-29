@@ -27,6 +27,12 @@ export function Picture({ node, portraits = true }: { node: Node; portraits?: bo
   );
 }
 type Props = {
+  layout?: typeof arrange;
+  caption?: (node: Node) => string;
+  muted?: Set<string>;
+  headings?: string[];
+  camera?: { zoom: number; pan: XY };
+  rememberCamera?: (zoom: number, pan: XY) => void;
   nodes: Node[];
   edges: Edge[];
   mode: View;
@@ -56,8 +62,9 @@ export function WorldCanvas(p: Props) {
   const marker = useId().replaceAll(":", ""),
     ref = useRef<HTMLDivElement>(null);
   const [size, measure] = useState({ width: 800, height: 500 }),
-    [zoom, scale] = useState(1),
-    [pan, shift] = useState({ x: 0, y: 0 });
+    [requested, scale] = useState(p.camera?.zoom),
+    [offset, shift] = useState(p.camera?.pan);
+  const { rememberCamera } = p;
   const [rubber, dragLine] = useState<{ a: XY; b: XY }>();
   const moving = useRef<{ kind: string; key: string; start: XY; origin: XY; moved: boolean } | null>(null);
   const skip = useRef(false);
@@ -68,9 +75,10 @@ export function WorldCanvas(p: Props) {
     return () => observer.disconnect();
   }, []);
   const { width, height } = size;
+  const layout = p.layout ?? arrange;
   const { boxes, w, h } = useMemo(
     () =>
-      arrange(
+      layout(
         p.nodes.map((n) => n.key),
         p.edges,
         p.mode,
@@ -79,7 +87,7 @@ export function WorldCanvas(p: Props) {
         height,
         p.positions,
       ),
-    [p.nodes, p.edges, p.mode, p.center, width, height, p.positions],
+    [p.nodes, p.edges, p.mode, p.center, width, height, p.positions, layout],
   );
   useImperativeHandle(
     p.position,
@@ -87,7 +95,25 @@ export function WorldCanvas(p: Props) {
     [boxes, w, h],
   );
   const fit = Math.min(width / w, height / h) || 1;
+  const zoom = requested ?? (p.caption ? Math.max(1, 0.87 / fit) : 1);
   const factor = fit * zoom;
+  const anchor = boxes[p.selected[0]] ?? boxes[p.center] ?? boxes[p.nodes[0]?.key];
+  const pan =
+    offset ??
+    (p.caption && anchor
+      ? {
+          x: Math.max(0, w * factor - width)
+            ? Math.min((w * factor - width) / 2, Math.max((width - w * factor) / 2, (w / 2 - anchor.x) * factor))
+            : 0,
+          y: Math.max(0, h * factor - height)
+            ? Math.min((h * factor - height) / 2, Math.max((height - h * factor) / 2, (h / 2 - anchor.y) * factor))
+            : 0,
+        }
+      : { x: 0, y: 0 });
+  const { x: panX, y: panY } = pan;
+  useLayoutEffect(() => {
+    if (requested != null || offset) rememberCamera?.(zoom, { x: panX, y: panY });
+  }, [zoom, panX, panY, requested, offset, rememberCamera]);
   const origin = { x: (width - w * factor) / 2 + pan.x, y: (height - h * factor) / 2 + pan.y };
   const pointer = (e: PointerEvent) => {
     const rect = ref.current!.getBoundingClientRect();
@@ -126,6 +152,7 @@ export function WorldCanvas(p: Props) {
     if (drag.kind === "connect" && e.type === "pointerup") {
       const dest = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-node]")?.dataset.node;
       if (dest && dest !== drag.key) p.connect(drag.key, dest);
+      else if (!dest && p.caption) p.connect(drag.key);
     }
   }
   const { selectEdge } = p;
@@ -137,7 +164,9 @@ export function WorldCanvas(p: Props) {
       const { from, to, rows, key } = edge;
       if (!boxes[from] || !boxes[to]) continue;
       const group = from.startsWith("group:"),
-        hot = p.pair === key || p.selected.includes(from) || p.selected.includes(to);
+        hot =
+          p.pair === key ||
+          ((!p.caption || !p.selected.includes(p.center)) && (p.selected.includes(from) || p.selected.includes(to)));
       const r = rows[0],
         many = rows.length > 1 || group;
       const text = many ? String(rows.length) : r.label;
@@ -158,14 +187,24 @@ export function WorldCanvas(p: Props) {
             d={path}
             fill="none"
             className="wg-line"
-            strokeDasharray={group || r.tone ? undefined : mention(r) ? "2 4" : "6 4"}
+            strokeDasharray={
+              p.caption
+                ? ["В плане", "Требует", "Исключает"].includes(r.label)
+                  ? "6 4"
+                  : undefined
+                : group || r.tone
+                  ? undefined
+                  : mention(r)
+                    ? "2 4"
+                    : "6 4"
+            }
             markerEnd={group ? undefined : mark}
             markerStart={!group && rows.some((r) => r.mutual || r.from !== from) ? mark : undefined}
           />
         </g>,
       );
       if (!many && (!p.labels || !text || (p.edges.length > 48 && !hot))) continue;
-      const bw = many ? 35 : Math.min(145, text.length * 7 + 14);
+      const bw = many ? 35 : Math.min(145, text.length * 7 + (p.caption ? 28 : 14));
       const free = (x: number, y: number) =>
         x >= bw / 2 &&
         x < w - bw / 2 &&
@@ -194,7 +233,7 @@ export function WorldCanvas(p: Props) {
       );
     }
     return { wires, badges };
-  }, [boxes, p.edges, p.selected, p.pair, p.labels, selectEdge, marker, w, h]);
+  }, [boxes, p.edges, p.selected, p.pair, p.labels, p.caption, p.center, selectEdge, marker, w, h]);
   return (
     <div className="wg-paper">
       <div
@@ -228,7 +267,16 @@ export function WorldCanvas(p: Props) {
               transform: "translate(" + origin.x + "px," + origin.y + "px) scale(" + factor + ")",
             }}
           >
-            <svg width={w} height={h}>
+            {p.headings?.map((t, i) => (
+              <div
+                className="ag-lane"
+                key={i}
+                style={{ left: (i * w) / p.headings!.length, width: w / p.headings!.length, height: h }}
+              >
+                {t}
+              </div>
+            ))}
+            <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`}>
               <defs>
                 <marker
                   id={marker}
@@ -256,6 +304,8 @@ export function WorldCanvas(p: Props) {
                     type="button"
                     className={
                       "wg-node" +
+                      (p.caption ? " ag-node ag-" + n.type : "") +
+                      (p.muted?.has(k) ? " ag-muted" : "") +
                       (k === p.center ? " center" : "") +
                       (p.selected.includes(k) ? " selected" : "") +
                       (p.pair.split("|").includes(k) ? " linked" : "")
@@ -263,10 +313,11 @@ export function WorldCanvas(p: Props) {
                     onClick={(e) => p.pick(k, e.shiftKey)}
                     title={n.name}
                   >
-                    <Picture node={n} portraits={p.portraits} />
+                    {!p.caption && <Picture node={n} portraits={p.portraits} />}
                     <span>
+                      {p.caption && <small>{p.caption(n)}</small>}
                       <strong>{n.name}</strong>
-                      <small>{n.members ? "Объектов · " + n.members.length : typeName(n)}</small>
+                      {!p.caption && <small>{n.members ? "Объектов · " + n.members.length : typeName(n)}</small>}
                     </span>
                   </button>
                   {p.mode === "Окружение" && (count > 0 || on) && (
@@ -278,7 +329,7 @@ export function WorldCanvas(p: Props) {
                       {on ? "−" : "+" + count}
                     </button>
                   )}
-                  {!n.members && (
+                  {!n.members && !(p.caption && n.type === "session") && (
                     <button className="wg-hook" title={"Связать · " + n.name} onClick={() => p.connect(k)}>
                       <NavIcon name="plus" />
                     </button>
@@ -323,7 +374,7 @@ export function WorldCanvas(p: Props) {
             shift({ x: 0, y: 0 });
           }}
         >
-          {Math.round(zoom * 100)}%
+          {Math.round((p.caption ? factor : zoom) * 100)}%
         </button>
         <button
           className="d-btn d-btn--sm"

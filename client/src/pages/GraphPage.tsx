@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useResource } from "../data/hooks";
 import { WorldGraph } from "../components/worldGraph/WorldGraph";
+import { AdventureGraph } from "../components/adventureGraph/AdventureGraph";
 import { RelationGraph } from "../components/RelationGraph";
 import { TYPE_LABELS, GRAPH_VIEW_EDGE_KINDS, GRAPH_VIEW_HIDDEN_TYPES, type GraphData, type GraphView, type EdgeKind } from "../graphTypes";
 import { SectionHeading } from "../components/SectionHeading";
@@ -25,8 +26,7 @@ const NO_CAMPAIGNS: Campaign[] = [];
 export function GraphPage() {
   const { view } = useParams();
   const [params, setParams] = useSearchParams();
-  if (view === "adventures") return <ClassicGraph />;
-  if (!params.has("classic")) return <WorldGraph />;
+  if (!params.has("classic")) return view === "adventures" ? <AdventureGraph /> : <WorldGraph />;
   return <ClassicGraph back={() => {
     const next = new URLSearchParams(params);
     next.delete("classic");
@@ -46,7 +46,7 @@ function ClassicGraph({ back }: { back?: () => void }) {
   const campaignsState = useResource<Campaign[]>("/campaigns");
   const settings = settingsState.data ?? NO_SETTINGS;
   const campaigns = campaignsState.data ?? NO_CAMPAIGNS;
-  const [settingId, setSettingId] = useState<number | "">("");
+  const [settingId, setSettingId] = useState<number | "">(Number(searchParams.get("setting_id")) || "");
   // null — кампанию ещё не выбирали: граф приключений тогда открывается на
   // кампании с самой свежей сыгранной сессией — со сценами: пустой ваншот на
   // холсте ничего не покажет (Q5), граф мира — на всех.

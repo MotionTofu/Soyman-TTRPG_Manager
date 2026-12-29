@@ -19,8 +19,10 @@ import { composeLinks, layers, legacyLinks, versionOf, writeLayer, type StoredLi
 import { readWorldLinks, applyWorldLinks } from "./campaignWorldBoard";
 import { readPartyLinks, applyPartyLinks } from "./campaignParty";
 import { graphCache } from "./links";
+import { adventureGraphRouter } from "./adventureGraph";
 
 export const relationWorkspace = Router();
+relationWorkspace.use("/adventure-graph", adventureGraphRouter(loadTargets));
 const tables = Object.fromEntries(
   ["being", "community", "location", "artifact", "character"].map((kind) => [kind, requireKind(kind).table]),
 );

@@ -163,6 +163,7 @@ export function AdventureDetailPage() {
       ]}
       entityType="adventure" title={arc.name} profile={{ id: arc.id, previous: neighbour(-1), next: neighbour(1) }}
       actions={[
+        { label: "Показать в графе", onClick: () => navigate(`/graph/adventures?focus=adventure:${arc.id}${campaignId ? "&campaign_id=" + campaignId : ""}`) },
         { label: exportBusy ? "Выгружаем…" : "Выгрузить в файл", onClick: () => void exportArc() },
         ...(arc.is_default !== 1 ? [{ label: "Переименовать", onClick: async () => { const name = await promptText({ title: "Переименовать приключение", message: "Название приключения", defaultValue: arc.name }); if (name?.trim()) saveQuietly({ name: name.trim() }); } }, { label: "Архивировать", danger: true, onClick: archive }] : []),
       ]}

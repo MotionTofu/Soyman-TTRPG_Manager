@@ -1041,6 +1041,22 @@ CREATE TABLE IF NOT EXISTS story_milestones (
 );
 CREATE INDEX IF NOT EXISTS idx_story_milestones_arc ON story_milestones(arc_id);
 
+CREATE TABLE IF NOT EXISTS adventure_dependencies (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  setting_id INTEGER REFERENCES settings(id) ON DELETE CASCADE,
+  campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,
+  source_id INTEGER REFERENCES adventure_dependencies(id) ON DELETE SET NULL,
+  from_key TEXT NOT NULL,
+  to_key TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  hidden INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 1,
+  CHECK (setting_id IS NOT NULL OR campaign_id IS NOT NULL),
+  UNIQUE(campaign_id,source_id)
+);
+CREATE INDEX IF NOT EXISTS adventure_dep_scope ON adventure_dependencies(campaign_id,setting_id);
+
 CREATE TABLE IF NOT EXISTS relation_layers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,

@@ -214,7 +214,7 @@ export function SceneDetailPage() {
       profile={{ id: scene.id, previous: neighbour(-1), next: neighbour(1) }}
       actions={[
         { label: "На холсте", onClick: () => navigate(canvas) },
-        { label: "Показать в графе", onClick: () => navigate(`/graph/${TYPE_GRAPH_VIEW.scene ?? "world"}?focus=scene:${scene.id}&depth=2`) },
+        { label: "Показать в графе", onClick: () => navigate(`/graph/${TYPE_GRAPH_VIEW.scene ?? "world"}?focus=scene:${scene.id}&depth=2${campaignId ? "&campaign_id=" + campaignId : ""}`) },
         ...(campaignId && scene.is_override ? [{ label: "Вернуть к оригиналу", onClick: revert }] : []),
         { label: "Архивировать", danger: true, onClick: archiveScene },
       ]}

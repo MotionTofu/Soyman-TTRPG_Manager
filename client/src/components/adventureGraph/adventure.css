@@ -1,0 +1,144 @@
+.ag .wg-scene > svg {
+  position: absolute;
+  inset: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+}
+.ag .wg-line {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.75;
+}
+.ag .ag-lane {
+  position: absolute;
+  top: 0;
+  text-align: center;
+  padding: var(--sp-3);
+  border-inline-start: 1px solid var(--line);
+  font: 600 var(--fs-meta) var(--font-display);
+  text-transform: uppercase;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--paper) 40%, transparent);
+}
+.ag .wg-node.ag-node {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  justify-content: flex-start;
+  border-inline-start: 4px solid var(--muted);
+  padding: var(--sp-3);
+  box-shadow: 2px 2px var(--line);
+}
+.ag .wg-node.ag-node span {
+  max-width: 100%;
+  text-align: left;
+}
+.ag .wg-node.ag-node small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: var(--sp-1);
+}
+.ag .wg-node.ag-node strong {
+  font-size: var(--fs-label);
+  line-height: 1.15;
+  -webkit-line-clamp: 2;
+}
+.ag .wg-node.ag-node.center {
+  box-shadow: 4px 4px var(--acid);
+}
+.ag .ag-node.center small {
+  color: var(--acid);
+}
+.ag .wg-node.ag-line {
+  border-inline-start-color: light-dark(#73417c, #d8a9eb);
+}
+.ag .wg-node:is(.ag-s, .ag-a, .ag-h) {
+  border-inline-start-color: light-dark(#365a96, #aecbff);
+}
+.ag .wg-node.ag-c {
+  border-inline-start-color: light-dark(#96560d, #ecbb76);
+}
+.ag .wg-node.ag-t {
+  border-inline-start-color: var(--danger);
+}
+.ag .wg-node.ag-muted:not(:hover, :focus-visible, .selected) {
+  opacity: 0.42;
+}
+.ag .wg-foot .wg-legend {
+  display: none;
+}
+.ag .wg-tools .d-select {
+  flex: 0 1 auto;
+}
+.ag .wg-tools input[type="date"] {
+  max-width: 100%;
+  width: auto;
+}
+.ag .wg-tools button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.ag .ag-notice {
+  padding: var(--sp-3);
+  font-size: var(--fs-label);
+}
+.ag .wg-content .d-seg {
+  display: flex;
+  flex-wrap: wrap;
+}
+.ag .wg-content .d-seg button {
+  flex: auto;
+  padding-inline: var(--sp-2);
+}
+.ag .wg-content .d-select {
+  max-width: 100%;
+}
+.ag .wg-hook {
+  bottom: calc(-1 * var(--sp-4));
+}
+.ag .wg-wrap:has(.center) .wg-hook {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ag .wg-content label,
+.wg-modal label {
+  overflow-wrap: anywhere;
+}
+.ag .wg-content {
+  overflow-wrap: anywhere;
+}
+@container (max-width:735px) {
+  .ag .wg-nav button {
+    flex: 1 0 30%;
+  }
+  .ag .wg-tools {
+    padding-inline: var(--sp-3);
+  }
+  .ag .wg-tools .d-select {
+    flex: 1 1 124px;
+  }
+  .ag .wg-node.ag-node {
+    padding: var(--sp-2);
+  }
+  .ag .wg-content {
+    padding-inline: var(--sp-4);
+  }
+}
+@container (max-width:460px) {
+  .ag .wg-nav button {
+    flex: 1 0 45%;
+  }
+}
+
+.wg-modal .ag-inputs {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--sp-4);
+}
