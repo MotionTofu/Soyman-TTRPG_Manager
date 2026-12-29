@@ -41,9 +41,15 @@ it("сохраняет независимые прежние направлен�
   await post("edit").expect(200);
   await post("edit").expect(409);
   const changed = (await get("being:" + b, c)).rows[0];
+  const graph = async (campaign: number) =>
+    (await request(app).get("/world-graph").query({ campaign }).expect(200)).body;
+  expect((await graph(c)).rows).toEqual((await get(self, c)).rows);
+  expect((await graph(d)).rows).toEqual(work.rows);
+  expect((await request(app).get("/world-graph").query({ focus: self }).expect(200)).body.rows).toEqual(work.rows);
   expect(changed).toMatchObject({ origin: "changed", label: fields.label, base: { label: "Дружба" } });
   expect((await get(self, d)).rows).toEqual(work.rows);
   await post("end", changed).expect(200);
+  expect((await graph(c)).rows[0].ended).toBe(true);
   expect((await get(self, c)).rows[0].ended).toBe(true);
   await post("revert", (await get(self, c)).rows[0]).expect(200);
   expect((await get(self, c)).rows).toEqual(work.rows);
@@ -122,6 +128,15 @@ it("проверяет запись справочника и не путает 
   await post("compendium_entry:" + entry, fields).expect(200);
   await post("local:1", { ...fields, label: "Владеет", tone: null, structure: "owner" }).expect(200);
   const work = await get(self, campaign);
+  const graph = (await request(app).get("/world-graph").query({ campaign }).expect(200)).body;
+  expect(graph.rows).toEqual(work.rows);
+  expect(graph.nodes).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ key: "local:1", local: true }),
+      expect.objectContaining({ name: "Дракон" }),
+    ]),
+  );
+  expect((await request(app).get("/world-graph").query({ setting: s }).expect(200)).body.rows).toEqual([]);
   expect(work.rows).toHaveLength(2);
   expect(work.targets.find((t) => t.key === "compendium_entry:" + entry)).toMatchObject({
     name: "Дракон",
@@ -155,4 +170,28 @@ it("правит описание перехода в сеттинге и не �
     secret: 1,
   });
   expect((await get("location:" + b)).rows[0]).toMatchObject({ description: "По воде", mutual: true });
+});
+
+it("граф разделяет героев и упоминания, не меняет исходные строки и не удваивает факты", async () => {
+  const setting = insert("settings(name) VALUES('Граф')");
+  const campaign = insert("campaigns(setting_id,name) VALUES(?,'Один')", setting);
+  const player = insert("players(name) VALUES('Игрок')");
+  const id = insert("characters(player_id,campaign_id,character_name) VALUES(?,?,'Следопыт')", player, campaign);
+  const a = insert("setting_beings(setting_id,name) VALUES(?,'А')", setting);
+  const b = insert("setting_locations(setting_id,name) VALUES(?,'Б')", setting);
+  insert("being_locations(being_id,location_id) VALUES(?,?)", a, b);
+  insert("generic_links(from_type,from_id,to_type,to_id,section) VALUES('being',?,'location',?,'mention')", a, b);
+  insert("entity_relations(from_type,from_id,to_type,to_id,label) VALUES('character',?,'being',?,'Знакомы')", id, a);
+  const graph = async (query: object) => (await request(app).get("/world-graph").query(query).expect(200)).body;
+  const start = db.prepare("SELECT total_changes() n").get();
+  expect((await graph({ setting })).rows).toMatchObject([{ structure: "habitat" }, { structure: "mention" }]);
+  const hero = await graph({ focus: "character:" + id });
+  expect(hero.campaign).toBe(campaign);
+  expect(hero.rows).toMatchObject([
+    { origin: "campaign", label: "Знакомы" },
+    { structure: "habitat" },
+    { structure: "mention" },
+  ]);
+  expect(db.prepare("SELECT total_changes() n").get()).toEqual(start);
+  await request(app).get("/world-graph").expect(400);
 });

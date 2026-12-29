@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useParams } from "react-router-dom";
 import { useResource } from "../data/hooks";
+import { WorldGraph } from "../components/worldGraph/WorldGraph";
 import { RelationGraph } from "../components/RelationGraph";
 import { TYPE_LABELS, GRAPH_VIEW_EDGE_KINDS, GRAPH_VIEW_HIDDEN_TYPES, type GraphData, type GraphView, type EdgeKind } from "../graphTypes";
 import { SectionHeading } from "../components/SectionHeading";
@@ -22,6 +23,18 @@ const NO_SETTINGS: Setting[] = [];
 const NO_CAMPAIGNS: Campaign[] = [];
 
 export function GraphPage() {
+  const { view } = useParams();
+  const [params, setParams] = useSearchParams();
+  if (view === "adventures") return <ClassicGraph />;
+  if (!params.has("classic")) return <WorldGraph />;
+  return <ClassicGraph back={() => {
+    const next = new URLSearchParams(params);
+    next.delete("classic");
+    setParams(next);
+  }} />;
+}
+
+function ClassicGraph({ back }: { back?: () => void }) {
   const { view: viewParam } = useParams<{ view?: string }>();
   const view: GraphView = viewParam === "adventures" ? "adventures" : "world";
   // Окрестность одной сущности живёт в адресе, а не в состоянии: на неё ведут
@@ -37,7 +50,7 @@ export function GraphPage() {
   // null — кампанию ещё не выбирали: граф приключений тогда открывается на
   // кампании с самой свежей сыгранной сессией — со сценами: пустой ваншот на
   // холсте ничего не покажет (Q5), граф мира — на всех.
-  const [pickedCampaign, setCampaignId] = useState<number | "" | null>(null);
+  const [pickedCampaign, setCampaignId] = useState<number | "" | null>(() => Number(searchParams.get("campaign_id")) || null);
   const latestCampaign = campaigns.reduce<Campaign | null>(
     (best, c) => (c.last_played_date && (!best || c.last_played_date > (best.last_played_date ?? "")) ? c : best),
     null,
@@ -82,6 +95,7 @@ export function GraphPage() {
     <div className="stack page-fill" style={{ position: "relative" }}>
       <SectionBackground />
       <SectionHeading section="graph">{viewTitle}</SectionHeading>
+      {back && <div><button className="d-btn d-btn--sm" onClick={back}>← Новый граф</button></div>}
       {scopeError && (
         <div className="error-banner">
           {scopeError}

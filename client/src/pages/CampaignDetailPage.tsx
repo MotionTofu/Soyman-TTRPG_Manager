@@ -238,7 +238,7 @@ export function CampaignDetailPage() {
   );
   const [confirmDialog, confirm] = useConfirm();
   const [alertDialog, showAlert] = useAlert();
-  const [worldFocus, setWorldFocus] = useState<WorldFocus>({});
+  const [worldFocus, setWorldFocus] = useState<WorldFocus>(() => ({ key: new URLSearchParams(window.location.search).get("world") || undefined }));
   const [partyFocus, setPartyFocus] = useState<PartyFocus>({});
   function openParty(hero?: number, line?: number) {
     setPartyFocus({ hero, line });
@@ -249,7 +249,7 @@ export function CampaignDetailPage() {
   const [storySel, setStorySel] = useState<{ section: string; item?: string }>(() => ({
     section: storySectionOf(new URLSearchParams(window.location.search).get("tab")) ?? "lines",
   }));
-  const [focusThread,setFocusThread] = useState<number>();
+  const [focusThread,setFocusThread] = useState<number | undefined>(() => Number(new URLSearchParams(window.location.search).get("line")) || undefined);
   function openStory(section: string, id?: number) {
     setFocusThread(section === "lines" ? id : undefined);
     setStorySel({ section, item: section === "chapters" && id ? String(id) : undefined });

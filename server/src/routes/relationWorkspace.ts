@@ -515,3 +515,108 @@ function loadTargets(setting: number | null, campaign: number | null, self: stri
   }
   return targets;
 }
+
+// Общая выборка для графа. Состав и приоритет слоёв те же, что в карточке,
+// но за один проход по таблицам, без запроса workspace на каждый узел.
+const graphScope = z.object({
+  campaign: z.coerce.number().int().positive().optional(),
+  setting: z.coerce.number().int().positive().optional(),
+  focus: context.shape.self.optional(),
+  personal: z.literal("1").optional(),
+});
+function worldGraph(query: z.infer<typeof graphScope>) {
+  let campaign = query.campaign ?? null,
+    setting = query.setting ?? null;
+  const focus = query.focus;
+  if (focus) {
+    const type = linkKind(focus);
+    const own = db
+      .prepare(
+        "SELECT " + (type === "character" ? "campaign_id" : "setting_id") + " FROM " + tables[type] + " WHERE id=?",
+      )
+      .pluck()
+      .get(linkId(focus)) as number | null | undefined;
+    if (own === undefined) throw new Problem("Объект не найден.", 404);
+    if (type === "character") {
+      if (campaign && campaign !== own) throw new Problem();
+      campaign = own;
+    } else if (!campaign) setting = own;
+  }
+  if (campaign) {
+    const row = db.prepare("SELECT setting_id FROM campaigns WHERE id=?").get(campaign) as
+      { setting_id: number | null } | undefined;
+    if (!row) throw new Problem("Кампания не найдена.", 404);
+    setting = row.setting_id;
+  } else if (setting && !db.prepare("SELECT 1 FROM settings WHERE id=?").get(setting))
+    throw new Problem("Сеттинг не найден.", 404);
+  if (!setting && !campaign && !focus && !query.personal) throw new Problem("Выберите мир.");
+  const targets = loadTargets(setting, campaign, null, !campaign && !setting ? "character" : "");
+  const board = campaign ? readWorldLinks(campaign) : null;
+  const relations = legacyLinks(undefined, true);
+  for (const r of relations) {
+    if ([r.from, r.to].some((k) => ["character", "campaign_event"].includes(linkKind(k))))
+      r.origin = campaign ? "campaign" : "personal";
+  }
+  const base = [...relations, ...structure(null, campaign)];
+  const data = composeLinks(base, layers(campaign));
+  const mentions = db
+    .prepare(
+      "SELECT id,from_type||':'||from_id AS src,to_type||':'||to_id AS dest FROM generic_links WHERE section='mention'",
+    )
+    .all() as { id: number; src: string; dest: string }[];
+  for (const m of mentions) {
+    if (
+      !["being", "location", "community", "character", "artifact", "setting_event", "campaign_event", "entry"].includes(
+        linkKind(m.src),
+      )
+    )
+      continue;
+    data.push({
+      key: "m:" + m.id,
+      from: m.src,
+      to: m.dest,
+      label: "Упоминает",
+      tone: null,
+      description: "",
+      mutual: false,
+      visibility: 0,
+      version: "",
+      origin: "setting",
+      structure: "mention",
+    });
+  }
+  // Для кампании без сеттинга берём только привязанные объекты из справочника миров.
+  const related = new Set<string>();
+  for (const r of data) {
+    for (const [a, b] of [
+      [r.from, r.to],
+      [r.to, r.from],
+    ])
+      if (
+        targets.has(a) &&
+        !targets.has(b) &&
+        (linkKind(b) === "compendium_entry" ||
+          (!setting && ["being", "location", "community", "artifact"].includes(linkKind(b))))
+      )
+        related.add(b);
+  }
+  for (const key of related) {
+    const name = entityName(linkKind(key), linkId(key));
+    if (name) targets.set(key, { key, name, type: linkKind(key) });
+  }
+  const rows = data.filter((r) => targets.has(r.from) && targets.has(r.to) && r.from !== r.to);
+  const nodes = [...targets.values()].map((t) =>
+    t.local ? { ...t, blurb: cardBlurb(board?.local[linkId(t.key)]?.description) } : t,
+  );
+  return { campaign, setting, nodes, rows, pins: board?.pins ?? [] };
+}
+relationWorkspace.get("/world-graph", (req, res) => {
+  const parsed = graphScope.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: "Неверный контекст графа." });
+  try {
+    res.json(worldGraph(parsed.data));
+  } catch (e) {
+    if (e instanceof Problem) return res.status(e.status).json({ error: e.message });
+    throw e;
+  }
+});
