@@ -4,7 +4,10 @@ import { ENTITY_KINDS } from "../db/entityKinds";
 import { entityNames, refKey } from "../services/entityNames";
 import { graphCache } from "./links";
 
+import { relationWorkspace } from "./relationWorkspace";
+
 export const entityRelationsRouter = Router();
+entityRelationsRouter.use(relationWorkspace);
 
 // Unified entity types — covers both the original RelationsTab (beings,
 // characters, communities) and the former LinkDropZone use cases (settings,

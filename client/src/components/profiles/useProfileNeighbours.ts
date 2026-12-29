@@ -1,3 +1,5 @@
+import type { LinkWorkspace } from "@shared/relations";
+import { workspacePath } from "../relationModel";
 import { useResource } from "../../data/hooks";
 import type { EntityKind } from "../../data/entities";
 import { settingPaths } from "../../data/settingEntities";
@@ -19,4 +21,9 @@ export function useProfileNeighbours(type: EntityKind, id: number, settingId?: n
 export function useProfileChronicleCount(type: string, id: number, dates: ImportantDate[] = [], campaignId?: number) {
   const data = useResource<{ events:ProfileWorldEvent[];now:ChronicleNow | null }>(`/links/profile-chronicle?type=${type}&id=${id}${campaignId ? `&campaign_id=${campaignId}` : ""}`).data;
   return mergeProfileWorld(dates,data?.events ?? [],data?.now ?? null).length;
+}
+
+export function useProfileLinkCount(type: string, id: number, campaign?: number) {
+  const links = useResource<LinkWorkspace>(id ? workspacePath(type + ":" + id, campaign) : null).data;
+  return links?.rows.filter((r) => !r.ended).length ?? 0;
 }

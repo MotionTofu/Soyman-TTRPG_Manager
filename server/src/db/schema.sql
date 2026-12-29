@@ -1041,6 +1041,20 @@ CREATE TABLE IF NOT EXISTS story_milestones (
 );
 CREATE INDEX IF NOT EXISTS idx_story_milestones_arc ON story_milestones(arc_id);
 
+CREATE TABLE IF NOT EXISTS relation_layers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,
+  relation_id INTEGER REFERENCES entity_relations(id) ON DELETE CASCADE,
+  source_key TEXT,
+  from_key TEXT NOT NULL,
+  to_key TEXT NOT NULL,
+  document TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1
+);
+CREATE UNIQUE INDEX IF NOT EXISTS relation_layer_source ON relation_layers(COALESCE(campaign_id, 0), source_key);
+CREATE INDEX IF NOT EXISTS relation_layer_from ON relation_layers(from_key, campaign_id);
+CREATE INDEX IF NOT EXISTS relation_layer_to ON relation_layers(to_key, campaign_id);
+
 CREATE TABLE IF NOT EXISTS campaign_world_board (
   campaign_id INTEGER PRIMARY KEY REFERENCES campaigns(id) ON DELETE CASCADE,
   revision INTEGER NOT NULL,

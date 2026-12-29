@@ -132,3 +132,5 @@ partyRouter
     if ("error" in result) return res.status(result.status).json({ error: result.error });
     res.json(result);
   });
+
+export { read as readPartyLinks, apply as applyPartyLinks };

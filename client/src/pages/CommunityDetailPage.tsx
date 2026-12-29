@@ -3,7 +3,7 @@ import { MentionText } from "../components/mentions/MentionText";
 import { ProfileHero, ProfileBlock, ProfileText, ProfileEntityLink, ProfileChapterRead } from "../components/profiles/ProfileParts";
 import { ProfileLinks } from "../components/profiles/ProfileLinks";
 import { ProfileChronicle } from "../components/profiles/ProfileChronicle";
-import { useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
+import { useProfileLinkCount, useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
 import { sessionPaths } from "../data/sessions";
 import { useCampaignEntityStateMenu } from "../components/campaign/useCampaignEntityStateMenu";
 import { useSettingCrumbs } from "../layout/useSettingCrumbs";
@@ -82,6 +82,7 @@ export function CommunityDetailPage() {
   // Контекст кампании (ADR-0006): основа или «как оно в этой кампании».
   const ctx = useCampaignContext(community?.campaigns);
   const inCampaign = ctx.campaign;
+  const activeLinks = useProfileLinkCount("community", communityId, inCampaign?.id);
   const chronicleCount = useProfileChronicleCount("community", communityId, community?.important_dates, inCampaign?.id);
   const campaignState = useCampaignEntityStateMenu(inCampaign?.id ?? null, "community", communityId);
   const records = useOwnerRecords(inCampaign?.id ?? null, "community", communityId);
@@ -237,7 +238,7 @@ export function CommunityDetailPage() {
   const aliases = toAliasesList(community.aliases).filter((a) => a.trim());
   const chaptersOf = (section: string) => community.chapters.filter((c) => c.section === section);
   const allRelations = relations ? [...relations.outgoing, ...relations.incoming] : [];
-  const linkCount = community.members.length + community.children.length + community.locations.length + allRelations.length;
+  const linkCount = activeLinks;
   const populationTo = `/settings/${community.setting_id}?tab=${encodeURIComponent("Население")}&population=${encodeURIComponent("Сообщества")}`;
 
   async function saveDescription(value: string) {
@@ -314,7 +315,7 @@ export function CommunityDetailPage() {
         </div></details>}
       </div>}
 
-      {tab === "Связи" && <ProfileLinks editRequest={linksRequest} type="community" id={communityId} name={community.name} settingId={community.setting_id} groups={[
+      {tab === "Связи" && <ProfileLinks campaign={inCampaign?.id} editRequest={linksRequest} type="community" id={communityId} name={community.name} settingId={community.setting_id} groups={[
         { title: "Кто", rows: [...community.members.map((b) => ({key:`being:${b.id}`,type:"being",id:b.id,name:b.name,actions:[{label:"Убрать отсюда",onClick:() => void removeMember(b.id)}]})),...community.children.map((c) => ({key:`child:${c.id}`,type:"community",id:c.id,name:c.name,note:"вложенное"}))] },
         { title: "Где", rows: community.locations.map((l) => ({key:`location:${l.id}`,type:"location",id:l.id,name:l.name,actions:[{label:"Убрать отсюда",onClick:() => void removeLocation(l.id)}]})) },
       ]} onEntityDrop={(e) => { if (e.type === "being") { void addMember(e); return true; } if (e.type === "location") { void addLocation(e); return true; } return false; }} tools={

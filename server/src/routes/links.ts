@@ -1,3 +1,5 @@
+import { effectiveOpinions, layers } from "../services/relationLayers";
+import { linkKind as endpointKind, linkId } from "@soyman/shared";
 import { Router } from "express";
 import { profileChronicle } from "../services/profileChronicle";
 import { profileMentions } from "../services/profileMentions";
@@ -310,14 +312,11 @@ linksRouter.get("/graph", (req, res) => {
   if (view === "world") {
     // ── Граф мира/лора: «кто с кем и что где» ──────────────────────
     // Мнения (entity_relations, section IS NULL) с тоном и подписью.
-    const opinionRows = db
-      .prepare(
-        "SELECT from_type, from_id, to_type, to_id, NULL as section, tone, label FROM entity_relations WHERE section IS NULL"
-      )
-      .all() as { from_type: string; from_id: number; to_type: string; to_id: number; section: string | null; tone: string; label: string }[];
-    for (const r of opinionRows) {
-      if (!includeSpots && (touchesSpot(r.from_type, r.from_id) || touchesSpot(r.to_type, r.to_id))) continue;
-      connect(r.from_type, r.from_id, r.to_type, r.to_id, r.label || null, r.tone, "relation");
+    for (const r of effectiveOpinions(campaign_id ? Number(campaign_id) : null)) {
+      const a=endpointKind(r.from), b=endpointKind(r.to), x=linkId(r.from), y=linkId(r.to);
+      if (!includeSpots && (touchesSpot(a,x) || touchesSpot(b,y))) continue;
+      connect(a,x,b,y,r.label||null,r.tone,"relation");
+      if (r.mutual) connect(b,y,a,x,r.label||null,r.tone,"relation");
     }
     // Участие в сообществах, обитание, базирование, вложенность мест.
     const rawMemberships = db
@@ -355,14 +354,22 @@ linksRouter.get("/graph", (req, res) => {
              WHERE sl.role != 'spot' OR p.id IS NOT NULL`
           ).all()
     ) as { community_id: number; location_id: number }[];
+    // Скрытые в кампании факты не должны возвращаться через исходные таблицы.
+    const ended = new Set(campaign_id ? layers(Number(campaign_id))
+      .filter(r => r.campaign_id && r.source_key?.startsWith("s:") && JSON.parse(r.document).ended)
+      .map(r => r.source_key) : []);
     for (const m of rawMemberships)
-      connect("community", m.community_id, "being", m.being_id, "участник", null, "membership");
+      if (!ended.has(`s:member:being:${m.being_id}:community:${m.community_id}`))
+        connect("community", m.community_id, "being", m.being_id, "участник", null, "membership");
     for (const h of rawHabitats)
-      connect("location", h.location_id, "being", h.being_id, "обитает", null, "habitat");
+      if (!ended.has(`s:habitat:being:${h.being_id}:location:${h.location_id}`))
+        connect("location", h.location_id, "being", h.being_id, "обитает", null, "habitat");
     for (const n of rawLocationNesting)
-      connect("location", n.parent_id, "location", n.id, "вложенная локация", null, "nesting");
+      if (!ended.has(`s:inside:location:${n.id}:location:${n.parent_id}`))
+        connect("location", n.parent_id, "location", n.id, "вложенная локация", null, "nesting");
     for (const c of rawCommunityLocations)
-      connect("location", c.location_id, "community", c.community_id, "базируется", null, "habitat");
+      if (!ended.has(`s:base:community:${c.community_id}:location:${c.location_id}`))
+        connect("location", c.location_id, "community", c.community_id, "базируется", null, "habitat");
     // Упоминания, у которых источник — сущность мира (решения 2026-09-12, п. 3).
     const WORLD_TYPES = new Set(["being", "location", "community", "artifact", "character"]);
     const worldMentions = db

@@ -1,3 +1,4 @@
+import { useProfileLinkCount } from "../components/profiles/useProfileNeighbours";
 import { CampaignChronicle } from "../components/campaign/CampaignProfileParts";
 import { useCampaignEntityStateMenu } from "../components/campaign/useCampaignEntityStateMenu";
 import { BEING_CATEGORY_LABELS } from "../beingCategories";
@@ -50,7 +51,6 @@ import type {
   BeingChapter,
   CompendiumLink,
   Campaign,
-  EntityRelationsResponse,
   LiveSession,
   SearchResult,
   SettingBeingDetail,
@@ -107,6 +107,7 @@ export function BeingDetailPage() {
   // Контекст кампании (ADR-0006): основа или «как она в этой кампании».
   const ctx = useCampaignContext(being?.campaigns);
   const inCampaign = ctx.campaign;
+  const activeLinks = useProfileLinkCount("being", beingId, inCampaign?.id);
   const campaignState = useCampaignEntityStateMenu(inCampaign?.id ?? null, "being", beingId);
   const records = useOwnerRecords(inCampaign?.id ?? null, "being", beingId);
   const world = useResource<{ events: ProfileWorldEvent[]; now: ChronicleNow | null }>(being ? `/links/profile-chronicle?type=being&id=${beingId}${inCampaign ? `&campaign_id=${inCampaign.id}` : ""}` : null).data;
@@ -129,10 +130,6 @@ export function BeingDetailPage() {
   const live =
     useResource<LiveSession | null>(sessionPaths.live()).data ?? null;
   // Счётчик «Связей» — тот же список, что читает сама вкладка, из кэша слоя.
-  const relations =
-    useResource<EntityRelationsResponse>(
-      settingPaths.relations("being", beingId),
-    ).data ?? null;
 
   const [locationsDragOver, setLocationsDragOver] = useState(false);
   const settingLocations =
@@ -380,10 +377,7 @@ export function BeingDetailPage() {
       (c) => c.section === section && matches("", c.title, c.content),
     );
   const scenes = being.scenes ?? [];
-  const relationCount = relations
-    ? relations.outgoing.length + relations.incoming.length
-    : 0;
-  const linkCount = being.locations.length + relationCount + scenes.length;
+  const linkCount = activeLinks + scenes.length;
   const chronicleCount = mergeProfileWorld(being.important_dates,world?.events ?? [],world?.now ?? null).length + being.events.filter((e) => !inCampaign || e.campaign_id === inCampaign.id).length;
   const isBestiary = being.category === "bestiary";
 
@@ -438,7 +432,7 @@ export function BeingDetailPage() {
       // Главного действия нет: быстрый просмотр карточки стал шапкой досье
       // (Q3), а «Править» стоит на самой карточке — рядом с тем, что правят.
       actions={[
-        { label: "Показать в графе", onClick: () => navigate(`/graph/world?focus=being:${beingId}&depth=2`) },
+        { label: "Показать в графе", onClick: () => navigate(`/graph/world?focus=being:${beingId}&depth=1${inCampaign ? "&campaign_id=" + inCampaign.id : ""}`) },
         ...(!inCampaign ? [{ label: uploadingAvatar ? "Загрузка…" : "Сменить портрет", onClick: () => avatarInput.current?.click() }] : []),
         { label: "Печать профиля", onClick: () => window.print() },
         { label: "Дублировать", onClick: duplicateBeing },
@@ -638,7 +632,7 @@ export function BeingDetailPage() {
             </details>
       </div>}
 
-      {tab === "Связи" && <ProfileLinks type="being" id={beingId} name={being.name} settingId={being.setting_id} onEntityDrop={(r) => { if(r.type === "location") { void addLocation(r); return true; } return false; }} groups={[
+      {tab === "Связи" && <ProfileLinks campaign={inCampaign?.id} type="being" id={beingId} name={being.name} settingId={being.setting_id} onEntityDrop={(r) => { if(r.type === "location") { void addLocation(r); return true; } return false; }} groups={[
         { title: "Где", rows: being.locations.map((l) => ({ key:`habitat:${l.id}`,type:"location",id:l.id,name:l.name,note:settingLocations.find((x) => x.id === l.id)?.kind,actions:[{label:"Убрать место",danger:true,onClick:() => void removeLocation(l.id)}] })) },
         { title: "С кем", rows: [] }, { title: "Что", rows: [] },
         { title: "В приключениях", rows: scenes.map((s) => ({ key:`scene:${s.id}`,type:"scene",id:s.id,name:s.name,note:[s.arc_name,s.campaign_name].filter(Boolean).join(" · ") })) },

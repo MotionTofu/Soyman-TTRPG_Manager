@@ -86,6 +86,7 @@ describe("профиль артефакта в кампании", () => {
     transport.get.mockImplementation(async (path: string) => {
       if (path === "/artifacts/50") return base;
       if (path === "/settings/8") return { name: "Сеттинг" };
+      if (path.startsWith("/entity-relations/workspace?")) return { rows: [], targets: [] };
       if (path.includes("relations")) return { incoming: [], outgoing: [] };
       if (path === "/campaigns/7/world") return { setting_id: 8, entities: [e], rumors: 0, drafts: 0 };
       if (path.startsWith("/campaigns/7/records")) return { records: [record] };

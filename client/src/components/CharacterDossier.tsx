@@ -12,7 +12,6 @@ import { RELATION_TONE_COLORS, RELATION_TONE_LABELS } from "../relations";
 import { ChapterList } from "./ChapterList";
 import { GalleryTab } from "./GalleryTab";
 import { RelationsTab } from "./RelationsTab";
-import { GraphNeighbourhoodLink } from "./GraphNeighbourhoodLink";
 import { ConfirmModal } from "./ConfirmModal";
 import { Modal } from "./Modal";
 import { CharacterStatusChip } from "./CharacterStatusChip";
@@ -280,24 +279,11 @@ export function CharacterRelationsModal({
   readOnly?: boolean;
   onClose: () => void;
 }) {
+  if (!readOnly) return <RelationsTab self={"character:"+character.id} campaign={character.campaign_id} onClose={onClose}/>;
   return (
-    <Modal wide className="sheet-side-modal character-relations-modal" ariaLabel="Отношения" onClose={onClose}>
-      <div className="character-relations-head">
-        <h2>Отношения · {character.character_name}</h2>
-        {!readOnly && <GraphNeighbourhoodLink type="character" id={character.id} />}
-      </div>
-      <div className="character-relations-body">
-        {readOnly ? (
-          <PlayerRelationsList characterId={character.id} />
-        ) : (
-          <RelationsTab
-            entityType="character"
-            entityId={character.id}
-            entityName={character.character_name}
-            defaultSettingId={character.campaign_setting_id ?? undefined}
-          />
-        )}
-      </div>
+    <Modal wide className="sheet-side-modal character-relations-modal" ariaLabel="Связи" onClose={onClose}>
+      <div className="character-relations-head"><h2>Связи · {character.character_name}</h2></div>
+      <div className="character-relations-body"><PlayerRelationsList characterId={character.id}/></div>
     </Modal>
   );
 }
@@ -305,7 +291,8 @@ export function CharacterRelationsModal({
 type PlayerRelation = {
   id: number;
   direction: "out" | "in";
-  tone: RelationTone;
+  mutual?: boolean;
+  tone: RelationTone | null;
   label: string;
   description: string;
   other_name: string | null;
@@ -325,14 +312,14 @@ function PlayerRelationsList({ characterId }: { characterId: number }) {
     <div className="stack" style={{ gap: 10 }}>
       {state.data.map((r) => (
         <div key={r.id} className="row" style={{ gap: 10, alignItems: "flex-start" }}>
-          <span
+          {r.tone && <span
             title={RELATION_TONE_LABELS[r.tone]}
             aria-label={RELATION_TONE_LABELS[r.tone]}
             style={{ width: 10, height: 10, borderRadius: "50%", marginTop: 6, flex: "none", background: RELATION_TONE_COLORS[r.tone] }}
-          />
+          />}
           <span style={{ minWidth: 0 }}>
             <strong>{r.other_name ?? "—"}</strong>
-            {r.label && <span className="muted"> · {r.direction === "in" ? `${r.label} (к вам)` : r.label}</span>}
+            {r.label && <span className="muted"> · {r.mutual ? "↔ " + r.label : r.direction === "in" ? `${r.label} (к вам)` : r.label}</span>}
             {r.description && <div style={{ whiteSpace: "pre-wrap" }}>{r.description}</div>}
           </span>
         </div>

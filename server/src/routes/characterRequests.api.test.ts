@@ -133,6 +133,17 @@ describe("библиотека игрока: заявки в кампанию", 
     expect(r.status).toBe(200);
     expect(r.body.map((x: { label: string }) => x.label).sort()).toEqual(["друг", "знает"]);
     expect(JSON.stringify(r.body)).not.toContain("Тайный");
+    const self = "character:" + me;
+    const items = [0, 1, 2, 2].map((visibility, i) => ({
+      from: self, to: "being:" + (i === 3 ? secret : known),
+      fields: { label: "Связь " + i, description: "Описание " + i, visibility, mutual: false, tone: "neutral" },
+    }));
+    await request(server.app).post("/api/entity-relations/workspace").auth(gm, { type: "bearer" })
+      .send({ self, campaign: table, change: { action: "add", items } }).expect(200);
+    const shown = await request(server.app).get(`/api/player/characters/${me}/relations`).auth(player, { type: "bearer" }).expect(200);
+    expect(shown.body.map((x: { label: string }) => x.label).sort()).toEqual(["Связь 1", "Связь 2", "друг", "знает"]);
+    expect(shown.text).not.toMatch(/Описание [013]|Тайный/);
+    expect(shown.text).toContain("Описание 2");
     expect((await request(server.app).get(`/api/player/characters/${me}/relations`).auth(other, { type: "bearer" })).status).toBe(404);
   });
 

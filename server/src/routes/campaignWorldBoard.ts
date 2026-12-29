@@ -150,3 +150,5 @@ worldBoardRouter
     if ("error" in result) return res.status(result.status).json({ error: result.error });
     res.json(result);
   });
+
+export { read as readWorldLinks, apply as applyWorldLinks };

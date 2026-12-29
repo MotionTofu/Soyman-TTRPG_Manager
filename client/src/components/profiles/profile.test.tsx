@@ -11,7 +11,7 @@ import { ProfileEventSessions } from "./ProfileEventSessions";
 import { mapPinPalette } from "./mapPinPalette";
 import { pickTextOn } from "../../themes";
 
-vi.mock("../../data/hooks",() => ({useResource:() => ({data:{outgoing:[],incoming:[]}}),useAction:() => vi.fn(),write:{}}));
+vi.mock("../../data/hooks",() => ({useResource:(path:string|null) => ({data:path?.startsWith("/entity-relations/workspace?") ? {targets:[],rows:[]} : {adventures:[]}}),useAction:() => vi.fn(),write:{}}));
 vi.mock("../../hooks/useIsMobile",() => ({useIsMobile:() => false}));
 
 describe("Prof-* shared model",() => {

@@ -1,3 +1,5 @@
+import { effectiveOpinions } from "../services/relationLayers";
+import { linkKind, linkId } from "@soyman/shared";
 import { Router } from "express";
 import fs from "fs";
 import multer from "multer";
@@ -797,24 +799,16 @@ playerRouter.get("/characters/:id/relations", (req: AuthedRequest, res) => {
   const playerId = req.user!.playerId!;
   const character = requireOwnCharacter(playerId, req.params.id);
   if (!character) return res.status(404).json({ error: "not found" });
-  const rows = db
-    .prepare(
-      `SELECT id, from_type, from_id, to_type, to_id, tone, label, description, section FROM entity_relations
-       WHERE (from_type = 'character' AND from_id = @id) OR (to_type = 'character' AND to_id = @id)
-       ORDER BY created_at DESC`
-    )
-    .all({ id: character.id }) as {
-    id: number;
-    from_type: string;
-    from_id: number;
-    to_type: string;
-    to_id: number;
-    tone: string;
-    label: string;
-    description: string;
-    section: string | null;
-  }[];
   const campaignId = character.campaign_id;
+  // Старая выдача (-1) сохраняет прежнюю проверку второго конца. Новая связь
+  // по умолчанию скрыта, включая текст, идентификатор и сам факт отношения.
+  const rows = effectiveOpinions(campaignId, "character:" + character.id)
+    .filter(r => r.visibility !== 0)
+    .map(r => ({
+      id: r.legacy ?? -r.layer!, from_type: linkKind(r.from), from_id: linkId(r.from),
+      to_type: linkKind(r.to), to_id: linkId(r.to), label:r.label, section:r.section??null,
+      tone:r.tone, mutual:r.mutual, description:r.visibility===1?"":r.description,
+    }));
   const granted = new Set(
     campaignId == null
       ? []

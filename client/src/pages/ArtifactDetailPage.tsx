@@ -2,7 +2,7 @@ import { CampaignChronicle } from "../components/campaign/CampaignProfileParts";
 import { ProfileHero, ProfileBlock, ProfileText, ProfileEntityLink } from "../components/profiles/ProfileParts";
 import { ProfileLinks } from "../components/profiles/ProfileLinks";
 import { ProfileChronicle } from "../components/profiles/ProfileChronicle";
-import { useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
+import { useProfileLinkCount, useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
 import { useSettingCrumbs } from "../layout/useSettingCrumbs";
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -31,7 +31,6 @@ import type {
   Artifact,
   Campaign,
   CompendiumLink,
-  EntityRelationsResponse,
   SearchResult,
   SettingBeing,
   SettingCommunity,
@@ -71,6 +70,7 @@ export function ArtifactDetailPage() {
   const portraitInput = useRef<HTMLInputElement>(null);
   const ctx = useCampaignContext(artifact?.campaigns);
   const inCampaign = ctx.campaign;
+  const activeLinks = useProfileLinkCount("artifact", artifactId, inCampaign?.id);
   const chronicleCount = useProfileChronicleCount("artifact", artifactId, artifact?.important_dates, inCampaign?.id);
   const campaignState = useCampaignEntityStateMenu(inCampaign?.id ?? null, "artifact", artifactId);
   const records = useOwnerRecords(inCampaign?.id ?? null, "artifact", artifactId);
@@ -86,8 +86,6 @@ export function ArtifactDetailPage() {
   const communities = useResource<SettingCommunity[]>(settingId ? settingPaths.inSetting("community", settingId) : null).data ?? [];
   const [tab, selectTab] = useTabState(TABS, "Досье", TAB_ALIASES);
   const locations = useResource<SettingLocation[]>(settingId ? settingPaths.inSetting("location", settingId) : null).data ?? [];
-  const relations = useResource<EntityRelationsResponse>(settingPaths.relations("artifact", artifactId)).data;
-  const relationCount = relations ? relations.outgoing.length + relations.incoming.length : 0;
   const referenceRef = useRef<HTMLDetailsElement>(null);
 
   async function handleAvatarChange(file: File | null) {
@@ -229,7 +227,7 @@ export function ArtifactDetailPage() {
       actions={[...(!inCampaign ? [{ label: "Сменить картинку", onClick: () => portraitInput.current?.click() }] : []), { label: "Архивировать", danger: true, onClick: archiveArtifact }]}
       tabs={[
         "Досье",
-        { id: "Связи", label: relationCount + (ownerName ? 1 : 0) + (artifact.location ? 1 : 0) ? `Связи · ${relationCount + (ownerName ? 1 : 0) + (artifact.location ? 1 : 0)}` : "Связи" },
+        { id: "Связи", label: activeLinks ? `Связи · ${activeLinks}` : "Связи" },
         {
           id: "Хроника",
           label: chronicleCount ? `Хроника · ${chronicleCount}` : "Хроника",
@@ -346,9 +344,9 @@ export function ArtifactDetailPage() {
         </div></details>}
       </div>}
 
-      {tab === "Связи" && <ProfileLinks type="artifact" id={artifactId} name={artifact.name} settingId={artifact.setting_id} groups={[
+      {tab === "Связи" && <ProfileLinks campaign={inCampaign?.id} type="artifact" id={artifactId} name={artifact.name} settingId={artifact.setting_id} groups={[
         { title: "У кого · где", rows: [...(artifact.owner_entity ? [{key:"owner",type:artifact.owner_entity.type,id:artifact.owner_entity.id,name:ownerName,note:"владелец"}] : []),...(artifact.location ? [{key:"location",type:"location",id:artifact.location.id,name:artifact.location.name,note:"находится"}] : [])] },
-      ]} onEntityDrop={(e) => { if(e.type === "being" || e.type === "community") { setOwner(e.type,e.id);return true; } if(e.type === "location") { setLocation(e.id);return true; } return false; }} tools={
+      ]} tools={
           <details className="paper-fold" open>
             <summary>У кого · где</summary>
             <div className="paper-fold__body">

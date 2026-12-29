@@ -39,17 +39,19 @@ export function RelationLabelInput({
       setSuggestions([]);
       return;
     }
+    let active = true;
     const timer = setTimeout(() => {
       readResource<LabelSuggestion[]>(`/entity-relations/labels?q=${encodeURIComponent(query)}`, { fresh: true })
         .then((rows) => {
+          if (!active) return;
           // Ровно то, что уже набрано, подсказывать не о чем.
           const useful = rows.filter((r) => r.label.toLocaleLowerCase() !== query.toLocaleLowerCase());
           setSuggestions(useful);
           setHighlighted(0);
-          setOpen(useful.length > 0);
-        });
+          setOpen(document.activeElement === inputRef.current && useful.length > 0);
+        }).catch(() => { if (active) setOpen(false); });
     }, 150);
-    return () => clearTimeout(timer);
+    return () => { active = false; clearTimeout(timer); };
   }, [value]);
 
   function pick(label: string) {
@@ -80,6 +82,7 @@ export function RelationLabelInput({
       e.preventDefault();
       pick(suggestions[highlighted].label);
     } else if (e.key === "Escape") {
+      e.stopPropagation();
       setOpen(false);
     }
   }

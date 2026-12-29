@@ -1,720 +1,633 @@
-import { LegacyFormActions } from "./LegacyFormActions";
-import { useEffect, useMemo, useState, type DragEvent } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { useSearch } from "../data/search";
+import {
+  linkId,
+  linkKind,
+  linkPeer,
+  type LinkRow,
+  type LinkTarget,
+  type LinkTone,
+  type LinkWorkspace,
+} from "@shared/relations";
 import { useAction, useResource, write } from "../data/hooks";
-import { relationAffects, settingPaths } from "../data/settingEntities";
+import { useSearch } from "../data/search";
 import { SEARCH_DRAG_MIME } from "./LinkDropZone";
-import { MentionTextarea } from "./mentions/MentionTextarea";
 import { MentionText } from "./mentions/MentionText";
-import { NavIcon } from "./NavIcons";
-import { RelationLabelInput } from "./RelationLabelInput";
 import { RELATION_TONES, RELATION_TONE_COLORS, RELATION_TONE_LABELS } from "../relations";
-import { DETAIL_ROUTES, ENTITY_TYPE_SINGULAR } from "../entityTypes";
-import { EmptyState } from "./EmptyState";
+import { DETAIL_ROUTES } from "../entityTypes";
 import { useConfirm } from "../hooks/useConfirm";
-import type { EntityRelation, EntityRelationsResponse, RelationEntityType, RelationTone, SearchResult } from "../types";
+import { Modal } from "./Modal";
+import { RelationGlyph } from "./RelationGlyph";
+import { GraphNeighbourhoodLink } from "./GraphNeighbourhoodLink";
+import { RelationEditor } from "./RelationEditor";
+import { categories, direction, droppedTarget, groupLinks, origins, typeName, visibility, workspacePath } from "./relationModel";
+import "./relations.css";
 
-const PICK_TYPES = ["being", "character", "community", "compendium_entry", "location", "artifact"];
-
-type SortMode = "tone" | "alpha" | "label";
-const SORT_OPTIONS: { key: SortMode; label: string }[] = [
-  { key: "tone", label: "По типу отношения" },
-  { key: "alpha", label: "По алфавиту" },
-  { key: "label", label: "По названию отношения" },
-];
-
-const TONE_ORDER: Record<RelationTone, number> = { positive: 0, mixed: 1, neutral: 2, negative: 3 };
-
-function sortRelations(list: EntityRelation[], mode: SortMode): EntityRelation[] {
-  const copy = [...list];
-  if (mode === "tone")
-    copy.sort(
-      (a, b) => TONE_ORDER[a.tone] - TONE_ORDER[b.tone] || (a.other_name ?? "").localeCompare(b.other_name ?? "", "ru", { numeric: true })
-    );
-  else if (mode === "alpha") copy.sort((a, b) => (a.other_name ?? "").localeCompare(b.other_name ?? "", "ru", { numeric: true }));
-  else copy.sort((a, b) => a.label.localeCompare(b.label, "ru", { numeric: true }) || (a.other_name ?? "").localeCompare(b.other_name ?? "", "ru", { numeric: true }));
-  return copy;
-}
-
-function ToneMark({ tone }: { tone: RelationTone }) {
-  return (
+type Props = {
+  self: string;
+  campaign?: number | null;
+  onClose: () => void;
+  initialTarget?: LinkTarget;
+  initialEdit?: LinkRow;
+  fromGraph?: boolean;
+  onSaved?: () => void;
+  initialPeer?: string;
+  tools?: ReactNode;
+};
+type View = "list" | "detail" | "pick" | "form" | "tools";
+const toneSigns = { positive: "+", negative: "−", mixed: "±", neutral: "·" };
+function Tone({ tone }: { tone: LinkTone | null }) {
+  return tone ? (
     <span
-      title={RELATION_TONE_LABELS[tone]}
+      className="rl-tone"
+      style={{ background: RELATION_TONE_COLORS[tone] }}
       aria-label={RELATION_TONE_LABELS[tone]}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: 10,
-        height: 10,
-        border: "1px solid var(--line)",
-        background: RELATION_TONE_COLORS[tone],
-        marginRight: 6,
-        flexShrink: 0,
-        fontSize: "var(--fs-micro)",
-        lineHeight: 1,
-        fontWeight: 700,
-        color: "var(--ink)",
-      }}
+      title={RELATION_TONE_LABELS[tone]}
     >
-      {tone === "positive" ? "+" : tone === "negative" ? "–" : tone === "mixed" ? "±" : "·"}
+      {toneSigns[tone]}
+    </span>
+  ) : null;
+}
+function Portrait({ target }: { target: LinkTarget }) {
+  return (
+    <span className="rl-pic">
+      {target.avatar ? <img src={target.avatar} alt="" /> : <RelationGlyph type={target.type} name={target.name} />}
     </span>
   );
 }
-// Совместимость: старый ToneDot теперь указывает на ToneMark, чтобы не ломать внешние импорты
-const ToneDot = ToneMark;
-
-interface Props {
-  initialTarget?: SearchResult;
-  entityType: RelationEntityType;
-  entityId: number;
-  entityName: string;
-  // Preselects the Сеттинг dropdown in the description's @-mention modal —
-  // same convention as MentionTextarea elsewhere.
-  defaultSettingId?: number;
-  // Master–Detail: показать только одну секцию таба (инструменты
-  // добавления, исходящие или входящие). Не задано — весь таб целиком,
-  // как раньше (остальные сущности).
-  section?: RelationsSection;
-  // Фильтр тона внутри секции. Не задан — все тона.
-  tone?: RelationTone | null;
-  // Счётчики для навигации: итоги и разбивка по тонам.
-  onStats?: (s: RelationStats) => void;
-}
-
-export type RelationsSection = "add" | "out" | "in";
-
-export interface RelationStats {
-  out: number;
-  in: number;
-  outTones: Partial<Record<RelationTone, number>>;
-  inTones: Partial<Record<RelationTone, number>>;
-}
-
-// Reusable "Отношения" tab for Beings/Characters/Communities: directional,
-// tone-colored relations to any of the other two kinds. Each relation is
-// authored from one side (from_* declares an attitude toward to_*) — the
-// entity being viewed sees its own declared relations (outgoing) plus
-// whatever others have declared about it (incoming), since those can
-// legitimately disagree.
-export function RelationsTab({ entityType, entityId, entityName, defaultSettingId, section, tone, onStats, initialTarget }: Props) {
-  const data = useResource<EntityRelationsResponse>(settingPaths.relations(entityType, entityId)).data ?? null;
-  const run = useAction();
-  const [sortMode, setSortMode] = useState<SortMode>("tone");
-  const [relationFilter, setRelationFilter] = useState("");
-  const [dragOver, setDragOver] = useState(false);
-  const [query, setQuery] = useState("");
-  // Адресатов может быть сразу несколько: тон и название у них общие, а лор —
-  // свой у каждой связи, поэтому он спрашивается только когда адресат один.
-  const [targets, setTargets] = useState<SearchResult[]>(initialTarget ? [initialTarget] : []);
-  const targetName = targets.length === 1 ? targets[0].title : "выбранные";
-  const [direction, setDirection] = useState<"outgoing" | "incoming">("outgoing");
-  const [mirror, setMirror] = useState(false);
-  const [draftTone, setDraftTone] = useState<RelationTone>("neutral");
-  const [draftLabel, setDraftLabel] = useState("");
-  const [draftDescription, setDraftDescription] = useState("");
-  const [resultNote, setResultNote] = useState("");
-  const [listOpen, setListOpen] = useState(false);
-  const [listQuery, setListQuery] = useState("");
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [editTone, setEditTone] = useState<RelationTone>("neutral");
-  const [editLabel, setEditLabel] = useState("");
-  const [editDescription, setEditDescription] = useState("");
-  const [confirmDialog, confirm] = useConfirm();
-
-  // Счётчики для левой навигации Master–Detail (итоги + разбивка по тонам).
-  useEffect(() => {
-    if (!data || !onStats) return;
-    const countTones = (list: EntityRelation[]) => {
-      const tones: Partial<Record<RelationTone, number>> = {};
-      for (const r of list) tones[r.tone] = (tones[r.tone] ?? 0) + 1;
-      return tones;
-    };
-    onStats({
-      out: data.outgoing.length,
-      in: data.incoming.length,
-      outTones: countTones(data.outgoing),
-      inTones: countTones(data.incoming),
-    });
-  }, [data, onStats]);
-
-  const search = useSearch(query.trim() ? `/search?q=${encodeURIComponent(query)}&types=${PICK_TYPES.join(",")}` : null);
-  const searchResults = useMemo(
-    () => search.results.filter((r) => !(r.type === entityType && r.id === entityId)),
-    [search.results, entityType, entityId]
+function Picker({
+  data,
+  initial,
+  choose,
+  cancel,
+}: {
+  data: LinkWorkspace;
+  initial: LinkTarget[];
+  choose: (items: LinkTarget[]) => void;
+  cancel: () => void;
+}) {
+  const [text, search] = useState("");
+  const [multiple, multi] = useState(initial.length > 1);
+  const [picks, pick] = useState(initial);
+  const [type, filter] = useState("");
+  const [limit, more] = useState(40);
+  const q = text.trim().toLowerCase();
+  const found = useSearch(q ? "/search?types=compendium_entry&q=" + encodeURIComponent(q) : null);
+  const extra = found.results
+    .filter((t) => t.type === "compendium_entry")
+    .map((t) => ({ key: t.type + ":" + t.id, name: t.title, type: t.type }));
+  const possible = [
+    ...data.targets.filter((t) => !t.missing && t.key !== data.self.key),
+    ...extra.filter((t) => !data.targets.some((x) => x.key === t.key)),
+  ];
+  const matches = possible.filter(
+    (t) => (!type || t.type === type) && [t.name, typeName(t)].join(" ").toLowerCase().includes(q),
   );
-
-  // Список сущностей сеттинга для выбора галочками. Те же списки читают
-  // «Население», соседи в шапке Существа и поля выбора общин и мест — из кэша
-  // слоя они приходят без второго запроса.
-  const beingsList = useResource<{ id: number; name: string }[]>(defaultSettingId ? settingPaths.inSetting("being", defaultSettingId) : null);
-  const communitiesList = useResource<{ id: number; name: string }[]>(defaultSettingId ? settingPaths.inSetting("community", defaultSettingId) : null);
-  const locationsList = useResource<{ id: number; name: string }[]>(defaultSettingId ? settingPaths.inSetting("location", defaultSettingId) : null);
-  const artifactsList = useResource<{ id: number; name: string }[]>(defaultSettingId ? settingPaths.inSetting("artifact", defaultSettingId) : null);
-  const listsFailed = !!(beingsList.error || communitiesList.error || locationsList.error || artifactsList.error);
-  const settingOptions = useMemo<SearchResult[] | null>(() => {
-    if (listsFailed) return [];
-    if (!beingsList.data || !communitiesList.data || !locationsList.data || !artifactsList.data) return null;
-    return [
-      ...beingsList.data.map((b) => ({ type: "being", id: b.id, title: b.name } as SearchResult)),
-      ...communitiesList.data.map((c) => ({ type: "community", id: c.id, title: c.name } as SearchResult)),
-      ...locationsList.data.map((l) => ({ type: "location", id: l.id, title: l.name } as SearchResult)),
-      ...artifactsList.data.map((a) => ({ type: "artifact", id: a.id, title: a.name } as SearchResult)),
-    ];
-  }, [listsFailed, beingsList.data, communitiesList.data, locationsList.data, artifactsList.data]);
-
-  // Маленький сеттинг (<80 сущностей) — список раскрывается сам (U-P1-1), и
-  // только один раз: свернул Мастер — перечитывание после правки его обратно
-  // не раскроет.
-  const [autoOpened, setAutoOpened] = useState(false);
-  useEffect(() => {
-    if (autoOpened || !settingOptions) return;
-    setAutoOpened(true);
-    if (settingOptions.length > 0 && settingOptions.length < 80) setListOpen(true);
-  }, [autoOpened, settingOptions]);
-
-  function isSelf(result: SearchResult) {
-    return result.type === entityType && result.id === entityId;
+  const linked = new Set(data.rows.map((r) => linkPeer(r, data.self.key)));
+  function select(t: LinkTarget) {
+    if (!multiple) return choose([t]);
+    pick(picks.some((p) => p.key === t.key) ? picks.filter((p) => p.key !== t.key) : [...picks, t]);
   }
-
-  function toggleTarget(result: SearchResult) {
-    if (isSelf(result)) return;
-    setResultNote("");
-    setTargets((prev) =>
-      prev.some((t) => t.type === result.type && t.id === result.id)
-        ? prev.filter((t) => !(t.type === result.type && t.id === result.id))
-        : [...prev, result]
-    );
-  }
-
-  function pickResult(found: SearchResult) {
-    toggleTarget(found);
-    setQuery("");
-  }
-
-  function resetDraft() {
-    setTargets([]);
-    setDraftTone("neutral");
-    setDraftLabel("");
-    setDraftDescription("");
-    setMirror(false);
-  }
-
-  function handleDrop(e: DragEvent<HTMLDivElement>) {
-    e.preventDefault();
-    setDragOver(false);
-    const raw = e.dataTransfer.getData(SEARCH_DRAG_MIME);
-    if (!raw) return;
-    const result: SearchResult = JSON.parse(raw);
-    if (!PICK_TYPES.includes(result.type)) return;
-    if (result.type === entityType && result.id === entityId) return;
-    pickResult(result);
-  }
-
-  async function confirmAdd() {
-    if (targets.length === 0) return;
-    const created = await run(
-      () =>
-        write.post<{ created: number; skipped: number }>("/entity-relations/batch", {
-          entity_type: entityType,
-          entity_id: entityId,
-          targets: targets.map((t) => ({ type: t.type, id: t.id })),
-          direction,
-          tone: draftTone,
-          label: draftLabel,
-          // Лор уходит только когда связь одна: копировать один текст в десять
-          // связей хуже, чем оставить их пустыми и дописать где нужно.
-          description: targets.length === 1 ? draftDescription : "",
-          mirror,
-        }),
-      // «Повторить» не предлагается: ответ мог потеряться уже после записи.
-      // Черновик остаётся на месте — нажать «Добавить» ещё раз можно самому, а
-      // уже существующие связи сервер пропустит.
-      { affects: relationAffects(), retry: false }
-    );
-    if (!created) return;
-    setResultNote(
-      created.skipped > 0
-        ? `Создано связей: ${created.created}. Пропущено как уже существующие: ${created.skipped}.`
-        : `Создано связей: ${created.created}.`
-    );
-    resetDraft();
-  }
-
-  // Зеркало уже существующей связи: та же пара в обратную сторону, тот же тон
-  // и название, лор пустой — он у каждой стороны свой.
-  async function mirrorRelation(r: EntityRelation, side: "out" | "in") {
-    const self = { type: entityType, id: entityId };
-    const other = { type: r.other_type, id: r.other_id };
-    const author = side === "out" ? other : self;
-    const recipient = side === "out" ? self : other;
-    await run(
-      () =>
-        write.post("/entity-relations", {
-          from_type: author.type,
-          from_id: author.id,
-          to_type: recipient.type,
-          to_id: recipient.id,
-          tone: r.tone,
-          label: r.label,
-        }),
-      { affects: relationAffects(), retry: false }
-    );
-  }
-
-  // Обратная связь уже есть? Сверяем по паре и названию: «друзья» в обе
-  // стороны — одно и то же, а «покровитель» и «должник» — разные вещи, и
-  // предлагать зеркало для второй по-прежнему уместно.
-  function hasReverse(r: EntityRelation, side: "out" | "in"): boolean {
-    const list = side === "out" ? data?.incoming : data?.outgoing;
-    return !!list?.some(
-      (x) => x.other_type === r.other_type && x.other_id === r.other_id && x.label === r.label
-    );
-  }
-
-  function startEdit(r: EntityRelation) {
-    setEditingId(r.id);
-    setEditTone(r.tone);
-    setEditLabel(r.label);
-    setEditDescription(r.description);
-  }
-
-  async function saveEdit(id: number) {
-    const body = { tone: editTone, label: editLabel, description: editDescription };
-    // Не сохранилось — форма остаётся открытой с набранным, плашка сбоку.
-    const ok = await run(() => write.put(`/entity-relations/${id}`, body).then(() => true), { affects: relationAffects() });
-    if (ok) setEditingId(null);
-  }
-
-  async function removeRelation(id: number, otherName: string | null) {
-    const ok = await confirm({
-      title: "Удалить связь?",
-      message: otherName ? `Удалить отношение с «${otherName}»?` : "Удалить связь с удалённой сущностью?",
-      confirmLabel: "Удалить",
-      danger: true,
-    });
-    if (!ok) return;
-    await run(() => write.del(`/entity-relations/${id}`), { affects: relationAffects() });
-  }
-
-  function renderRelation(r: EntityRelation, side: "out" | "in") {
-    // Сущности на том конце может уже не быть: связи полиморфные, каскад по
-    // ним не проходит, и до ближайшей уборки сирот такая строка живёт. Раньше
-    // она выглядела как «? ⟶ Имя» — теперь честно названа, а ссылка на
-    // несуществующую страницу не предлагается.
-    const otherName = r.other_name ?? "удалённая сущность";
-    const otherRoute = r.other_name ? DETAIL_ROUTES[r.other_type] : undefined;
-    // Always read as "author ⟶ recipient", regardless of whether this
-    // entity is the author (outgoing) or the recipient (incoming) — a plain
-    // arrow-then-name-then-name reads ambiguously once the arrow flips.
-    const fromLabel = side === "out" ? entityName : otherName;
-    const toLabel = side === "out" ? otherName : entityName;
-    return (
-      <details key={r.id} className="card">
-        <summary className="chevron-summary relation-summary">
-          <NavIcon name="chevron" className="chevron-icon" />
-          <ToneDot tone={r.tone} />
-          {/* Читается как фраза: кто — что за отношение — к кому. Название
-              стояло в конце после тире, и строка распадалась на «двое связаны»
-              и отдельно «чем именно». */}
-          <span className="relation-summary-text">
-            {fromLabel} ⟶ {r.label && <span className="muted">{r.label} ⟶ </span>}
-            {toLabel}
-          </span>
-          <button
-            className="relation-summary-delete"
-            title="Удалить связь"
-            aria-label="Удалить связь"
-            onClick={(e) => {
-              e.preventDefault();
-              removeRelation(r.id, r.other_name);
-            }}
-          >
-            <NavIcon name="delete" />
-          </button>
-        </summary>
-        <div className="stack">
-          {editingId === r.id ? (
-            <>
-              <div className="row">
-                {RELATION_TONES.map((t) => (
-                  <label key={t.key} className="row" style={{ gap: 4 }}>
-                    <input
-                      type="radio"
-                      name={`tone-${r.id}`}
-                      checked={editTone === t.key}
-                      onChange={() => setEditTone(t.key)}
-                    />
-                    <ToneDot tone={t.key} />
-                    {t.label}
-                  </label>
-                ))}
-              </div>
-              <label className="stack editable-card-field">
-                <span>Название отношения</span>
-                <RelationLabelInput value={editLabel} onChange={setEditLabel} />
-              </label>
-              <label>
-                Подробности
-                <MentionTextarea
-                  value={editDescription}
-                  onChange={setEditDescription}
-                  rows={3}
-                  defaultSettingId={defaultSettingId}
-                />
-              </label>
-              <LegacyFormActions>
-                <button className="primary" onClick={() => saveEdit(r.id)}>
-                  Сохранить
-                </button>
-                <button onClick={() => setEditingId(null)}>Отмена</button>
-              </LegacyFormActions>
-            </>
-          ) : (
-            <>
-              {otherRoute ? (
-                <Link to={`${otherRoute}/${r.other_id}`}>Открыть {r.other_name} →</Link>
-              ) : (
-                !r.other_name && (
-                  <span className="muted">Сущность удалена — связь можно только убрать.</span>
-                )
-              )}
-              <div style={{ whiteSpace: "pre-wrap" }}>
-                <MentionText text={r.description} />
-              </div>
-              <div className="row">
-                <button onClick={() => startEdit(r)}>Изменить</button>
-                {!hasReverse(r, side) && (
-                  <button
-                    onClick={() => mirrorRelation(r, side)}
-                    title="Создаст независимую копию связи в обратную сторону — её можно будет править отдельно, синхронизации нет"
-                  >
-                    Создать обратную связь (копия) ↔
-                  </button>
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      </details>
-    );
-  }
-
-  if (!data) return <p className="muted">Загрузка…</p>;
-
-  const outgoing = sortRelations(data.outgoing, sortMode);
-  const incoming = sortRelations(data.incoming, sortMode);
-
-  const showAdd = !section || section === "add";
-  const showOut = !section || section === "out";
-  const showIn = !section || section === "in";
-  const showList = showOut || showIn;
-
   return (
-    <div className="stack">
-      {confirmDialog}
-      {showAdd && (
-      <>
-      <div className="relation-add">
-      <div className="row relation-search">
+    <>
+      <div className="rl-row rl-spread">
+        <h3>Новая связь</h3>
+        <button className="d-btn d-btn--ghost" onClick={cancel}>
+          Отмена
+        </button>
+      </div>
+      <label>
+        С кем или с чем связать «{data.self.name}»?
         <input
-          placeholder="Найти существо, персонажа, фракцию, место или предмет…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          autoFocus
+          type="search"
+          placeholder="Имя или название"
+          value={text}
+          onChange={(e) => search(e.target.value)}
         />
-        {searchResults.length > 0 && (
-          <div className="entity-search-results">
-            {searchResults.map((r) => (
-              <div key={`${r.type}:${r.id}`} className="entity-search-item" onClick={() => pickResult(r)}>
-                <span className={`entity-type-chip ${r.type}`}>{ENTITY_TYPE_SINGULAR[r.type] ?? r.type}</span>
-                {r.title}
-              </div>
-            ))}
-          </div>
-        )}
+      </label>
+      <div className="rl-row rl-spread">
+        <select aria-label="Тип объекта" value={type} onChange={(e) => filter(e.target.value)}>
+          <option value="">Все типы</option>
+          {[...new Set(possible.map((t) => t.type))].map((k) => (
+            <option key={k} value={k}>
+              {categories[k] ?? k}
+            </option>
+          ))}
+        </select>
+        <label className="rl-check">
+          <input
+            type="checkbox"
+            checked={multiple}
+            onChange={(e) => {
+              multi(e.target.checked);
+              pick([]);
+            }}
+          />
+          Выбрать несколько
+        </label>
       </div>
-      <div
-        className={`drop-zone relation-drop-zone${dragOver ? " drag-over" : ""}`}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragLeave={() => setDragOver(false)}
-        onDrop={handleDrop}
-      >
-        <span className="muted">
-          Или перетащите сюда сущность из поиска
-          <span className="relation-drop-zone-mobile-hint"> · на телефоне — нажмите на результат поиска</span>
-        </span>
-      </div>
-      </div>
-
-      {defaultSettingId && (
-        <details className="card" open={listOpen} onToggle={(e) => setListOpen(e.currentTarget.open)}>
-          <summary>Выбрать из сеттинга списком</summary>
-          <div className="stack" style={{ marginTop: 8 }}>
-            {settingOptions === null ? (
-              <span className="muted">Загрузка…</span>
-            ) : (
-              <>
-                <input
-                  placeholder="Поиск по списку…"
-                  value={listQuery}
-                  onChange={(e) => setListQuery(e.target.value)}
-                />
-                <div className="relation-pick-list">
-                  {settingOptions
-                    .filter((o) => !isSelf(o))
-                    .filter((o) =>
-                      listQuery.trim()
-                        ? o.title.toLocaleLowerCase().includes(listQuery.trim().toLocaleLowerCase())
-                        : true
-                    )
-                    .map((o) => (
-                      <label key={`${o.type}:${o.id}`} className="row" style={{ gap: 6 }}>
-                        <input
-                          type="checkbox"
-                          checked={targets.some((t) => t.type === o.type && t.id === o.id)}
-                          onChange={() => toggleTarget(o)}
-                        />
-                        <span className={`entity-type-chip ${o.type}`}>
-                          {ENTITY_TYPE_SINGULAR[o.type] ?? o.type}
-                        </span>
-                        {o.title}
-                      </label>
-                    ))}
-                </div>
-              </>
-            )}
-          </div>
-        </details>
-      )}
-
-      {targets.length > 0 && (
-        <div className="card stack">
-          <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
-            {targets.map((t) => (
-              <span key={`${t.type}:${t.id}`} className="relation-target-chip">
-                {t.title}
-                <button title="Убрать" onClick={() => toggleTarget(t)}>
-                  ✕
-                </button>
-              </span>
-            ))}
-          </div>
-          <label className="stack editable-card-field">
-            <span>Кто кому</span>
-            <select
-              value={direction}
-              onChange={(e) => setDirection(e.target.value as "outgoing" | "incoming")}
-            >
-              <option value="outgoing">
-                {entityName} → {targetName}
-              </option>
-              <option value="incoming">
-                {targetName} → {entityName}
-              </option>
-            </select>
-          </label>
-          <div className="row">
-            {RELATION_TONES.map((t) => (
-              <label key={t.key} className="row" style={{ gap: 4 }}>
-                <input
-                  type="radio"
-                  name="new-tone"
-                  checked={draftTone === t.key}
-                  onChange={() => setDraftTone(t.key)}
-                />
-                <ToneDot tone={t.key} />
-                {t.label}
-              </label>
-            ))}
-          </div>
-          <label className="stack editable-card-field">
-            <span>Название отношения</span>
-            <RelationLabelInput value={draftLabel} onChange={setDraftLabel} />
-          </label>
-          <label className="row" style={{ gap: 6 }}>
-            <input type="checkbox" checked={mirror} onChange={(e) => setMirror(e.target.checked)} />
-            И в обратную сторону — такая же связь навстречу
-          </label>
-          {targets.length === 1 ? (
-            <label>
-              Подробности (лор)
-              <MentionTextarea
-                value={draftDescription}
-                onChange={setDraftDescription}
-                rows={3}
-                defaultSettingId={defaultSettingId}
-              />
-            </label>
-          ) : (
-            <div className="stack" style={{ gap: 4 }}>
-              {draftDescription.trim() && (
-                <span style={{ color: "var(--danger-bg)", fontSize: "var(--fs-meta)", fontFamily: "var(--font-body)" }}>
-                  ⚠ Текст лора «{draftDescription.slice(0, 32)}…» не сохранится для нескольких связей — он записывается только когда адресат один. ДопИшешь потом в каждой связи отдельно.
-                </span>
-              )}
-              <span className="muted">Подробности у каждой связи свои — впишутся потом, в самих связях.</span>
-            </div>
-          )}
-          <LegacyFormActions>
-            <button className="primary" onClick={confirmAdd}>
-              {targets.length > 1 ? `Добавить связи (${targets.length})` : "Добавить связь"}
-            </button>
-            <button onClick={resetDraft}>Отмена</button>
-          </LegacyFormActions>
-        </div>
-      )}
-
-      {resultNote && <p className="muted">{resultNote}</p>}
-      </>
-      )}
-      {showList && (
-      <>
-      <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <span
-          style={{
-            fontFamily: "var(--font-ui)",
-            fontSize: "var(--fs-micro)",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-            color: "var(--muted)",
-          }}
-        >
-          Сортировка:
-        </span>
-        <div className="seg" role="tablist" aria-label="Сортировка отношений">
-          {SORT_OPTIONS.map((o) => (
-            <button
-              key={o.key}
-              className={sortMode === o.key ? "is-active" : ""}
-              role="tab"
-              aria-selected={sortMode === o.key}
-              onClick={() => setSortMode(o.key)}
-            >
-              {o.label}
+      {multiple && (
+        <div className="rl-row">
+          {picks.map((t) => (
+            <button className="d-btn d-btn--sm" key={t.key} onClick={() => select(t)}>
+              {t.name} ×
             </button>
           ))}
+          <button className="d-btn d-btn--primary" disabled={!picks.length} onClick={() => choose(picks)}>
+            Далее · {picks.length}
+          </button>
+          {!!picks.length && <small>Выберите объекты одного типа.</small>}
         </div>
-        <input
-          placeholder="Фильтр: имя, «дружба», тон…"
-          value={relationFilter}
-          onChange={(e) => setRelationFilter(e.target.value)}
-          style={{ flex: "1 1 180px", minWidth: 0 }}
-          aria-label="Фильтр связей"
-        />
-        {relationFilter && (
-          <button onClick={() => setRelationFilter("")} title="Сбросить фильтр">
-            ✕ Сбросить
+      )}
+      <div>
+        {matches.slice(0, limit).map((t) => (
+          <button
+            key={t.key}
+            className="rl-person"
+            disabled={multiple && !!picks.length && t.type !== picks[0].type}
+            onClick={() => select(t)}
+          >
+            <Portrait target={t} />
+            <span>
+              <strong>{t.name}</strong>
+              <small>
+                {typeName(t)}
+                {linked.has(t.key) ? " · Уже есть связи" : ""}
+              </small>
+            </span>
+            {picks.some((p) => p.key === t.key) && multiple ? "✓" : "›"}
+          </button>
+        ))}
+        {!matches.length && <p>Ничего не найдено</p>}
+        {limit < matches.length && (
+          <button className="d-btn" onClick={() => more(limit + 40)}>
+            Показать ещё
           </button>
         )}
       </div>
+    </>
+  );
+}
 
-      {(() => {
-        const q = relationFilter.trim().toLocaleLowerCase();
-        const matches = (r: EntityRelation) =>
-          !q ||
-          r.label.toLocaleLowerCase().includes(q) ||
-          (r.other_name ?? "").toLocaleLowerCase().includes(q) ||
-          RELATION_TONE_LABELS[r.tone].toLocaleLowerCase().includes(q);
-        const fOut = (tone ? outgoing.filter((r) => r.tone === tone) : outgoing).filter(matches);
-        const fIn = (tone ? incoming.filter((r) => r.tone === tone) : incoming).filter(matches);
-        const noMatch = q && fOut.length === 0 && fIn.length === 0;
-        const grouped = (list: EntityRelation[]) => {
-          if (sortMode !== "tone") return null;
-          const order: RelationTone[] = ["positive", "mixed", "neutral", "negative"];
-          const buckets = new Map<RelationTone, EntityRelation[]>();
-          for (const r of list) {
-            const arr = buckets.get(r.tone) ?? [];
-            arr.push(r);
-            buckets.set(r.tone, arr);
-          }
-          return order
-            .filter((t) => (buckets.get(t)?.length ?? 0) > 0)
-            .map((t) => ({ tone: t, items: buckets.get(t)! }));
-        };
-        const outGroups = grouped(fOut);
-        const inGroups = grouped(fIn);
-        return (
-          <>
-            {noMatch && <p className="muted">Ничего не нашлось по «{relationFilter}».</p>}
-            {showOut && (
-            <div className="card stack relation-group">
-              <div className="relation-group-header">
-                <span>
-                  {entityName} ⟶ другие
-                  <span className="relation-group-header-count"> · {fOut.length !== outgoing.length ? `${fOut.length}/${outgoing.length}` : outgoing.length}</span>
-                </span>
-                <span className="relation-group-header-hint">исходящие — что {entityName} чувствует к ним</span>
-              </div>
-              {fOut.length === 0 ? (
-                outgoing.length === 0 ? (
-                  <EmptyState
-                    title="Связей пока нет"
-                    hint={`Укажите, как ${entityName} относится к другим — союз, долг, страх, торговля.`}
-                    action={
-                      <span className="muted" style={{ fontSize: "var(--fs-meta)" }}>
-                        Найдите сущность выше и нажмите «Добавить связь»
-                      </span>
-                    }
-                  />
-                ) : (
-                  <p className="muted">Нет подходящих исходящих связей.</p>
-                )
-              ) : outGroups ? (
-                outGroups.map((g) => (
-                  <div key={g.tone} className="stack" style={{ gap: 6 }}>
-                    <div className="relation-tone-separator">
-                      <ToneMark tone={g.tone} /> {RELATION_TONE_LABELS[g.tone]} · {g.items.length}
-                    </div>
-                    {g.items.map((r) => renderRelation(r, "out"))}
-                  </div>
-                ))
-              ) : (
-                fOut.map((r) => renderRelation(r, "out"))
-              )}
+export function RelationsTab({ self, campaign, onClose, initialTarget, initialPeer, tools, initialEdit, fromGraph, onSaved }: Props) {
+  const { data, error, reload } = useResource<LinkWorkspace>(workspacePath(self, campaign));
+  const [view, changeView] = useState<View>(initialTarget ? "form" : initialPeer ? "detail" : fromGraph ? "pick" : "list");
+  const [selected, select] = useState(initialPeer ?? "");
+  const [picks, choose] = useState<LinkTarget[]>(initialTarget ? [initialTarget] : []);
+  const [edit, editing] = useState<LinkRow | undefined>(initialEdit);
+  const [filter, toggle] = useState(false),
+    [query, search] = useState(""),
+    [category, chooseCategory] = useState("");
+  const [dir, chooseDir] = useState(""),
+    [tone, chooseTone] = useState(""),
+    [sort, sortBy] = useState("type");
+  const [feedback, note] = useState("");
+  const [busy, lock] = useState(false);
+  const [menu, actions] = useState(""),
+    [compared, compare] = useState("");
+  const body = useRef<HTMLDivElement>(null);
+  const run = useAction();
+  const [dialog, confirm] = useConfirm();
+  const lookup = useMemo(() => new Map(data?.targets.map((t) => [t.key, t])), [data]);
+  const groups = useMemo(
+    () => groupLinks(data?.rows ?? [], self, lookup, query, category, dir, sort, tone),
+    [data, self, lookup, query, category, dir, sort, tone],
+  );
+  const key = groups.some(([k]) => k === selected) ? selected : groups[0]?.[0];
+  const peer = lookup.get(key);
+  const full = view === "detail";
+  const creating = view === "pick" || view === "form";
+  const current = data?.rows.filter((r) => linkPeer(r, self) === key) ?? [];
+  const modalTitle = "Связи";
+  function go(next: View) {
+    changeView(next);
+    actions("");
+    compare("");
+    note("");
+    if (body.current) body.current.scrollTop = 0;
+  }
+  function begin(items: LinkTarget[], r?: LinkRow) {
+    editing(r);
+    choose(items);
+    go(items.length ? "form" : "pick");
+  }
+  function reset() {
+    chooseTone("");
+    chooseCategory("");
+    chooseDir("");
+    search("");
+  }
+  function cancel() {
+    go(selected ? "detail" : "list");
+  }
+  function escape() {
+    if (busy) return;
+    if (menu) actions("");
+    else if (creating || view === "tools") cancel();
+    else if (full) go("list");
+    else onClose();
+  }
+  async function save(change: unknown) {
+    if (busy) return;
+    lock(true);
+    const result = await run(
+      () => write.post<{ changed: number; skipped: number }>("/entity-relations/workspace", { self, campaign, change }),
+      { affects: [], retry: false },
+    );
+    lock(false);
+    if (!result) return;
+    onSaved?.();
+    if (creating) {
+      reset();
+      select(picks[0].key);
+    }
+    go("detail");
+    note(result.skipped ? "Создано · " + result.changed + " · Уже есть · " + result.skipped : "Сохранено");
+  }
+  async function act(r: LinkRow, action: string) {
+    if (
+      ["delete", "revert", "end"].includes(action) &&
+      !(await confirm({
+        title:
+          action === "delete" ? "Удалить связь?" : action === "end" ? "Завершить связь?" : "Вернуть связь из сеттинга?",
+        message: [lookup.get(r.from)?.name, r.label || "Без названия", lookup.get(r.to)?.name].join(
+          r.mutual ? " ↔ " : " → ",
+        ),
+        confirmLabel: action === "delete" ? "Удалить" : action === "end" ? "Завершить" : "Вернуть",
+        danger: action !== "end",
+      }))
+    )
+      return;
+    await save({ action, key: r.key, version: r.version });
+  }
+  function row(r: LinkRow) {
+    const native = r.key.startsWith("s:") && (!data?.campaign || r.structure === "line");
+    const deletable = !r.key.startsWith("s:") && (!data?.campaign || r.key.startsWith("n:"));
+    const from = lookup.get(r.from)?.name,
+      to = lookup.get(r.to)?.name;
+    return (
+      <div key={r.key} className="rl-entry">
+        {r.ended && (
+          <small>
+            {from} {r.mutual ? "↔" : "→"} {to}
+          </small>
+        )}
+        <div className="rl-title">
+          <Tone tone={r.tone} />
+          <strong>{r.label || "Без названия"}</strong>
+          <span className={r.base ? "rl-stamp" : "rl-meta"}>{r.ended ? "Завершено" : origins[r.origin]}</span>
+          <button
+            className="d-btn d-btn--ghost"
+            aria-label={"Действия · " + (r.label || "Без названия")}
+            aria-expanded={menu === r.key}
+            onClick={() => actions(menu === r.key ? "" : r.key)}
+          >
+            •••
+          </button>
+        </div>
+        <div className={"rl-stack" + (r.tone ? " rl-indent" : "")}>
+          {r.description && (
+            <div className="rl-prose">
+              <MentionText text={r.description} />
             </div>
-            )}
-
-            {showIn && (
-            <div className="card stack relation-group">
-              <div className="relation-group-header">
-                <span>
-                  другие ⟶ {entityName}
-                  <span className="relation-group-header-count"> · {fIn.length !== incoming.length ? `${fIn.length}/${incoming.length}` : incoming.length}</span>
-                </span>
-                <span className="relation-group-header-hint">входящие — что другие чувствуют к {entityName}</span>
-              </div>
-              {fIn.length === 0 ? (
-                incoming.length === 0 ? (
-                  <EmptyState
-                    title="Никто пока не указал отношение"
-                    hint={`Когда другие сущности укажут отношение к ${entityName}, оно появится здесь.`}
-                  />
-                ) : (
-                  <p className="muted">Нет подходящих входящих связей.</p>
-                )
-              ) : inGroups ? (
-                inGroups.map((g) => (
-                  <div key={g.tone} className="stack" style={{ gap: 6 }}>
-                    <div className="relation-tone-separator">
-                      <ToneMark tone={g.tone} /> {RELATION_TONE_LABELS[g.tone]} · {g.items.length}
-                    </div>
-                    {g.items.map((r) => renderRelation(r, "in"))}
-                  </div>
-                ))
-              ) : (
-                fIn.map((r) => renderRelation(r, "in"))
+          )}
+          {full && (
+            <small>
+              {r.visibility === -1 ? "Как прежде · по доступу к участникам" : visibility[r.visibility]}
+              {[r.event, r.line].map(
+                (ref) => ref && <span key={ref}> · {lookup.get(ref)?.name ?? "Прежняя привязка"}</span>,
               )}
+            </small>
+          )}
+          {r.base &&
+            (compared === r.key || full ? (
+              <div className="rl-inset">
+                <small>В сеттинге</small>
+                <div className="rl-row">
+                  <Tone tone={r.base.tone} />
+                  <b>{r.base.label || "Без названия"}</b>
+                </div>
+                <MentionText text={r.base.description} />
+              </div>
+            ) : (
+              <button className="d-btn d-btn--ghost d-btn--sm" onClick={() => compare(r.key)}>
+                Как было в сеттинге
+              </button>
+            ))}
+          {menu === r.key && (
+            <div className="rl-inset rl-row">
+              {!r.ended && peer && !peer.missing && (
+                <button className="d-btn d-btn--sm" onClick={() => begin([peer], r)}>
+                  {data?.campaign && r.origin === "setting" ? "Изменить в кампании" : "Изменить"}
+                </button>
+              )}
+              {!native && (
+                <button className="d-btn d-btn--sm" disabled={busy} onClick={() => act(r, r.ended ? "restore" : "end")}>
+                  {r.ended ? "Восстановить" : data?.campaign ? "Завершить в кампании" : "Завершить"}
+                </button>
+              )}
+              {r.base && (
+                <button className="d-btn d-btn--sm" disabled={busy} onClick={() => act(r, "revert")}>
+                  Вернуть из сеттинга
+                </button>
+              )}
+              {deletable && (
+                <button className="d-btn d-btn--sm danger" disabled={busy} onClick={() => act(r, "delete")}>
+                  Удалить
+                </button>
+              )}
+              {native && <small>Состав связи меняется в исходном разделе.</small>}
             </div>
-            )}
-          </>
-        );
-      })()}
+          )}
+        </div>
+      </div>
+    );
+  }
+  function details() {
+    if (!data || !peer)
+      return (
+        <p>
+          {data?.rows.length ? "Нет подходящих связей." : "Связей пока нет. Выберите «+ Связь», чтобы добавить первую."}
+        </p>
+      );
+    const route = !peer.missing && DETAIL_ROUTES[linkKind(peer.key)];
+    const titles: Record<string, string> = {
+      out: data.self.name + " → " + peer.name,
+      in: peer.name + " → " + data.self.name,
+      both: "Взаимные",
+      end: "Завершённые",
+    };
+    return (
+      <>
+        <div className="rl-row rl-intro">
+          <Portrait target={peer} />
+          <div>
+            <h3>{peer.name}</h3>
+            <small>{typeName(peer)}</small>
+          </div>
+        </div>
+        {Object.entries(titles).map(([d, title]) => {
+          const group = current.filter((r) => direction(r, self) === d);
+          return group.length ? (
+            <div key={d}>
+              <div className="rl-caption">{title}</div>
+              {group.map(row)}
+            </div>
+          ) : null;
+        })}
+        <div className="rl-row rl-spread rl-bottom">
+          {!peer.missing && (
+            <button className="d-btn" onClick={() => begin([peer])}>
+              + Ещё связь
+            </button>
+          )}
+          {route && (
+            <Link
+              to={
+                route +
+                "/" +
+                linkId(peer.key) +
+                (["being", "community", "location", "artifact"].includes(peer.type)
+                  ? "?campaign=" + (data.campaign ?? "base")
+                  : "")
+              }
+              onClick={onClose}
+            >
+              Открыть профиль
+            </Link>
+          )}
+          <button className="d-btn d-btn--ghost rl-desktop" onClick={() => go(full ? "list" : "detail")}>
+            {full ? "Свернуть" : "Подробнее ›"}
+          </button>
+        </div>
       </>
+    );
+  }
+
+  function list() {
+    const types = [...new Set(groups.map(([k]) => (sort === "type" ? lookup.get(k)!.type : "")))];
+    return (
+      <aside className="rl-list">
+        <div className="rl-row rl-find">
+          <input
+            type="search"
+            aria-label="Поиск связей"
+            placeholder="Поиск связей"
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          <button
+            className="d-btn"
+            aria-label="Фильтры и сортировка"
+            aria-pressed={!!(category || tone || dir || filter || sort !== "type")}
+            onClick={() => toggle(!filter)}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 4h5v6H6zM13 14h5v6h-5z" />
+            </svg>
+          </button>
+        </div>
+        {filter && (
+          <div className="rl-stack rl-filters">
+            <label>
+              Категория
+              <select value={category} onChange={(e) => chooseCategory(e.target.value)}>
+                <option value="">Все категории</option>
+                {[...new Set(data?.rows.map((r) => lookup.get(linkPeer(r, self))!.type))].map((k) => (
+                  <option key={k} value={k}>
+                    {categories[k] ?? k}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Направление и статус
+              <select value={dir} onChange={(e) => chooseDir(e.target.value)}>
+                <option value="">Все связи</option>
+                <option value="out">Исходящие</option>
+                <option value="in">Входящие</option>
+                <option value="both">Взаимные</option>
+                <option value="end">Завершённые</option>
+              </select>
+            </label>
+            <label>
+              Тональность
+              <select value={tone} onChange={(e) => chooseTone(e.target.value)}>
+                <option value="">Все</option>
+                {RELATION_TONES.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Сортировка
+              <select value={sort} onChange={(e) => sortBy(e.target.value)}>
+                <option value="type">По типу объекта</option>
+                <option value="alpha">По алфавиту</option>
+                <option value="tone">По тональности</option>
+                <option value="label">По названию связи</option>
+              </select>
+            </label>
+            <button
+              className="d-btn d-btn--sm"
+              onClick={() => {
+                reset();
+                sortBy("type");
+              }}
+            >
+              Сбросить
+            </button>
+          </div>
+        )}
+        {!types.length && (
+          <p className="rl-filters">{data?.rows.length ? "Нет подходящих связей" : "Связей пока нет"}</p>
+        )}
+        {types.map((k) => {
+          const items = groups.filter(([id]) => !k || lookup.get(id)?.type === k);
+          return (
+            <div key={k}>
+              <div className="d-plate rl-row rl-spread">
+                {k ? (categories[k] ?? k) : "Все связи"}
+                <span>{items.length}</span>
+              </div>
+              {items.map(([id, rs]) => {
+                const target = lookup.get(id)!;
+                const first = rs.find((r) => !r.ended) ?? rs[0];
+                return (
+                  <button
+                    key={id}
+                    className="rl-person"
+                    aria-current={key === id}
+                    disabled={busy || view === "form"}
+                    onClick={() => {
+                      select(id);
+                      go("detail");
+                    }}
+                  >
+                    <Portrait target={target} />
+                    <span>
+                      <strong>{target.name}</strong>
+                      <small>
+                        {first.ended
+                          ? "Завершено"
+                          : (first.mutual ? "↔ " : first.to === self ? "← " : "") + (first.label || "Без названия")}
+                        {rs.length > 1 ? " и ещё " + (rs.length - 1) : ""}
+                      </small>
+                    </span>
+                    {key === id ? "›" : ""}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
+      </aside>
+    );
+  }
+  return (
+    <Modal
+      wide
+      className="rl-modal"
+      ariaLabel={modalTitle}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      onEscape={escape}
+      closeOnBackdropClick={!creating}
+      autoFocus={false}
+    >
+      {dialog}
+      {!data ? (
+        error ? (
+          <div className="rl-header">
+            {error}
+            <button className="d-btn" onClick={reload}>
+              Повторить
+            </button>
+          </div>
+        ) : (
+          <p className="rl-header">Загрузка связей…</p>
+        )
+      ) : (
+        <>
+          <div className="rl-header rl-row">
+            <Portrait target={data.self} />
+            <div className="rl-heading">
+              <h2>Связи · {data.self.name}</h2>
+              <small className="rl-meta">
+                {data.campaign ? "Кампания" : data.setting ? "Сеттинг" : "Герой без кампании"}
+                {data.context ? " · " + data.context : ""}
+              </small>
+            </div>
+            {!creating && (
+              <div className="rl-row rl-commands">
+                {!fromGraph && <GraphNeighbourhoodLink type={data.self.type} id={linkId(self)} campaign={data.campaign} />}
+                {tools && !data.campaign && (
+                  <button className="d-btn d-btn--sm" onClick={() => go(view === "tools" ? "list" : "tools")}>
+                    {view === "tools" ? "Все связи" : "В профиле"}
+                  </button>
+                )}
+                <button className="d-btn d-btn--primary" disabled={busy} onClick={() => begin([])}>
+                  + Связь
+                </button>
+              </div>
+            )}
+          </div>
+          <div
+            className={"rl-layout rl-" + view + "-view"}
+            onDragOver={(e) => {
+              if (!creating && e.dataTransfer.types.includes(SEARCH_DRAG_MIME)) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              const raw = e.dataTransfer.getData(SEARCH_DRAG_MIME);
+              if (!raw || e.defaultPrevented || creating) return;
+              e.preventDefault();
+              e.stopPropagation();
+              try {
+                const target = droppedTarget(lookup, JSON.parse(raw), self);
+                if (target) begin([target]);
+                else note("Объект недоступен в этом профиле.");
+              } catch {
+                note("Не удалось прочитать объект.");
+              }
+            }}
+          >
+            {list()}
+            <div className="rl-body" ref={body}>
+              {!creating && view !== "list" && (
+                <button className="d-btn d-btn--ghost rl-mobile" onClick={() => go("list")}>
+                  ← Все связи
+                </button>
+              )}
+              {feedback && (
+                <div className="rl-inset" role="status">
+                  {feedback}
+                </div>
+              )}
+              {view === "tools" ? (
+                tools
+              ) : view === "pick" ? (
+                <Picker data={data} initial={picks} cancel={cancel} choose={(items) => begin(items)} />
+              ) : view === "form" ? (
+                <RelationEditor
+                  data={data}
+                  peers={picks}
+                  edit={edit}
+                  busy={busy}
+                  onPick={() => go("pick")}
+                  onSave={save}
+                  onCancel={cancel}
+                />
+              ) : (
+                details()
+              )}
+            </div>
+          </div>
+        </>
       )}
-    </div>
+    </Modal>
   );
 }

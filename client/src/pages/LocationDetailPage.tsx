@@ -5,7 +5,7 @@ import { ProfileHero, ProfileBlock, ProfileText, ProfileEntityLink, ProfileChapt
 import { ProfileLinks } from "../components/profiles/ProfileLinks";
 import { ProfileChronicle } from "../components/profiles/ProfileChronicle";
 import { ProfilePlaceScenes, PLACE_REASON_LABELS } from "../components/profiles/ProfilePlaceScenes";
-import { useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
+import { useProfileLinkCount, useProfileChronicleCount, useProfileNeighbours } from "../components/profiles/useProfileNeighbours";
 import { useCampaignEntityStateMenu } from "../components/campaign/useCampaignEntityStateMenu";
 import { useSettingCrumbs } from "../layout/useSettingCrumbs";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
@@ -108,6 +108,7 @@ export function LocationDetailPage() {
   // Контекст кампании (ADR-0006): основа или «как оно в этой кампании».
   const ctx = useCampaignContext(location?.campaigns);
   const inCampaign = ctx.campaign;
+  const activeLinks = useProfileLinkCount("location", locationId, inCampaign?.id);
   const chronicleCount = useProfileChronicleCount("location", locationId, location?.important_dates, inCampaign?.id);
   const history = useResource<PlaceHistory>(`/setting-locations/${locationId}/history?all=1${inCampaign ? `&campaign_id=${inCampaign.id}` : ""}`).data;
   const campaignState = useCampaignEntityStateMenu(inCampaign?.id ?? null, "location", locationId);
@@ -789,7 +790,7 @@ export function LocationDetailPage() {
   const aliases = toAliasesList(location.aliases).filter((a) => a.trim());
   const chapters = location.chapters ?? [];
   const whoCount = allInhabitants.length + location.inhabitant_communities.length;
-  const linkCount = directKids.length + whoCount;
+  const linkCount = activeLinks;
   const geographyTo = `/settings/${location.setting_id}?tab=${encodeURIComponent("География")}`;
 
   async function saveDescription(value: string) {
@@ -933,7 +934,7 @@ export function LocationDetailPage() {
 
       {tab === "Упоминания" && <MentionsTab entityType="location" entityId={locationId} />}
 
-      {tab === "Связи" && <ProfileLinks editRequest={linksRequest} type="location" id={locationId} name={location.name} settingId={location.setting_id} groups={[
+      {tab === "Связи" && <ProfileLinks campaign={inCampaign?.id} editRequest={linksRequest} type="location" id={locationId} name={location.name} settingId={location.setting_id} groups={[
         { title: "Внутри", rows: directKids.map((l) => ({ key:`inside:${l.id}`,type:"location",id:l.id,name:l.name,note:l.kind })) },
         { title: "Кто здесь", rows: [...allInhabitants.map((b) => ({ key:`being:${b.id}`,type:"being",id:b.id,name:b.name })),...location.inhabitant_communities.map((c) => ({ key:`community:${c.id}`,type:"community",id:c.id,name:c.name }))] },
       ]} onEntityDrop={(entity) => { if (entity.type === "being" || entity.type === "community") { void addInhabitant(entity); return true; } return false; }} tools={

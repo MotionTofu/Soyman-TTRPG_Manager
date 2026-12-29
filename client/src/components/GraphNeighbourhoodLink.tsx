@@ -9,11 +9,11 @@ import { TYPE_GRAPH_VIEW } from "../graphTypes";
  *
  * Вид графа определяется типом сущности (решения 2026-09-12, п. 5).
  */
-export function GraphNeighbourhoodLink({ type, id }: { type: string; id: number }) {
+export function GraphNeighbourhoodLink({ type, id, campaign }: { type: string; id: number; campaign?:number|null }) {
   const view = TYPE_GRAPH_VIEW[type] ?? "world";
   return (
     <Link
-      to={`/graph/${view}?focus=${type}:${id}&depth=2`}
+      to={`/graph/${view}?focus=${type}:${id}&depth=${view === "world" ? 1 : 2}${campaign?"&campaign_id="+campaign:""}`}
       className="graph-neighbourhood-link"
       title="Открыть граф связей вокруг этой сущности"
     >
