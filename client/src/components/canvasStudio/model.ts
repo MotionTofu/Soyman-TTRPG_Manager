@@ -540,19 +540,96 @@ export function audit(board: SceneMap) {
   }
   return issues;
 }
-export function place(d: Sheet, ids: string[], base: Record<string, Point>, at?: Point & { exact?: boolean }) {
-  const used = Object.values({ ...base, ...d.positions });
+export type Size = { width: number; height: number };
+export type Box = Point & Size;
+export type Bounds = Record<string, Box>;
+const defaultSize = { width: 230, height: 150 };
+const frameMin = { width: 340, height: 240 };
+export const frameInset = { x: 22, y: 78 };
+
+// До первого замера оставляем место под содержимое, включая максимальную высоту изображения.
+export function initialSize(c: Item | undefined, size: string): Size {
+  if (!c) return defaultSize;
+  if (c.path) return { width: Math.max(4, ...c.path.map((p) => p.x)), height: Math.max(4, ...c.path.map((p) => p.y)) };
+  if (c.type === "frame") return frameMin;
+  const width = size === "large" ? 310 : size === "small" ? 180 : 230;
+  const title = 28 * Math.ceil(c.name.length / Math.floor((width - 32) / 16));
+  const content =
+    size === "small"
+      ? 0
+      : (c.image ? 244 : 0) + (c.text ? (size === "large" ? 210 : 76) : 0) + (c.value != null ? 24 : 0);
+  return { width, height: Math.max(150, 100 + title + content) };
+}
+
+// Измерения хранятся только в редакторе. Координаты на доске не зависят от масштаба камеры.
+export function boardBounds(view: SceneMap, d: Sheet, measured: Record<string, Size>, depth: string): Bounds {
+  const bounds: Bounds = {};
+  const children = new Map<string, string[]>();
+  for (const id of view.visible) {
+    const parent = d.groups[id];
+    if (parent) {
+      if (!children.has(parent)) children.set(parent, []);
+      children.get(parent)!.push(id);
+    }
+  }
+  function box(id: string): Box {
+    if (bounds[id]) return bounds[id];
+    const c = view.cards.get(id);
+    const frame = c?.type === "frame" && !d.folded.includes(id);
+    const size = frame ? frameMin : (measured[id] ?? initialSize(c, d.sizes[id] || depth));
+    const rect = { ...view.pos[id], ...size };
+    bounds[id] = rect;
+    if (frame) {
+      let right = rect.x + frameMin.width,
+        bottom = rect.y + frameMin.height;
+      for (const child of children.get(id) ?? []) {
+        const b = box(child);
+        rect.x = Math.min(rect.x, b.x - frameInset.x);
+        rect.y = Math.min(rect.y, b.y - frameInset.y);
+        right = Math.max(right, b.x + b.width + frameInset.x);
+        bottom = Math.max(bottom, b.y + b.height + frameInset.x);
+      }
+      rect.width = right - rect.x;
+      rect.height = bottom - rect.y;
+    }
+    return rect;
+  }
+  for (const id of view.visible) box(id);
+  return bounds;
+}
+
+function intersects(a: Box, b: Box) {
+  const gap = 20;
+  return (
+    a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap
+  );
+}
+
+export function place(
+  d: Sheet,
+  ids: string[],
+  base: Record<string, Point>,
+  at?: Point & { exact?: boolean },
+  bounds: Bounds = {},
+  sizeFor?: (id: string) => Size,
+) {
+  const used = Object.entries({ ...base, ...d.positions }).map(([id, p]) => bounds[id] ?? { ...p, ...defaultSize });
+  let index = 0;
   for (const id of ids) {
     d.hidden = d.hidden.filter((x) => x !== id);
     if (d.positions[id] || base[id]) continue;
-    let i = 0,
-      p = at ? { x: at.x, y: at.y } : grid(0);
-    while (!at?.exact && used.some((v) => Math.abs(v.x - p.x) < 275 && Math.abs(v.y - p.y) < 170)) {
-      i++;
-      p = at ? { x: at.x + (i % 3) * 330, y: at.y + Math.floor(i / 3) * 242 } : grid(i);
+    if (at?.exact) {
+      d.positions[id] = { x: at.x, y: at.y };
+      continue;
     }
-    d.positions[id] = p;
-    used.push(p);
+    const candidate = { x: 0, y: 0, ...(sizeFor?.(id) ?? defaultSize) };
+    do {
+      const offset = grid(index++);
+      candidate.x = (at?.x ?? 0) + offset.x;
+      candidate.y = (at?.y ?? 0) + offset.y;
+    } while (used.some((b) => intersects(candidate, b)));
+    d.positions[id] = { x: candidate.x, y: candidate.y };
+    used.push(candidate);
   }
 }
 const valid = new Set([
@@ -614,7 +691,7 @@ export function planDiff(d: Sheet, board: SceneMap, existing: number[]) {
 
 // Только вычисляемые координаты. Уже расставленные карточки имеют приоритет.
 // Связанные уровни идут слева направо, циклы не растягивают схему.
-export function arrange(ids: string[], edges: Connection[], fixed: Record<string, Point> = {}) {
+export function arrange(ids: string[], edges: Connection[], fixed: Record<string, Point> = {}, bounds: Bounds = {}) {
   const positions = { ...fixed };
   const next = new Map(ids.map((k) => [k, [] as string[]])),
     incoming = new Set<string>();
@@ -644,16 +721,48 @@ export function arrange(ids: string[], edges: Connection[], fixed: Record<string
       level.push(k);
       levels.set(x, level);
     }
-  const used = Object.values(positions);
-  for (const [x, level] of levels) {
+  const used = Object.entries(positions).map(([k, p]) => ({
+    ...p,
+    width: bounds[k]?.width ?? 265,
+    height: bounds[k]?.height ?? 188,
+  }));
+  let left = 0;
+  for (const [x, level] of [...levels].sort(([a], [b]) => a - b)) {
+    left = Math.max(left, x * 394);
     let y = -(level.length - 1) * 126;
+    let step = 394;
     for (const id of level) {
-      const left = x * 394;
-      while (used.some((p) => Math.abs(p.x - left) < 285 && Math.abs(p.y - y) < 208)) y += 252;
+      const width = bounds[id]?.width ?? 265,
+        height = bounds[id]?.height ?? 188;
+      while (used.some((b) => intersects({ x: left, y, width, height }, b))) y += 252;
       positions[id] = { x: left, y };
-      used.push(positions[id]);
-      y += 252;
+      used.push({ x: left, y, width, height });
+      step = Math.max(step, width + 60);
+      y += Math.max(252, height + 40);
     }
+    left += step;
   }
   return positions;
+}
+
+// Раскладываем рамку вместе с содержимым, не разрывая группу.
+export function arrangeBoard(view: SceneMap, d: Sheet, bounds: Bounds) {
+  function root(id: string) {
+    const seen = new Set<string>();
+    while (bounds[d.groups[id]] && !seen.has(id)) {
+      seen.add(id);
+      id = d.groups[id];
+    }
+    return id;
+  }
+  const ids = [...view.visible].filter((k) => root(k) === k);
+  const links = view.wires.map((e) => ({ ...e, a: root(e.a), b: root(e.b) })).filter((e) => e.a !== e.b);
+  const layout = arrange(ids, links, {}, bounds);
+  const result: Record<string, Point> = {};
+  for (const [id, p] of Object.entries(view.pos)) {
+    const group = root(id);
+    if (!layout[group]) continue;
+    result[id] = { x: p.x + layout[group].x - bounds[group].x, y: p.y + layout[group].y - bounds[group].y };
+  }
+  return result;
 }

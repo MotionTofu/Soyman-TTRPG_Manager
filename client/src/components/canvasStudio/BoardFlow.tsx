@@ -14,7 +14,18 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { names, newCard, section, type Sheet, type SceneMap, type Item, type Point, type Connection } from "./model";
+import {
+  names,
+  newCard,
+  section,
+  type Sheet,
+  type Size,
+  type Bounds,
+  type SceneMap,
+  type Item,
+  type Point,
+  type Connection,
+} from "./model";
 import { useAuthenticatedFileUrl } from "../../utils/fileUrl";
 import type { Edit } from "./useSheet";
 
@@ -43,11 +54,7 @@ function Tile({ data, selected }: NodeProps<Display>) {
     >
       <Handle type="target" position={Position.Left} />
       {c.path ? (
-        <svg
-          className="cs-drawing"
-          viewBox={"0 0 " + Math.max(1, ...c.path.map((x) => x.x)) + " " + Math.max(1, ...c.path.map((x) => x.y))}
-          preserveAspectRatio="none"
-        >
+        <svg className="cs-drawing">
           <polyline
             points={c.path.map((p) => p.x + "," + p.y).join(" ")}
             fill="none"
@@ -89,6 +96,8 @@ function Tile({ data, selected }: NodeProps<Display>) {
 const nodeTypes = { tile: Tile };
 export function BoardFlow({
   view,
+  bounds,
+  measure,
   d,
   edit,
   api,
@@ -111,6 +120,8 @@ export function BoardFlow({
   shape,
 }: {
   view: SceneMap;
+  bounds: Bounds;
+  measure: (sizes: Record<string, Size>) => void;
   d: Sheet;
   edit: Edit;
   api: RefObject<Flow | null>;
@@ -164,26 +175,12 @@ export function BoardFlow({
         return {
           id,
           type: "tile",
-          position: view.pos[id],
+          position: { x: bounds[id].x, y: bounds[id].y },
           selected: selected.includes(id),
           zIndex: c.type === "frame" ? -1 : 0,
-          style: c.path
-            ? { width: Math.max(4, ...c.path.map((x) => x.x)), height: Math.max(4, ...c.path.map((x) => x.y)) }
-            : c.type === "frame" && !d.folded.includes(id)
-              ? {
-                  width: Math.max(
-                    340,
-                    ...Object.keys(d.groups)
-                      .filter((k) => d.groups[k] === id && view.pos[k])
-                      .map((k) => view.pos[k].x - view.pos[id].x + 265),
-                  ),
-                  height: Math.max(
-                    240,
-                    ...Object.keys(d.groups)
-                      .filter((k) => d.groups[k] === id && view.pos[k])
-                      .map((k) => view.pos[k].y - view.pos[id].y + 220),
-                  ),
-                }
+          style:
+            c.path || (c.type === "frame" && !d.folded.includes(id))
+              ? { width: bounds[id].width, height: bounds[id].height }
               : undefined,
           data: {
             card: c,
@@ -195,7 +192,7 @@ export function BoardFlow({
           },
         };
       }),
-    [visible, view, d, depth, active, selected, begin],
+    [visible, view, bounds, d, depth, active, selected, begin],
   );
   // На пустой доске отложенный fitView смещает камеру при первом щелчке.
   const [fitOnOpen] = useState(() => visible.size > 0 && (!focus || !visible.has(focus)));
@@ -260,23 +257,38 @@ export function BoardFlow({
         nodesDraggable={!readonly && tool !== "hand"}
         deleteKeyCode={null}
         multiSelectionKeyCode="Shift"
-        onNodesChange={(changes) => setNodes((prev) => applyNodeChanges(changes, prev))}
+        onNodesChange={(changes) => {
+          const sizes: Record<string, Size> = {};
+          for (const change of changes) {
+            if (change.type === "dimensions" && change.dimensions) sizes[change.id] = change.dimensions;
+          }
+          if (Object.keys(sizes).length) measure(sizes);
+          setNodes((prev) => applyNodeChanges(changes, prev));
+        }}
         onNodeDragStart={() => {
           dragging.current = true;
         }}
         onNodeDragStop={(_, node, moved) => {
           dragging.current = false;
           edit((next) => {
-            const changed = new Set(moved.map((n) => n.id));
-            for (const n of moved.length ? moved : [node]) {
-              next.positions[n.id] = n.position;
-              const p = view.pos[n.id];
-              for (const [child, group] of Object.entries(d.groups))
-                if (group === n.id && !changed.has(child) && view.pos[child])
-                  next.positions[child] = {
-                    x: view.pos[child].x + n.position.x - p.x,
-                    y: view.pos[child].y + n.position.y - p.y,
-                  };
+            const delta = new Map(
+              (moved.length ? moved : [node]).map((n) => [
+                n.id,
+                {
+                  x: n.position.x - bounds[n.id].x,
+                  y: n.position.y - bounds[n.id].y,
+                },
+              ]),
+            );
+            for (const [id, p] of Object.entries(view.pos)) {
+              let k = id;
+              const seen = new Set<string>();
+              while (!delta.has(k) && d.groups[k] && !seen.has(k)) {
+                seen.add(k);
+                k = d.groups[k];
+              }
+              const shift = delta.get(k);
+              if (shift) next.positions[id] = { x: p.x + shift.x, y: p.y + shift.y };
             }
           });
         }}

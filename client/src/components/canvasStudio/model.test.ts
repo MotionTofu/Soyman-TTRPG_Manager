@@ -1,6 +1,10 @@
 import { expect, it } from "vitest";
 import {
   arrange,
+  arrangeBoard,
+  boardBounds,
+  initialSize,
+  newCard,
   bindCard,
   runStartId,
   canonical,
@@ -59,6 +63,39 @@ it("оставляет сохранённые позиции и разводит
   for (const [id, a] of Object.entries(p))
     for (const [other, b] of Object.entries(p))
       if (id !== other) expect(Math.abs(a.x - b.x) >= 285 || Math.abs(a.y - b.y) >= 208).toBe(true);
+});
+it("при добавлении учитывает высоту существующего изображения и нового, не двигая соседей", () => {
+  const d = empty();
+  d.positions.left = { x: 0, y: 0 };
+  d.positions.right = { x: 330, y: 470 };
+  const bounds = {
+    left: { ...d.positions.left, width: 310, height: 410 },
+    right: { ...d.positions.right, width: 310, height: 315 },
+  };
+  const image = { ...newCard("image"), image: "photo", text: "Описание" };
+  place(d, [image.id], {}, { x: 0, y: 240 }, bounds, () => initialSize(image, "large"));
+  expect(d.positions[image.id]).toEqual({ x: 660, y: 240 });
+  expect(d.positions.left).toEqual({ x: 0, y: 0 });
+  expect(d.positions.right).toEqual({ x: 330, y: 470 });
+});
+it("рамка учитывает новый размер вложенной карточки и при раскладке остаётся с ней", () => {
+  const d = empty();
+  const group = newCard("frame"),
+    image = newCard("image"),
+    other = newCard("note");
+  d.cards.push(group, image, other);
+  d.groups[image.id] = group.id;
+  d.positions[group.id] = { x: 0, y: 0 };
+  d.positions[image.id] = { x: 180, y: 110 };
+  d.positions[other.id] = { x: 200, y: 10 };
+  const view = compose(d, catalog());
+  const bounds = boardBounds(view, d, { [image.id]: { width: 310, height: 410 } }, "large");
+  expect(bounds[group.id]).toEqual({ x: 0, y: 0, width: 512, height: 542 });
+  const result = arrangeBoard(view, d, bounds);
+  expect(result[image.id].x - result[group.id].x).toBe(180);
+  expect(result[image.id].y - result[group.id].y).toBe(110);
+  expect(result[other.id].x - result[group.id].x).toBeGreaterThan(512);
+  expect(d.positions[other.id].x).toBe(200);
 });
 it("заготовки не содержат ссылок на демонстрационные сущности, каждый выход имеет цель", () => {
   for (const t of Object.keys(templates)) {

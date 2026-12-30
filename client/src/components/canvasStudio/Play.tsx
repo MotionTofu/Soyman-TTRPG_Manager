@@ -123,6 +123,7 @@ export function Run({ view, start, focus }: { view: SceneMap; start: string; foc
 }
 
 type Props = {
+  autoPlace: (next: Sheet, ids: string[]) => void;
   preview: Item | null;
   peek: (c: Item | null) => void;
   board: Board;
@@ -179,6 +180,7 @@ export function SessionPanel(props: Props) {
 }
 function MeetingPanel({
   meeting: m,
+  autoPlace,
   preview,
   peek,
   board,
@@ -367,7 +369,7 @@ function MeetingPanel({
               const k = e.target.value;
               edit((n) => {
                 n.plan.push(k);
-                place(n, [k], view.pos);
+                autoPlace(n, [k]);
               });
             }}
           >
@@ -393,7 +395,7 @@ function MeetingPanel({
                   onClick={() =>
                     edit((n) => {
                       n.plan.push(...missed);
-                      place(n, missed, view.pos);
+                      autoPlace(n, missed);
                     })
                   }
                 >

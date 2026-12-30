@@ -591,6 +591,13 @@
   cursor: crosshair;
   z-index: 3;
 }
+.cs-tile.draw {
+  border: 0;
+}
+.cs-drawing {
+  display: block;
+  overflow: visible;
+}
 .cs-tile.draw,
 .cs-drawing {
   width: 100%;

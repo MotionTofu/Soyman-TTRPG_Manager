@@ -19,7 +19,11 @@ import {
   bindCard,
   runStartId,
   catalog,
-  arrange,
+  arrangeBoard,
+  boardBounds,
+  initialSize,
+  frameInset,
+  type Size,
   arcBoard,
   newCard,
   place,
@@ -134,6 +138,15 @@ function Studio({
     [category, choose] = useState(""),
     [active, mark] = useState(""),
     [runStart, setStart] = useState("");
+  const [measured, setMeasured] = useState<Record<string, Size>>({});
+  const bounds = useMemo(() => boardBounds(view, d, measured, depth), [view, d, measured, depth]);
+  function measure(changes: Record<string, Size>) {
+    setMeasured((prev) =>
+      Object.entries(changes).some(([k, s]) => prev[k]?.width !== s.width || prev[k]?.height !== s.height)
+        ? { ...prev, ...changes }
+        : prev,
+    );
+  }
   const current = selected.length === 1 ? view.cards.get(selected[0]) : undefined;
   const readOnly = panel === "run" || panel === "live";
   const meeting = materials.data?.sessions.find((s) => s.id === d.session);
@@ -165,9 +178,14 @@ function Studio({
       void api.current?.fitView({ padding: 0.13, maxZoom: 1.15, duration: 180 });
     }, 110);
   }
+  function autoPlace(next: Sheet, ids: string[], at?: Point) {
+    place(next, ids, source.placed, at, bounds, (id) =>
+      initialSize(view.cards.get(id) ?? next.cards.find((c) => c.id === id), next.sizes[id] || depth),
+    );
+  }
   function expand(ids: string[]) {
     edit((next) => {
-      place(next, ids, source.placed, centerPoint());
+      autoPlace(next, ids, centerPoint());
       for (const id of ids) next.folded = next.folded.filter((x) => x !== next.groups[id]);
     });
     fit();
@@ -191,7 +209,7 @@ function Studio({
     const c = newCard("todo", "К игре", text);
     edit((n) => {
       n.cards.push(c);
-      place(n, [c.id], source.placed, centerPoint());
+      autoPlace(n, [c.id], centerPoint());
     });
     fit();
   }
@@ -291,8 +309,8 @@ function Studio({
   function group() {
     const c = newCard("frame", "Группа");
     const p = {
-      x: Math.min(...selected.map((k) => view.pos[k].x)) - 22,
-      y: Math.min(...selected.map((k) => view.pos[k].y)) - 78,
+      x: Math.min(...selected.map((k) => bounds[k].x)) - frameInset.x,
+      y: Math.min(...selected.map((k) => bounds[k].y)) - frameInset.y,
     };
     edit((n) => {
       n.cards.push(c);
@@ -451,7 +469,7 @@ function Studio({
           <button onClick={fit}>Вместить в экран</button>
           <button
             onClick={() => {
-              edit((n) => Object.assign(n.positions, arrange(Array.from(view.visible), view.wires)));
+              edit((n) => Object.assign(n.positions, arrangeBoard(view, d, bounds)));
               fit();
             }}
           >
@@ -648,6 +666,7 @@ function Studio({
       )}
       {["plan", "live", "results"].includes(panel) && (
         <SessionPanel
+          autoPlace={autoPlace}
           preview={preview}
           peek={peek}
           board={b}
@@ -772,6 +791,8 @@ function Studio({
         </nav>
         {left && side}
         <BoardFlow
+          bounds={bounds}
+          measure={measure}
           api={api}
           edit={edit}
           view={view}
@@ -838,7 +859,8 @@ function Studio({
               edit((n) => {
                 if (fresh) {
                   n.cards.push(c);
-                  place(n, [c.id], source.placed, point ? { ...point, exact: true } : centerPoint());
+                  if (point) place(n, [c.id], source.placed, { ...point, exact: true });
+                  else autoPlace(n, [c.id], centerPoint());
                 } else n.cards = n.cards.map((x) => (x.id === c.id ? c : x));
               });
               if (fresh && !point) fit();
