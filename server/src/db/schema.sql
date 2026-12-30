@@ -1063,6 +1063,33 @@ CREATE TABLE IF NOT EXISTS canvas_workspaces (
   document TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE TABLE IF NOT EXISTS pult_state (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  document TEXT NOT NULL DEFAULT '{}',
+  paused_at INTEGER,
+  suspended INTEGER NOT NULL DEFAULT 0,
+  paused_ms INTEGER NOT NULL DEFAULT 0,
+  ended_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS pult_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  text TEXT NOT NULL,
+  visit TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS pult_events_session ON pult_events(session_id,id);
+CREATE TABLE IF NOT EXISTS pult_settings (
+  owner INTEGER NOT NULL,
+  campaign_id INTEGER NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  device TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  PRIMARY KEY(owner,campaign_id,device)
+);
+
 CREATE TABLE IF NOT EXISTS canvas_session_plans (
   session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
   scenes TEXT NOT NULL

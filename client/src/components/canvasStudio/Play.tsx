@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAfterWrite, useResource, write } from "../../data/hooks";
 import { sessionPaths, launchAffects } from "../../data/sessions";
 import { useSoundEngineOptional } from "../../sound/engine";
@@ -201,6 +201,7 @@ function MeetingPanel({
     studio = "/canvas/studio/meeting/" + id,
     live = mode === "live";
   const stage = useResource<SessionStage>(id ? sessionPaths.stage(id) : null, { pollMs: live ? 5000 : undefined });
+  const clock = useResource<{ paused_at?: number;document:{marks?:Record<string,string>} }>(id ? base + "/pult" : null, {pollMs:live?8000:undefined});
   const plan = useResource<{ ids: number[] }>(id ? sessionPaths.planned(id) : null);
   const snapshot = useResource<{ snapshot: { id: number; name: string }[] | null }>(
     id && mode === "results" ? studio : null,
@@ -209,6 +210,7 @@ function MeetingPanel({
     id && mode !== "plan" ? sessionPaths.notes(id) : null,
     { pollMs: live ? 6000 : undefined },
   );
+  const navigate=useNavigate();
   const [dialog, confirm] = useConfirm(),
     notify = useAfterWrite(),
     sound = useSoundEngineOptional();
@@ -233,7 +235,7 @@ function MeetingPanel({
   const baseline = snapshot.data?.snapshot ?? stage.data?.planned ?? [];
   const played = new Set(actual.map((x) => key(x.scene_id)));
   const left = baseline.filter((x) => !played.has(key(x.id)));
-  const running = m?.live_mode === "live";
+  const running = m?.live_mode === "live" && !clock.data?.paused_at;
   async function commit(action: () => Promise<void>) {
     if (waiting) return;
     wait(true);
@@ -259,19 +261,8 @@ function MeetingPanel({
   async function draft(text: string) {
     await write.post("/campaigns/" + board.campaign + "/records/quick", { text, session_id: id });
   }
-  async function finish() {
-    if (
-      !(await confirm({
-        title: "Завершить сессию №" + m?.number,
-        message: "Игра завершится и в «Пульте». Открыть итоги?",
-        confirmLabel: "Завершить",
-      }))
-    )
-      return;
-    await commit(async () => {
-      await write.post(base + "/live", { mode: null });
-      display("results");
-    });
+  function finish() {
+    navigate(base+"/live?finish=1")
   }
   function choose(c: Item) {
     if (c.type === "s" && c.ref) {
@@ -294,7 +285,7 @@ function MeetingPanel({
       peek(null);
       go("");
       center(preview.id);
-      if (result.soundSetId != null)
+      if (result.soundSetId != null && clock.data?.document.marks?.autoSound)
         sound?.sceneSet(result.soundSetId, result.scene.name, result.soundSetName || "Набор сцены");
       const changes = effects.filter(Boolean);
       collect([]);
@@ -330,7 +321,7 @@ function MeetingPanel({
       }
     copy(sheet, (next ? "Подготовка · после №" : "Маршрут · №") + m?.number);
   }
-  const message = error || stage.error || plan.error || snapshot.error || feed.error;
+  const message = error || (clock.data?.paused_at ? "Встреча на паузе. Продолжите игру в Пульте." : "") || stage.error || plan.error || snapshot.error || feed.error;
   const extras = Array.from(view.cards.values()).filter((c) => c.type === "s" && c.ref);
   return (
     <>
@@ -431,7 +422,7 @@ function MeetingPanel({
                       </button>
                     </>
                   )}
-                  {!m.live_mode && (
+                  {!m.live_mode && !clock.data?.paused_at && (
                     <button
                       className="d-btn d-btn--primary"
                       disabled={busy || waiting}

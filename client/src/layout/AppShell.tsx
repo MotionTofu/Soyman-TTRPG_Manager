@@ -684,6 +684,13 @@ export function AppShell() {
     try { return localStorage.getItem("playerHidden") === "1"; } catch { return false; }
   });
   const [panelsHidden, setPanelsHidden] = useState(false);
+  // У Пульта собственные панели. F4 по-прежнему возвращает общие инструменты.
+  const [pultMinimal, setPultMinimal] = useState(true);
+  useEffect(() => {
+    const toggle = () => setPultMinimal(value => !value);
+    window.addEventListener("soyman:pult-tools", toggle);
+    return () => window.removeEventListener("soyman:pult-tools", toggle);
+  }, []);
   // Узкое меню — только значки, подпись язычком (гриллинг 2026-10-23, Q13–Q15).
   // По умолчанию развёрнуто: новичку нужны подписи. Удобство одного места.
   const [rails, setRails] = useState(() => {
@@ -720,6 +727,7 @@ export function AppShell() {
         e.preventDefault();
         if (e.repeat) return;
         if (narrowable) toggleBoth();
+        else if (isLivePult) setPultMinimal((hidden) => !hidden);
         else setPanelsHidden((hidden) => !hidden);
         return;
       }
@@ -734,11 +742,11 @@ export function AppShell() {
       // Не мешаем системным Ctrl+K, Ctrl+S, Ctrl+Z и т.д. — для скобок требуем без Ctrl/Meta/Alt
       if (isLeft && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        if (isLivePult) document.body.classList.toggle("live-hide-dock");
+        if (isLivePult) { setPultMinimal(false); document.body.classList.toggle("live-hide-dock"); }
         else setLeft(!navNarrow);
       } else if (isRight && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault();
-        if (isLivePult) document.body.classList.toggle("live-hide-search");
+        if (isLivePult) { setPultMinimal(false); document.body.classList.toggle("live-hide-search"); }
         else window.dispatchEvent(new CustomEvent(SIDE_NARROW_EVENT));
       } else if (isSlash && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
@@ -804,7 +812,7 @@ export function AppShell() {
         страницей, уходил вместе с ней. */}
     <UndoDeleteProvider>
     <MapWorkspaceContext.Provider value={isMapWorkspace ? { rail: mapRail, placement: mapPlacement, setPlacement: setMapPlacement } : null}>
-    <div className={`app-shell${isPdfReader ? " app-shell-pdf" : ""}${isMarkdownReader ? " app-shell-markdown" : ""}${isLivePult ? " app-shell-live" : ""}${isMapWorkspace ? " app-shell-maps" : ""}${panelsHidden && (isLivePult || isMapWorkspace) ? " app-shell-panels-hidden" : ""}`} data-workspace={mode} data-role={user?.role} data-surface={surface}>
+    <div className={`app-shell${isPdfReader ? " app-shell-pdf" : ""}${isMarkdownReader ? " app-shell-markdown" : ""}${isLivePult ? " app-shell-live" : ""}${isMapWorkspace ? " app-shell-maps" : ""}${(isLivePult ? pultMinimal : panelsHidden && isMapWorkspace) ? " app-shell-panels-hidden" : ""}`} data-workspace={mode} data-role={user?.role} data-surface={surface}>
       <div className="mobile-topbar">
         <button className="mobile-topbar-button" onClick={() => setNavOpen(true)} aria-label="Меню" aria-expanded={navOpen} aria-controls="app-nav">
           <NavIcon name="menu" />

@@ -386,6 +386,8 @@ describe("launch show-state", () => {
     const mk = await request(app).post("/api/sessions").send({ campaign_id: campaignId, date: "2026-09-09" });
     expect(mk.status).toBe(201);
     sess = mk.body.id;
+    db.prepare("UPDATE campaigns SET setting_id=? WHERE id=?").run(setting,campaignId);
+    db.prepare("UPDATE sessions SET live_mode='live' WHERE id=?").run(sess);
     const btn = await request(app)
       .post(`/api/story/scenes/${fullA}/presentation/layers`)
       .attach("file", PNG, "btn.png")
@@ -407,7 +409,7 @@ describe("launch show-state", () => {
   });
 
   it("запуск сцены с представлением ставит экран в дефолты, shown=0", async () => {
-    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ scene_id: fullA });
+    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ switchDisplay:true, scene_id: fullA });
     expect(launched.status).toBe(200);
     const st = await request(app).get(`/api/sessions/${sess}/show-state`);
     expect(st.body.mode).toBe("scene");
@@ -420,7 +422,7 @@ describe("launch show-state", () => {
 
   it("запуск пустой сцены экран не трогает (висит последний кадр)", async () => {
     await request(app).put(`/api/sessions/${sess}/show-state`).send({ shown: 1 });
-    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ scene_id: emptyB });
+    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ switchDisplay:true, scene_id: emptyB });
     expect(launched.status).toBe(200);
     const st = await request(app).get(`/api/sessions/${sess}/show-state`);
     expect(st.body.mode).toBe("scene");
@@ -429,7 +431,7 @@ describe("launch show-state", () => {
   });
 
   it("следующая сцена с представлением меняет кадр, shown сохраняется", async () => {
-    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ scene_id: fullC });
+    const launched = await request(app).post(`/api/sessions/${sess}/launch`).send({ switchDisplay:true, scene_id: fullC });
     expect(launched.status).toBe(200);
     const st = await request(app).get(`/api/sessions/${sess}/show-state`);
     expect(st.body.scene_id).toBe(fullC);

@@ -196,6 +196,10 @@ export function currentScene(sessionId: number): StageScene | null {
        WHERE j.session_id = ? ORDER BY j.id DESC LIMIT 1`
     )
     .get(sessionId) as Record<string, unknown> | undefined;
+  // Локальный эпизод не требует фиктивной строки приключения. Следующий
+  // обычный запуск автоматически вернёт текущую сцену по номеру посещения.
+  if (row && db.prepare(`SELECT 1 FROM pult_state WHERE session_id=? AND
+    json_extract(document,'$.local.after')=(SELECT MAX(id) FROM session_scenes WHERE session_id=?)`).get(sessionId,sessionId)) return null;
   return readScene(row);
 }
 
@@ -453,7 +457,8 @@ export interface ScenePreview {
   summary: string;
   entryCondition: string;
   cast: { role: string; name: string; qty: string }[];
-  checks: { what: string; dc: string; outcomes: string[] }[];
+  checks: { what: string; dc: string; outcomes: string[]; options: {label:string; consequence:string; target_id:number|null; target_type:string|null}[] }[];
+  clues:{id:number;text:string;how:string;target_type:string|null;target_id:number|null}[];
   sound: { id: number; name: string } | null;
   exits: { scene: StageScene; label: string }[];
 }
@@ -499,7 +504,7 @@ export function scenePreview(sceneId: number): ScenePreview | null {
     .prepare("SELECT id, what, difficulty FROM story_scene_checks WHERE scene_id = ? ORDER BY position, id")
     .all(contentId) as { id: number; what: string; difficulty: string }[];
   const outcomes = db.prepare(
-    "SELECT label FROM story_check_outcomes WHERE check_id = ? ORDER BY position, id"
+    "SELECT label,consequence,target_type,target_id FROM story_check_outcomes WHERE check_id = ? ORDER BY position, id"
   );
 
   return {
@@ -512,7 +517,9 @@ export function scenePreview(sceneId: number): ScenePreview | null {
       name: linkTargetName(r.to_type, r.to_id),
       qty: qty.get(r.id) ?? "",
     })),
+    clues:db.prepare("SELECT COALESCE(source_clue_id,id) AS id,text,how,target_id,target_type FROM story_clues WHERE scene_id=? AND proposed=0 ORDER BY position,id").all(contentId) as ScenePreview["clues"],
     checks: checkRows.map((c) => ({
+      options:outcomes.all(c.id) as ScenePreview["checks"][number]["options"],
       what: c.what,
       dc: c.difficulty,
       outcomes: (outcomes.all(c.id) as { label: string }[]).map((o) => o.label).filter(Boolean),

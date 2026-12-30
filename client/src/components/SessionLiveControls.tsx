@@ -4,6 +4,7 @@ import { useConfirm } from "../hooks/useConfirm";
 import type { LiveSession, SessionDetail, SessionLiveMode } from "../types";
 import "./SessionNotesChat.css";
 import { showSaveError } from "../data/notices";
+import { useNavigate } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { Modal } from "./Modal";
 import { useCombat } from "../combat/useCombat";
@@ -20,13 +21,21 @@ export function SessionLiveControls({
   session,
   onFinished,
   pult,
+  onStarted,
+  startOnly = false,
 }: {
   session: SessionDetail;
   onFinished?: () => void;
   /** Кнопка пульта в шапке сессии: встаёт перед «Начать», чтобы главная
    *  кнопка была последней (макет Roll-Prep, Q2). Кнопки — вида «Д». */
   pult?: ReactNode;
+  onStarted?: () => void;
+  startOnly?: boolean;
 }) {
+  const navigate = useNavigate();
+  const state = useResource<{ suspended?: number; paused_at?: number }>(
+    pult && session.status === "planned" ? "/sessions/" + session.id + "/pult" : null,
+  ).data;
   const run = useAction();
   const [dialog, confirm] = useConfirm();
   const combat = useCombat(session.id);
@@ -38,33 +47,41 @@ export function SessionLiveControls({
   const affects = [...sessionMoneyAffects(session.id, session.campaign_id), { path: sessionPaths.live() }];
 
   async function start(mode: SessionLiveMode) {
-    const post = (replace: boolean) => write.post(`/sessions/${session.id}/live`, { mode, replace });
+    if (mode === "rehearsal") {
+      navigate("/sessions/" + session.id + "/live?trial=1");
+      return;
+    }
     try {
-      await post(false);
+      await write.post("/sessions/" + session.id + "/live", { mode });
       await run(async () => true, { affects });
+      onStarted?.();
     } catch (e) {
-      const err = e as { status?: number; payload?: { live?: LiveSession } };
-      const other = err.payload?.live;
-      if (err.status !== 409 || !other) {
-        showSaveError(`Сессия не началась: ${errorText(e)}`);
+      const other = (e as { payload?: { live?: LiveSession } }).payload?.live;
+      if (!other) {
+        showSaveError(errorText(e));
         return;
       }
-      const otherRehearsal = other.live_mode === "rehearsal";
-      const ok = await confirm({
-        title: otherRehearsal ? "Идёт тестовый прогон" : "Другая сессия ещё идёт",
-        message: otherRehearsal
-          ? `Прогон сессии №${other.session_number} кампании «${other.campaign_name}» не закончен. Откатить его и начать эту?`
-          : `Сессия №${other.session_number} кампании «${other.campaign_name}» не завершена. Завершить её и начать эту?`,
-        confirmLabel: otherRehearsal ? "Откатить и начать" : "Завершить и начать",
-        danger: false,
-      });
-      if (!ok) return;
-      // Откат прогона задевает кампанию той сессии целиком — перечитать всё.
-      await run(() => post(true), { affects: otherRehearsal ? [] : [...affects, { kind: "session", id: other.id }] });
+      if (
+        await confirm({
+          title: "Другая встреча ещё идёт",
+          message:
+            "Сессия №" +
+            other.session_number +
+            " · " +
+            other.campaign_name +
+            ". Сначала приостановите или завершите её.",
+          confirmLabel: "К встрече",
+        })
+      )
+        navigate("/sessions/" + other.id + "/live");
     }
   }
 
   async function finish() {
+    if (pult && session.live_mode === "live") {
+      navigate("/sessions/" + session.id + "/live?finish=1");
+      return;
+    }
     if (session.live_mode !== "rehearsal" && session.combat_active) {
       setBattleAsk(true);
       return;
@@ -97,6 +114,24 @@ export function SessionLiveControls({
     if (done !== undefined && !rehearsal) onFinished?.();
   }
 
+  if (pult && (state?.suspended || state?.paused_at))
+    return (
+      <div className="row">
+        {pult}
+        <button className="d-btn d-btn--primary" onClick={() => navigate("/sessions/" + session.id + "/live")}>
+          Продолжить встречу
+        </button>
+      </div>
+    );
+  if (startOnly)
+    return (
+      <>
+        {dialog}
+        <button className="d-btn d-btn--primary" onClick={() => void start("live")}>
+          Начать игру
+        </button>
+      </>
+    );
   // Проведённую или отменённую не начинают: кнопка на странице такой сессии
   // была бы лишним органом управления.
   if (!session.live_mode && session.status !== "planned") return pult ? <>{pult}</> : null;
@@ -113,7 +148,9 @@ export function SessionLiveControls({
             <h3 style={{ margin: 0 }}>{litm ? "Вызовы не закончены" : "Бой не закончен"}</h3>
             <p style={{ margin: 0 }}>
               Идёт {combat.battle ? <b>«{combat.battle.name}»</b> : litm ? "конфликт" : "бой"}
-              {litm ? "." : `: раунд ${session.combat_round || 1}, в строю ${combat.aliveSorted.filter((e) => e.kind === "creature").length}.`}
+              {litm
+                ? "."
+                : `: раунд ${session.combat_round || 1}, в строю ${combat.aliveSorted.filter((e) => e.kind === "creature").length}.`}
             </p>
             <p style={{ margin: 0 }}>
               {combat.battle?.carry_target
@@ -128,7 +165,9 @@ export function SessionLiveControls({
                 {litm ? "Закончить вызовы" : "Завершить бой"}
               </button>
               <button type="button" className="primary" autoFocus onClick={() => void carryThenFinish()}>
-                {combat.battle?.carry_target ? `Продолжить в сессии ${combat.battle.carry_target.number}` : "Продолжить в следующей"}
+                {combat.battle?.carry_target
+                  ? `Продолжить в сессии ${combat.battle.carry_target.number}`
+                  : "Продолжить в следующей"}
               </button>
             </div>
           </div>

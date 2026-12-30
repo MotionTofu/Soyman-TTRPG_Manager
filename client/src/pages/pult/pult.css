@@ -1,0 +1,476 @@
+.app-shell-live .app-content:has(.proot) {
+  padding: 0;
+  scrollbar-gutter: auto;
+}
+.app-content:has(.proot) > .shell-crumbs {
+  display: none !important;
+}
+.pwork {
+  --p-teal: light-dark(#11665e, #7ed2bf);
+  font-size: var(--fs-data);
+  overflow-wrap: anywhere;
+  min-width: 0;
+  color: var(--ink);
+}
+.proot {
+  display: flex;
+  flex-direction: column;
+  container-type: inline-size;
+  min-height: 100%;
+  gap: var(--sp-5);
+  background: var(--paper);
+}
+.proot > *:not(.ptabs, .pbar, .pfoot, .prail, .pflash) {
+  margin-inline: clamp(var(--sp-5), 2.4%, var(--sp-9));
+}
+.pwork :is(h1, h2, h3, p, blockquote) {
+  margin: 0;
+}
+.pwork :is(p, blockquote) {
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+.pwork small {
+  display: block;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.pwork details > summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.pwork details[open] > summary {
+  margin-bottom: var(--sp-3);
+}
+.pwork :is(input:not([type="checkbox"]), textarea, select) {
+  min-width: 0;
+  max-width: 100%;
+}
+.pwork textarea {
+  min-height: 80px;
+}
+.pwork .d-btn {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  min-height: 30px;
+}
+.pwork .d-btn.is-on {
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.pwork :is(.prow, .pbar, .ptabs, .pfoot, .prail, .pline, .pnote, .pcase > header) {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.pwork :is(.prow, .pbar, .pfoot, .pline, .pcase > header) {
+  flex-wrap: wrap;
+}
+.pwork :is(.pbar, .ptabs, .pfoot, .prail) {
+  padding: var(--sp-3) clamp(var(--sp-5), 2.4%, var(--sp-9));
+}
+.pwork .ptabs,
+.pwork .pfoot,
+.pcase > header {
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.pwork .ptabs {
+  padding-block: 0;
+  overflow: auto;
+  gap: 0;
+  min-height: 50px;
+}
+.ptabs > a {
+  color: inherit;
+  font-weight: 700;
+  margin-right: var(--sp-5);
+  white-space: nowrap;
+}
+.ptabs button:not(.d-btn) {
+  align-self: stretch;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: inherit;
+  background: transparent;
+  padding: var(--sp-4) var(--sp-5);
+  font-weight: 700;
+}
+.ptabs button[aria-pressed="true"] {
+  color: var(--primary-bg);
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.ptabs .d-btn {
+  margin-left: auto;
+}
+.pbar {
+  margin-top: calc(-1 * var(--sp-5));
+  border-bottom: 1px solid var(--line);
+  background: var(--field);
+}
+.pbar > strong {
+  color: var(--p-teal);
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pbar > span {
+  margin-right: auto;
+  font-weight: 700;
+}
+.ptime {
+  font-variant-numeric: tabular-nums;
+}
+.pwork .pfoot {
+  margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+}
+.pwork :is(.ptabs, .pfoot, .pcase > header) .d-btn {
+  color: inherit;
+  background: transparent;
+  border-color: transparent;
+}
+.pwork :is(.ptabs, .pfoot, .pcase > header) .d-btn:hover {
+  color: var(--primary-bg);
+  border-color: currentColor;
+}
+.pwork .pnote {
+  flex: 1;
+  min-width: min(100%, 260px);
+  flex-wrap: wrap;
+}
+.pnote input {
+  flex: 1;
+}
+.pnote select {
+  width: auto;
+  max-width: 125px;
+}
+.pfoot .pnote :is(input, select) {
+  background: color-mix(in srgb, var(--surface) 92%, white);
+  color: var(--on-surface);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  width: auto;
+}
+.pfoot .pnote option {
+  background: var(--surface);
+}
+.pfoot .pnote input::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}
+.pwork .prail {
+  margin-top: calc(-1 * var(--sp-5));
+  border-bottom: 1px solid var(--line);
+}
+.prail > div {
+  flex: 1;
+  display: flex;
+  overflow: auto;
+  gap: var(--sp-2);
+}
+.prail > div .d-btn {
+  flex: none;
+}
+.pwork :is(.pcolumns, .ppair, .pdesk, .pwidgets) {
+  display: grid;
+  align-items: start;
+  gap: var(--sp-5);
+  min-width: 0;
+}
+.pcolumns {
+  grid-template-columns: minmax(0, 1.85fr) minmax(310px, 1fr);
+}
+.ppair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pdesk {
+  grid-template-columns: minmax(222px, 21fr) minmax(0, 50fr) minmax(292px, 27fr);
+}
+.pdesk.noleft {
+  grid-template-columns: minmax(0, 1fr) minmax(292px, 28%);
+}
+.pdesk.noright {
+  grid-template-columns: minmax(222px, 23%) minmax(0, 1fr);
+}
+.pdesk.noleft.noright {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pwork :is(.pdesk, .ppair, .pcolumns, .pwidgets) > * {
+  min-width: 0;
+}
+.pwidgets {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pwidgets .pwide {
+  grid-column: span 2;
+}
+.pwidgets .pbody {
+  max-height: 490px;
+  overflow: auto;
+}
+.pcase {
+  border: var(--card-border-width) solid var(--line);
+  background: var(--field);
+  border-radius: 4px;
+  min-width: 0;
+  overflow: clip;
+}
+.pwork .pcase > header {
+  justify-content: space-between;
+  padding: var(--sp-2) var(--sp-5);
+  min-height: 38px;
+  font-size: var(--fs-label);
+}
+.pcase > header > b {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.pwork .pbody,
+.pv,
+.pbody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.pcase > .pbody {
+  padding: var(--sp-5);
+}
+.pcase > .pbody + .pbody {
+  border-top: 1px solid var(--line);
+}
+.pwork .pline {
+  justify-content: space-between;
+}
+.pline > div:not(.prow) {
+  min-width: 0;
+  flex: 1;
+}
+.pline + .pline {
+  border-top: 1px solid var(--line);
+  padding-top: var(--sp-4);
+}
+.pbody .ppick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  gap: var(--sp-3);
+  flex: 1;
+  color: inherit;
+  font-weight: 650;
+  border: 0;
+  background: transparent;
+  padding: var(--sp-2);
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+}
+.pbody .ppick div {
+  flex: 1;
+  min-width: 0;
+}
+.ppick span {
+  padding: var(--sp-3);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  min-width: 34px;
+  text-align: center;
+  border-radius: 4px;
+}
+.ppick[aria-pressed="true"] span {
+  background: var(--primary-bg);
+  color: #181917;
+}
+.pbody .ppick:hover,
+.ppick[aria-pressed="true"] {
+  color: var(--p-teal);
+}
+.pbanner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: clamp(var(--sp-6), 2vw, var(--sp-8));
+  min-height: 148px;
+  isolation: isolate;
+  color: #fffdf1;
+  background: #183331;
+}
+.pbanner.pbig {
+  min-height: 225px;
+}
+.pbanner img,
+.pbanner:before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.pbanner:before {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(90deg, rgba(8, 19, 23, 0.95), rgba(8, 19, 23, 0.55) 60%, rgba(8, 19, 23, 0.1));
+}
+.pbanner h1 {
+  font-size: clamp(25px, 2.6vw, 41px);
+  font-weight: 900;
+  line-height: 1.05;
+  text-transform: uppercase;
+  color: inherit;
+  margin-block: var(--sp-3);
+}
+.pbanner.pbig h1 {
+  font-size: clamp(32px, 4vw, 60px);
+}
+.pbanner small {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fafa39;
+}
+.pbody blockquote {
+  border-left: 3px solid var(--p-teal);
+  padding-inline: var(--sp-4);
+  font-size: var(--fs-h3);
+}
+.pprivate,
+.pcheck {
+  background: var(--paper);
+  padding: var(--sp-4);
+  border-radius: 4px;
+  display: grid;
+  gap: var(--sp-3);
+}
+.pcheck {
+  border: 1px solid var(--line);
+}
+.pbody progress {
+  accent-color: var(--p-teal);
+  flex: 1;
+  min-width: 0;
+  height: 10px;
+}
+.pbody .prow input {
+  flex: 1;
+}
+.pbody input[type="number"] {
+  max-width: 76px;
+}
+.p-dialog {
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+}
+.p-dialog .pbody {
+  padding: var(--sp-2);
+}
+.pflash {
+  background: var(--surface);
+  color: var(--on-surface);
+  padding: var(--sp-4);
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 82px;
+  z-index: 10;
+  pointer-events: none;
+}
+.pboard {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-8);
+  padding: var(--sp-7);
+  min-height: 180px;
+  overflow: auto;
+  background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/16px 16px;
+}
+.pnode {
+  display: grid;
+  gap: var(--sp-3);
+  position: relative;
+  min-width: 158px;
+  max-width: 215px;
+  text-align: left;
+  padding: var(--sp-4);
+  background: var(--field);
+  border: 1px solid var(--ink);
+  color: inherit;
+  height: auto;
+  white-space: normal;
+}
+.pnode[aria-pressed="true"] {
+  box-shadow: 0 0 0 4px var(--primary-bg);
+}
+.pnode + .pnode:before {
+  position: absolute;
+  content: "";
+  top: 50%;
+  left: calc(-1 * var(--sp-8) - 1px);
+  width: var(--sp-8);
+  border-top: 2px solid var(--p-teal);
+}
+.pwork .cs-studio {
+  min-height: 600px;
+}
+@container (max-width:1100px) {
+  .pdesk:not(.noright) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+  .pdesk:not(.noright) aside:first-child {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .ppair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pwidgets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width:760px) {
+  .pwork :is(.pcolumns, .pdesk, .pwidgets, .ppair) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pdesk .pcenter {
+    order: -2;
+  }
+  .pdesk aside:last-child {
+    order: -1;
+  }
+  .pwork .ptabs {
+    flex-wrap: wrap;
+  }
+  .ptabs > a {
+    flex-basis: 100%;
+  }
+  .ptabs button:not(.d-btn) {
+    padding: var(--sp-3);
+  }
+  .pwork .pfoot {
+    gap: var(--sp-1);
+  }
+  .pfoot .pnote {
+    order: -1;
+    flex-basis: 100%;
+  }
+  .pfoot > .d-btn:nth-of-type(3),
+  .pfoot > .d-btn:nth-of-type(4),
+  .pfoot > .d-btn:nth-of-type(5) {
+    display: none;
+  }
+  .pbar > span {
+    flex-basis: 100%;
+  }
+  .pwork .pbody {
+    padding: var(--sp-4);
+  }
+}

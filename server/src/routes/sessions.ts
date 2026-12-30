@@ -1,6 +1,7 @@
 import type { AuthedRequest } from "../services/auth";
 import { active, agreeSeat, book, capture, LedgerError, meetingPrice } from "../services/ledger";
 import { calendarDay, clockTime, commandKey, currencyTotal } from "@soyman/shared";
+import { pultState } from "./pult";
 import { Router } from "express";
 import { assertPlayerDisplayOwner, publishSessionDisplay } from "../services/playerDisplay";
 import { CutsceneRequestError } from "../services/cutsceneErrors";
@@ -549,7 +550,12 @@ sessionsRouter.post("/:id/launch", (req, res) => {
   const sceneId = Number(req.body?.scene_id);
   if (!Number.isFinite(sceneId)) return res.status(400).json({ error: "нужен scene_id" });
   try {
-    res.json(launchScene(Number(req.params.id), sceneId));
+    const id=Number(req.params.id);
+    const valid=db.prepare(`SELECT 1 FROM sessions s JOIN campaigns c ON c.id=s.campaign_id JOIN story_scenes t ON t.setting_id=c.setting_id
+      WHERE s.id=? AND s.live_mode='live' AND s.status='planned' AND s.archived_at IS NULL AND c.role='gm'
+        AND t.id=? AND t.archived_at IS NULL AND (t.campaign_id IS NULL OR t.campaign_id=c.id)`).get(id,sceneId);
+    if (!valid || pultState(id)?.paused_at) return res.status(409).json({error:"Запуск доступен во время игры для сцен этой кампании"});
+    res.json(launchScene(id,sceneId,req.body?.switchDisplay===true));
   } catch (e) {
     res.status(400).json({ error: e instanceof Error ? e.message : "не вышло" });
   }

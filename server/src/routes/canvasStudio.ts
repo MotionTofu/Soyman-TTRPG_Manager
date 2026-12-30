@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { db } from "../db/db";
 import { SESSION_NUMBER_SQL } from "../services/sessionNumber";
+import { pultState } from "./pult";
 import { launchScene } from "../story/stage";
 
 export const studioRouter = Router();
@@ -208,8 +209,7 @@ studioRouter.get("/meeting/:id", (req, res) => {
     { scenes: string } | undefined;
   res.json({ snapshot: row ? JSON.parse(row.scenes) : null });
 });
-// В отличие от автосмены представления в Пульте запуск с доски
-// оставляет даже уже идущую трансляцию на прежнем кадре.
+// Как в Пульте, показ игрокам включается отдельной командой.
 studioRouter.post("/meeting/:id/launch", (req, res) => {
   const session = Number(req.params.id),
     scene = Number(req.body?.scene_id);
@@ -221,6 +221,6 @@ studioRouter.post("/meeting/:id/launch", (req, res) => {
     AND (t.campaign_id=c.id OR (t.campaign_id IS NULL AND NOT EXISTS (SELECT 1 FROM story_scenes copy WHERE copy.source_scene_id=t.id AND copy.campaign_id=c.id AND copy.archived_at IS NULL)))`,
     )
     .get(session, scene);
-  if (!valid) return res.status(400).json({ error: "Нужна идущая встреча и доступная сцена этой кампании" });
+  if (!valid || pultState(session)?.paused_at) return res.status(400).json({ error: "Нужна идущая встреча и доступная сцена этой кампании" });
   res.json(launchScene(session, scene, false));
 });

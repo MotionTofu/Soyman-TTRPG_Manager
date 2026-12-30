@@ -3,7 +3,8 @@ import { db } from "../db/db";
 import { SESSION_NUMBER_SQL } from "../services/sessionNumber";
 import { idOfUid, scanMentions } from "../services/mentions";
 import { graphCache } from "./links";
-import { restoreSnapshot, takeSnapshot } from "../services/rehearsal";
+import { pultRouter, startClock, endClock, pultState } from "./pult";
+import { restoreSnapshot } from "../services/rehearsal";
 import { closeBattleSilently, startSpanIfIdle } from "../services/battles";
 
 // Лента сессии и статус «идёт» (гриллинг 2026-09-28).
@@ -27,7 +28,7 @@ interface NoteRow {
   updated_at: string;
 }
 
-const LIVE_MODES = ["live", "rehearsal"] as const;
+sessionNotesRouter.use("/:id/pult",pultRouter);
 
 /**
  * Упоминания сессии пересобираются целиком из задумки и всех сообщений ленты.
@@ -108,40 +109,39 @@ function endSession(sessionId: number): void {
     graphCache.clear();
     return;
   }
-  // Бой без ответа «Бой не закончен» (другую сессию начали поверх) — закрыть молча (Q74).
+  if(row.live_mode==="rehearsal") throw new Error("Снимок прогона недоступен");
+  // Активный конфликт разбирается до завершения встречи.
   closeBattleSilently(sessionId);
+  endClock(sessionId);
   db.prepare("UPDATE sessions SET live_mode = NULL, rehearsal_snapshot = NULL, status = 'held' WHERE id = ?").run(sessionId);
 }
 
-// «Начать» — mode: 'live'; «Тестовый прогон» — 'rehearsal'; «Завершить» и
-// «Закончить прогон» — null. Вторая идущая сессия без replace — 409 с той,
-// что идёт: Мастеру показывают вопрос «завершить её?» (Q46).
+// Новый прогон изолирован на клиенте. Старый снимок можно завершить.
 sessionNotesRouter.post("/:id/live", (req, res) => {
   const sessionId = Number(req.params.id);
-  const { mode, replace } = (req.body ?? {}) as { mode?: string | null; replace?: boolean };
-  const session = db.prepare("SELECT id, campaign_id, live_mode FROM sessions WHERE id = ?").get(sessionId) as
-    | { id: number; campaign_id: number; live_mode: string | null }
+  const { mode } = (req.body ?? {}) as { mode?: string | null };
+  const session = db.prepare("SELECT id, campaign_id, live_mode,status,combat_active FROM sessions WHERE id = ? AND archived_at IS NULL").get(sessionId) as
+    | { id: number; campaign_id: number; live_mode: string | null; status:string;combat_active:number }
     | undefined;
   if (!session) return res.status(404).json({ error: "not found" });
-  if (mode == null) {
-    endSession(sessionId);
+  if (mode === undefined) return res.status(400).json({error:"Нужен режим встречи"});
+  if (mode === null) {
+    if (!session.live_mode || (session.live_mode==="live" && session.combat_active)) return res.status(409).json({error:"Сначала завершите или перенесите бой"});
+    db.transaction(()=>endSession(sessionId))();
     return res.json(db.prepare("SELECT * FROM sessions WHERE id = ?").get(sessionId));
   }
-  if (!LIVE_MODES.includes(mode as (typeof LIVE_MODES)[number])) {
-    return res.status(400).json({ error: "mode must be live|rehearsal|null" });
-  }
+  if (mode!=="live") return res.status(400).json({error:"Откройте изолированный прогон в Пульте"});
+  if (session.status!=="planned" || pultState(sessionId)?.suspended) return res.status(409).json({error:"Встреча уже начата или недоступна"});
   if (session.live_mode) return res.status(409).json({ error: "session is already running", live: liveSession() });
   const other = db
     .prepare("SELECT id FROM sessions WHERE live_mode IS NOT NULL AND id <> ? AND archived_at IS NULL")
     .all(sessionId) as { id: number }[];
-  if (other.length && !replace) return res.status(409).json({ error: "another session is live", live: liveSession() });
+  if (other.length) return res.status(409).json({ error: "another session is live", live: liveSession() });
   db.transaction(() => {
-    // Чужую Мастер подтвердил завершить: настоящая станет проведённой, прогон откатится.
-    for (const o of other) endSession(o.id);
-    const snapshot = mode === "rehearsal" ? takeSnapshot(sessionId, session.campaign_id) : null;
+    startClock(sessionId);
     db.prepare("UPDATE sessions SET live_mode = ?, rehearsal_snapshot = ?, live_started_at = datetime('now') WHERE id = ?").run(
       mode,
-      snapshot,
+      null,
       sessionId
     );
     // Перенесённый бой: время этой сессии пошло с её начала (Q82).

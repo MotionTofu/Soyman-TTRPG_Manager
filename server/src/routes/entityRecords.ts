@@ -456,6 +456,15 @@ function quickOwner(campaign: Campaign, line: string): { ownerType: string; owne
   return { ownerType: "campaign", ownerId: campaign.id, aspect: "unsorted" };
 }
 
+// Вызывается внутри транзакции Пульта вместе с отметкой об отправке.
+export function draftFromPult(campaignId:number,sessionId:number,text:string) {
+  const campaign=campaignById(campaignId);
+  if(!campaign) throw new Error("Кампания не найдена");
+  const owner=quickOwner(campaign,text);
+  return insertRecord(campaignId,owner.ownerType,owner.ownerId,
+    {text,aspect:owner.aspect,status:"draft",session_id:sessionId},null,{source:"quick",source_note_id:null});
+}
+
 // Быстрая запись во «Итогах»: строка — черновик. Пустые строки пропускаются.
 entityRecordsRouter.post("/campaigns/:id/records/quick", handle((req, res) => {
   const campaign = campaignById(req.params.id);
