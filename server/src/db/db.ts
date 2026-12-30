@@ -7721,6 +7721,18 @@ CREATE INDEX IF NOT EXISTS relation_layer_to ON relation_layers(to_key, campaign
   UNIQUE(campaign_id,source_id)
 );
 CREATE INDEX IF NOT EXISTS adventure_dep_scope ON adventure_dependencies(campaign_id,setting_id);`);
+
+  // Дополнения досок и исходный план встречи. Существующие схемы не переносим.
+  database.exec(`CREATE TABLE IF NOT EXISTS canvas_workspaces (
+  scope TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS canvas_session_plans (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  scenes TEXT NOT NULL
+);`);
 }
 
 /**

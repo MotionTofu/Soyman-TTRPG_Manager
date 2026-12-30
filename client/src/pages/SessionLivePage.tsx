@@ -6,6 +6,7 @@ import { SceneSwitcher } from "../components/SceneSwitcher";
 import { PresentationPanel } from "../components/presentation/PresentationPanel";
 import { SessionTimeStrip } from "../components/SessionTimeStrip";
 import { SessionLiveControls } from "../components/SessionLiveControls";
+import { SessionBoardLink } from "../components/canvasStudio/SessionBoardLink";
 import { PultGrid } from "./PultGrid";
 import type { CampaignDetail, Character, SessionDetail, SessionUnionRow } from "../types";
 // session.css нужен пульту не меньше cockpit.css: цвета панелей
@@ -179,6 +180,7 @@ export function SessionLivePage() {
           <SessionTimeStrip session={session} settingId={campaign.setting_id} campaignId={campaign.id} />
         </div>
         <div className="pult-top__acts">
+          {campaign.role !== "player" && <SessionBoardLink session={session} />}
           <button
             type="button"
             className={`d-btn d-btn--sm${combatMode ? " is-on" : ""}`}

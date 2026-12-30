@@ -243,7 +243,7 @@ export interface LaunchResult {
  * транзакции: панели, наполовину пережившие запуск, за столом хуже, чем
  * панели, не пережившие его вовсе.
  */
-export function launchScene(sessionId: number, sceneId: number): LaunchResult {
+export function launchScene(sessionId: number, sceneId: number, switchDisplay = true): LaunchResult {
   const scene = readScene(
     db.prepare(`${SCENE_SELECT} WHERE s.id = ? AND s.archived_at IS NULL`).get(sceneId) as never
   );
@@ -319,7 +319,7 @@ export function launchScene(sessionId: number, sceneId: number): LaunchResult {
     }
 
     db.prepare("INSERT INTO session_scenes (session_id, scene_id) VALUES (?, ?)").run(sessionId, sceneId);
-    if (hasPresentation) {
+    if (hasPresentation && switchDisplay) {
       db.prepare(
         `INSERT INTO session_show_state (session_id, mode, scene_id, visible_layer_ids, shown, updated_at)
          VALUES (?, 'scene', ?, ?, COALESCE((SELECT shown FROM session_show_state WHERE session_id = ?), 0), datetime('now'))

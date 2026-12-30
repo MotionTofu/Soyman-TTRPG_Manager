@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { parseWorkspace, studioRouter } from "./canvasStudio";
 import { cardBlurb } from "../services/cardBlurb";
 import { db } from "../db/db";
 import { kindOf, requireKind } from "../db/entityKinds";
@@ -21,6 +22,7 @@ import path from "path";
 import { ensureSubfolder, toFileUrl, VAULT_ROOT, vaultRel, writeReplacingOldFile } from "../services/filesystem";
 
 export const canvasRouter = Router();
+canvasRouter.use("/studio", studioRouter);
 
 // Только новые объекты: сохранённые стили и импорт старых досок не меняются.
 const NEW_PIN_SHAPE = "skull";
@@ -2277,7 +2279,7 @@ canvasRouter.get("/index", (_req, res) => {
   // приключение в её сеттинге (блок D5), и спрашивать сеттинг отдельным
   // запросом ради одного числа незачем.
   const campaigns = db
-    .prepare("SELECT id, name, setting_id FROM campaigns WHERE archived_at IS NULL ORDER BY name")
+    .prepare("SELECT id, name, setting_id, role FROM campaigns WHERE archived_at IS NULL ORDER BY name")
     .all() as { id: number; name: string; setting_id: number | null }[];
 
   res.json({
@@ -2337,6 +2339,9 @@ canvasRouter.post("/free-boards", (req, res) => {
   const name = String(req.body?.name ?? "Доска").trim() || "Доска";
   const owner = readOwner(req.body);
   if (owner === "bad") return res.status(400).json({ error: "unknown owner" });
+  const initial = req.body?.document === undefined ? null
+    : parseWorkspace(req.body.document, owner.type === "campaign" ? owner.id : null);
+  if (initial?.error) return res.status(400).json({ error: initial.error });
   // Канон П2.4: у свободной доски `scope_id === id`. Пара запросов атомарна,
   // чтобы между вставкой (scope_id=0) и приравниванием никто не увидел доску,
   // которую нельзя достать через `?free_id=`. Единственный создатель свободных
@@ -2349,6 +2354,9 @@ canvasRouter.post("/free-boards", (req, res) => {
       .run(name, owner.type, owner.id);
     const id = Number(info.lastInsertRowid);
     db.prepare("UPDATE canvas_boards SET scope_id=? WHERE id=?").run(id, id);
+    if (initial?.value) {
+      db.prepare("INSERT INTO canvas_workspaces(scope,revision,document) VALUES (?,1,?)").run("free:" + id, initial.value);
+    }
     return id;
   });
   const id = create();

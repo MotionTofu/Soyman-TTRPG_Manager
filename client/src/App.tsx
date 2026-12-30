@@ -83,7 +83,7 @@ const MapEditorPage = lazy(() => import("./pages/MapEditorPage").then((m) => ({ 
 const MapWorkspacePage = lazy(() => import("./pages/MapWorkspacePage").then((m) => ({ default: m.MapWorkspacePage })));
 // Полотно тянет за собой @xyflow/react — единственную тяжёлую внешнюю
 // зависимость клиента, и грузить её тем, кто на холст не заходит, незачем.
-const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
+const CanvasPage = lazy(() => import("./components/canvasStudio/CanvasPage").then((m) => ({ default: m.CanvasPage })));
 const StoragesSettingsPage = lazy(() => import("./pages/StoragesSettingsPage").then((m) => ({ default: m.StoragesSettingsPage })));
 const HealthPage = lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage })));
 const AboutPage = lazy(() => import("./pages/AboutPage").then((m) => ({ default: m.AboutPage })));

@@ -146,6 +146,14 @@ sessionNotesRouter.post("/:id/live", (req, res) => {
     );
     // Перенесённый бой: время этой сессии пошло с её начала (Q82).
     startSpanIfIdle(sessionId);
+    if (mode === "live") {
+      const plan = db.prepare(`SELECT p.scene_id AS id, COALESCE(l.name,s.name) AS name
+        FROM session_planned_scenes p JOIN story_scenes s ON s.id=p.scene_id
+        LEFT JOIN story_scenes l ON l.id=s.library_scene_id
+        WHERE p.session_id=? AND s.archived_at IS NULL ORDER BY p.rowid`).all(sessionId);
+      db.prepare("INSERT OR IGNORE INTO canvas_session_plans(session_id,scenes) VALUES (?,?)")
+        .run(sessionId, JSON.stringify(plan));
+    }
   })();
   res.json(db.prepare("SELECT * FROM sessions WHERE id = ?").get(sessionId));
 });

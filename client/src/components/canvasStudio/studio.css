@@ -1,0 +1,664 @@
+.cs-studio,
+.cs-home,
+.cs-dialog {
+  --cs-card: var(--field);
+  --cs-wire: color-mix(in srgb, var(--ink) 86%, var(--paper));
+  --cs-red: light-dark(#a93523, #fe9579);
+  --cs-teal: light-dark(#13685f, #71cdbd);
+  font-size: var(--fs-data);
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.cs-studio,
+.cs-home {
+  container-type: inline-size;
+}
+.cs-home {
+  width: min(100%, 1180px);
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  padding-block: var(--sp-5) var(--sp-8);
+}
+.cs-home h1,
+.cs-home h3,
+.cs-studio h2,
+.cs-studio h3,
+.cs-studio p,
+.cs-dialog h2 {
+  margin: 0;
+}
+.cs-home h1 {
+  font-size: var(--fs-h1);
+  text-transform: uppercase;
+  font-weight: 900;
+}
+.cs-home h3,
+.cs-studio h3,
+.cs-studio summary {
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 800;
+}
+.cs-home section h3 {
+  margin-bottom: var(--sp-4);
+}
+.cs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  justify-content: space-between;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.cs-row > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.cs-row input[type="search"],
+.cs-grow,
+.cs-row > h2,
+.cs-row > h3,
+.cs-row > b,
+.cs-next div,
+.cs-row > .cs-option {
+  flex: 1;
+}
+:is(.cs-home, .cs-studio, .cs-dialog) button:not(.d-btn, .react-flow__controls-button) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  min-height: 32px;
+  padding: var(--sp-2) var(--sp-4);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+:is(.cs-home, .cs-studio, .cs-dialog) button:not(.d-btn):hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+:is(.cs-home, .cs-studio, .cs-dialog) button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+:is(.cs-home, .cs-studio, .cs-dialog) button.cs-icon {
+  padding: var(--sp-3);
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+}
+:is(.cs-home, .cs-studio, .cs-dialog) button > svg:not(.react-flow__controls-button svg) {
+  height: 17px;
+  width: 17px;
+  vertical-align: middle;
+}
+.cs-tabs {
+  display: flex;
+  gap: var(--sp-2);
+  border-bottom: var(--card-border-width) solid var(--line);
+  flex-wrap: wrap;
+}
+:is(.cs-home, .cs-studio, .cs-dialog) .cs-tabs button,
+.cs-studio .cs-bar button:not(.d-btn) {
+  font-weight: 750;
+  padding: var(--sp-4) var(--sp-5);
+}
+:is(.cs-home, .cs-studio, .cs-dialog) .cs-tabs button[aria-pressed="true"],
+.cs-studio :is(.cs-rail, .cs-bar, .cs-foot) button[aria-pressed="true"] {
+  color: var(--on-surface);
+  background: var(--surface);
+}
+.cs-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-5);
+}
+.cs-home .cs-cover,
+.cs-home button.cs-cover {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border: var(--card-border-width) solid var(--line);
+  background: var(--cs-card);
+  padding: 0;
+  text-align: left;
+}
+.cs-home .cs-cover:hover {
+  border-color: var(--ink);
+}
+.cs-cover > a {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  flex: 1;
+}
+.cs-pic {
+  aspect-ratio: 2.55;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+.cs-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cs-pic span,
+.cs-home button.cs-fav {
+  position: absolute;
+  top: var(--sp-4);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.cs-pic span {
+  left: var(--sp-4);
+  text-transform: uppercase;
+  font-size: var(--fs-micro);
+  letter-spacing: 0.08em;
+  font-weight: 800;
+  padding: var(--sp-2) var(--sp-4);
+  max-width: 74%;
+}
+.cs-home button.cs-fav {
+  right: var(--sp-4);
+}
+.cs-home button.cs-fav[aria-pressed="true"],
+.cs-home button.cs-fav:hover {
+  background: var(--primary-bg);
+  color: #171717;
+}
+.cs-home .cs-cover b,
+.cs-next b {
+  display: block;
+  font-size: var(--fs-h3);
+  font-weight: 850;
+}
+.cs-cover b {
+  padding: var(--sp-5) var(--sp-5) var(--sp-1);
+}
+.cs-cover small {
+  padding: 0 var(--sp-5) var(--sp-5);
+}
+.cs-home small,
+.cs-studio small,
+.cs-dialog small {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+  display: block;
+}
+.cs-grid.cs-list {
+  grid-template-columns: 1fr;
+  gap: var(--sp-2);
+}
+.cs-list .cs-cover {
+  padding-right: var(--sp-8);
+}
+.cs-list .cs-pic {
+  display: none;
+}
+.cs-list .cs-cover b {
+  padding-top: var(--sp-4);
+}
+.cs-list .cs-cover small {
+  padding-bottom: var(--sp-4);
+}
+.cs-next {
+  background: var(--surface);
+  color: var(--on-surface);
+  padding: var(--sp-6);
+  gap: var(--sp-6);
+}
+.cs-next strong {
+  font-size: var(--fs-h1);
+  color: var(--primary-bg);
+  line-height: 1;
+}
+.cs-next small,
+.cs-head small {
+  color: var(--on-surface-muted);
+}
+.cs-next .d-btn {
+  background: var(--paper);
+  color: var(--ink);
+}
+.cs-dialog,
+.cs-side {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sp-5);
+}
+.cs-dialog {
+  max-height: 90dvh;
+  overflow: auto;
+}
+.cs-dialog > *:not(.cs-picker),
+.cs-side > * {
+  flex-shrink: 0;
+}
+.cs-dialog footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--field);
+  padding-block: var(--sp-4);
+}
+.cs-dialog label,
+.cs-side label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  font-size: var(--fs-label);
+}
+.cs-dialog label:has(input[type="checkbox"], input[type="radio"]),
+.cs-side label:has(input[type="checkbox"]) {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--sp-4);
+}
+.cs-media img,
+.cs-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 65dvh;
+  object-fit: contain;
+}
+.cs-side .cs-tabs button {
+  padding: var(--sp-2) var(--sp-3);
+  font-size: var(--fs-label);
+}
+.cs-picker {
+  display: grid;
+  gap: var(--sp-4);
+  max-height: 32dvh;
+  min-height: 80px;
+  overflow: auto;
+}
+.cs-studio :is(input:not([type="checkbox"]), textarea, select),
+.cs-dialog :is(input:not([type="checkbox"], [type="radio"]), textarea, select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.cs-studio {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 450px;
+  overflow: hidden;
+  border: var(--card-border-width) solid var(--line);
+  background: var(--cs-card);
+}
+.cs-head,
+.cs-foot,
+.cs-bar {
+  padding: var(--sp-3) var(--sp-4);
+  gap: var(--sp-2);
+}
+.cs-head {
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.cs-head b {
+  font-size: var(--fs-h3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cs-head a {
+  color: inherit;
+  max-width: 24%;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.cs-head button svg {
+  margin-right: var(--sp-3);
+}
+.cs-bar {
+  border-bottom: var(--card-border-width) solid var(--line);
+}
+.cs-foot {
+  border-top: var(--card-border-width) solid var(--line);
+}
+.cs-work {
+  --cs-rail-width: var(--cs-rail-width);
+  --cs-rail-height: 44px;
+  --cs-panel-width: 320px;
+  display: flex;
+  flex: 1;
+  min-height: 300px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.cs-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3);
+  border-right: var(--card-border-width) solid var(--line);
+  overflow: auto;
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 46px;
+  z-index: 4;
+  background: var(--cs-card);
+}
+.cs-work {
+  padding-left: var(--cs-rail-width);
+}
+.cs-side {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: min(var(--cs-panel-width), 100%);
+  background: var(--cs-card);
+  padding: var(--sp-5);
+  overflow: auto;
+  border-inline: var(--card-border-width) solid var(--line);
+  z-index: 5;
+  overscroll-behavior: contain;
+}
+.cs-side.left {
+  left: var(--cs-rail-width);
+  right: auto;
+}
+.cs-side h2 {
+  font-size: var(--fs-h2);
+  line-height: 1.04;
+}
+.cs-side p {
+  white-space: pre-wrap;
+}
+.cs-side summary {
+  padding-block: var(--sp-4);
+  cursor: pointer;
+}
+.cs-side img {
+  max-width: 100%;
+}
+.cs-side td {
+  padding: var(--sp-2);
+  border: var(--card-border-width) solid var(--line);
+}
+.cs-studio .cs-block,
+.cs-studio button.cs-block {
+  background: var(--paper);
+  padding: var(--sp-4);
+  border: var(--card-border-width) solid var(--line);
+}
+.cs-palette {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sp-2);
+}
+.cs-studio .cs-palette button,
+.cs-studio button.cs-option,
+.cs-dialog button.cs-option,
+.cs-dialog a.cs-option {
+  display: block;
+  text-align: left;
+  background: var(--paper);
+  padding: var(--sp-4);
+  font-weight: 700;
+}
+.cs-option span {
+  float: right;
+}
+.cs-studio .cs-option small {
+  font-weight: 400;
+}
+.cs-guide,
+.cs-empty {
+  position: absolute;
+  z-index: 4;
+  bottom: var(--sp-6);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--surface);
+  color: var(--on-surface);
+}
+.cs-empty {
+  bottom: 50%;
+  pointer-events: none;
+  max-width: 70%;
+  text-align: center;
+}
+.cs-flow {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  background: var(--paper);
+}
+.cs-flow > .react-flow {
+  position: absolute;
+  inset: 0;
+}
+.cs-flow .react-flow__controls-button {
+  background: var(--cs-card);
+  color: var(--ink);
+  border-color: var(--line);
+}
+.cs-flow .react-flow__controls-button svg {
+  fill: currentColor;
+}
+.cs-flow .react-flow__minimap {
+  background: var(--field);
+  max-width: 45%;
+}
+.cs-flow .react-flow__edge {
+  cursor: pointer;
+}
+.cs-flow .react-flow__edge:hover path.react-flow__edge-path {
+  stroke: var(--cs-teal) !important;
+}
+.cs-tile {
+  background: var(--cs-card);
+  color: var(--ink);
+  border: var(--card-border-width) solid var(--cs-wire);
+  width: 230px;
+  font-size: var(--fs-body);
+  overflow-wrap: anywhere;
+}
+.cs-tile header {
+  background: var(--surface);
+  color: var(--on-surface);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: var(--sp-5);
+  font-size: var(--fs-label);
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.cs-studio .cs-tile header button {
+  min-height: 32px;
+}
+.cs-tile[data-section="Мир"] header {
+  background: #145f5c;
+  color: #fff;
+}
+.cs-tile:is([data-type="check"], [data-type="choice"], [data-type="condition"]) header {
+  background: var(--primary-bg);
+  color: #171717;
+}
+.cs-tile[data-section="Расследование"] header {
+  background: #edeeb1;
+  color: #171717;
+}
+.cs-tile[data-type="t"] header {
+  background: #733b53;
+  color: white;
+}
+.cs-tile.note,
+.cs-tile.note header {
+  background: #fff39c;
+  color: #171717;
+}
+.cs-tile > b {
+  display: block;
+  font-size: var(--fs-h3);
+  font-weight: 850;
+  padding: var(--sp-5) var(--sp-5) var(--sp-3);
+}
+.cs-tile > p {
+  padding: 0 var(--sp-5) var(--sp-5);
+  line-height: 1.22;
+  white-space: pre-wrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  max-height: 4.4em;
+}
+.cs-tile footer {
+  font-size: var(--fs-label);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: var(--card-border-width) solid var(--line);
+  font-weight: 700;
+}
+.cs-tile img {
+  width: 100%;
+  object-fit: contain;
+  max-height: 240px;
+}
+.cs-tile progress {
+  width: 88%;
+  margin-inline: var(--sp-5);
+  accent-color: var(--cs-red);
+}
+.cs-tile.small {
+  width: 180px;
+}
+.cs-tile.large {
+  width: 310px;
+}
+.cs-tile.large p {
+  -webkit-line-clamp: 10;
+  max-height: 13em;
+}
+.cs-tile.frame {
+  width: 100%;
+  height: 100%;
+  background: color-mix(in srgb, var(--cs-teal) 8%, transparent);
+  border-style: dashed;
+}
+.cs-tile.text,
+.cs-tile.draw {
+  background: transparent;
+  border-color: transparent;
+}
+.cs-tile.text header {
+  display: none;
+}
+.cs-tile.shape {
+  border-radius: 50%;
+  text-align: center;
+  padding: var(--sp-6);
+}
+.cs-tile.shape header {
+  background: transparent;
+  color: inherit;
+}
+.cs-tile.picked,
+.cs-tile.active {
+  outline: var(--card-border-width-strong) solid var(--cs-teal);
+  outline-offset: 3px;
+}
+.cs-tile.active header {
+  background: var(--primary-bg);
+  color: #171717;
+}
+.cs-tile .react-flow__handle {
+  width: 10px;
+  height: 10px;
+  background: var(--cs-wire);
+  border-color: var(--paper);
+}
+.cs-pad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: crosshair;
+  z-index: 3;
+}
+.cs-tile.draw,
+.cs-drawing {
+  width: 100%;
+  height: 100%;
+}
+@container (min-width: 860px) {
+  .cs-work:has(.cs-side:not(.left)) {
+    padding-right: var(--cs-panel-width);
+  }
+  .cs-work:has(.cs-side.left) {
+    padding-left: calc(var(--cs-rail-width) + var(--cs-panel-width));
+  }
+}
+@container (max-width:720px) {
+  .cs-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cs-rail {
+    flex-direction: row;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: var(--cs-rail-height);
+    border-top: var(--card-border-width) solid var(--line);
+  }
+  .cs-work {
+    padding: 0 0 var(--cs-rail-height);
+  }
+  .cs-side,
+  .cs-side.left {
+    inset: 0 0 var(--cs-rail-height) auto;
+  }
+  .cs-head small,
+  .cs-foot small,
+  .cs-head a {
+    display: none;
+  }
+  .cs-studio .cs-bar button:not(.d-btn) {
+    padding: var(--sp-3);
+    font-size: var(--fs-label);
+  }
+  .cs-foot,
+  .cs-bar {
+    justify-content: flex-start;
+  }
+  .cs-guide {
+    bottom: var(--sp-9);
+    width: max-content;
+    max-width: 96%;
+  }
+}
+@container (max-width:480px) {
+  .cs-grid {
+    grid-template-columns: 1fr;
+  }
+  .cs-next {
+    gap: var(--sp-4);
+  }
+  .cs-next div {
+    flex-basis: 68%;
+  }
+  .cs-bar .cs-grow,
+  .cs-foot .cs-grow {
+    display: none;
+  }
+  .cs-bar .d-btn {
+    font-size: var(--fs-meta);
+  }
+  .cs-home .cs-row input[type="search"] {
+    flex-basis: 100%;
+  }
+}

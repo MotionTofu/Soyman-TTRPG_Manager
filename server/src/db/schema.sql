@@ -1057,6 +1057,17 @@ CREATE TABLE IF NOT EXISTS adventure_dependencies (
 );
 CREATE INDEX IF NOT EXISTS adventure_dep_scope ON adventure_dependencies(campaign_id,setting_id);
 
+CREATE TABLE IF NOT EXISTS canvas_workspaces (
+  scope TEXT PRIMARY KEY,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS canvas_session_plans (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  scenes TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS relation_layers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   campaign_id INTEGER REFERENCES campaigns(id) ON DELETE CASCADE,

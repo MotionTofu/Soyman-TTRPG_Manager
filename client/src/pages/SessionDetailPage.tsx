@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { PAYMENT_TYPE_LABELS, PAYMENT_TYPE_OPTIONS } from "../paymentTypes";
 import { SessionLiveControls } from "../components/SessionLiveControls";
+import { SessionBoardLink } from "../components/canvasStudio/SessionBoardLink";
 import { SessionResults } from "../components/SessionResults";
 import { PrepSheetLink } from "../components/workbooks/WorkbookCampaignViews";
 import { EntityPage } from "../components/EntityPage";
@@ -661,17 +662,20 @@ export function SessionDetailPage() {
       // приходят за пультом, у проведённой главной нет.
       primaryAction={
         !isPlayer ? (
-          <SessionLiveControls
-            session={session}
-            pult={
-              <button
-                className={session.live_mode === "live" ? "d-btn d-btn--primary" : "d-btn d-btn--sm"}
-                onClick={() => navigate(`/sessions/${sessionId}/live`)}
-              >
-                <NavIcon name="die" /> Пульт сессии
-              </button>
-            }
-          />
+          <>
+            <SessionBoardLink session={session} />
+            <SessionLiveControls
+              session={session}
+              pult={
+                <button
+                  className={session.live_mode === "live" ? "d-btn d-btn--primary" : "d-btn d-btn--sm"}
+                  onClick={() => navigate(`/sessions/${sessionId}/live`)}
+                >
+                  <NavIcon name="die" /> Пульт сессии
+                </button>
+              }
+            />
+          </>
         ) : undefined
       }
       actions={[

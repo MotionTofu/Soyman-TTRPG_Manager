@@ -260,7 +260,7 @@ app.use((req, res, next) => {
           ? "50mb"
           : // Карта сохраняется целиком: плавные слои городской карты 200×200 — это мегабайты.
             // ponytail: потолок вместо сжатия маски; если сохранение станет заметным — плотная запись кусков маски.
-            p.startsWith("/api/maps")
+            (p.startsWith("/api/maps") || p.startsWith("/api/canvas/studio/boards/") || p === "/api/canvas/free-boards")
             ? "16mb"
             : "1mb";
   return (express.json({ limit }) as unknown as express.RequestHandler)(req, res, next);
