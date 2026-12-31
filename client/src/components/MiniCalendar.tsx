@@ -37,6 +37,7 @@ interface PlayerDashboardSession {
 
 const WEEKDAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
 const STATUS_LABELS: Record<SessionStatus, string> = {
+  waiting: "Без даты",
   planned: "запланирована",
   held: "состоялась",
   cancelled: "отменена",

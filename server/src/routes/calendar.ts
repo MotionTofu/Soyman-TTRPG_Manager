@@ -18,7 +18,7 @@ calendarRouter.get("/", (_req, res) => {
               ${SESSION_NUMBER_SQL} as session_number
        FROM sessions s
        JOIN campaigns c ON c.id = s.campaign_id
-       WHERE s.archived_at IS NULL AND c.archived_at IS NULL
+       WHERE s.status <> 'waiting' AND s.archived_at IS NULL AND c.archived_at IS NULL
        ORDER BY s.date`
     )
     .all() as Record<string, unknown>[];

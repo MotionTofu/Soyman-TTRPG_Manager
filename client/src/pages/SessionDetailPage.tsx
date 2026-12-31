@@ -1,6 +1,7 @@
+import { MeetingProfile } from "./session/MeetingProfile";
 import { calendarDay } from "@shared/firstMeeting";
 import { useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { PAYMENT_TYPE_LABELS, PAYMENT_TYPE_OPTIONS } from "../paymentTypes";
 import { SessionLiveControls } from "../components/SessionLiveControls";
@@ -28,7 +29,7 @@ import { elapsedDays, formatInworldDate, formatInworldRange } from "../inworldCa
 import { loadHideFinance } from "../financePrivacy";
 import type {
   AttendanceRow,
-  Campaign,
+  Campaign, CampaignDetail,
   Character,
   CampaignGrouped,
   PaymentType,
@@ -95,14 +96,21 @@ export function SessionDetailPage() {
   const sessionId = Number(id);
   const navigate = useNavigate();
   const [tab, selectTab] = useTabState<SessionTab>(SESSION_TABS, "Обзор", SESSION_TAB_ALIASES);
-  const [outcomeOpen, setOutcomeOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const outcomeOpen = params.has("outcome");
+  function setOutcomeOpen(show: boolean) {
+    const next = new URLSearchParams(params);
+    if (show) next.set("outcome", "1");
+    else next.delete("outcome");
+    setParams(next, { replace: true });
+  }
 
   // Всё — из кэша слоя данных (docs/adr/0001): пульт в соседнем окне, игроки и
   // вынесенные панели обновляют задетое здесь сами, без перезагрузки страницы.
   const sessionState = useEntity<SessionDetail>("session", sessionId);
   const session = sessionState.data ?? null;
   const campaignId = session?.campaign_id ?? null;
-  const campaign = useEntity<Campaign>("campaign", campaignId).data ?? null;
+  const campaign = useEntity<CampaignDetail>("campaign", campaignId).data ?? null;
   const campaignSessions =
     useResource<SessionSummary[]>(campaignId != null ? sessionPaths.campaignSessions(campaignId) : null).data ??
     NO_SESSIONS;
@@ -580,204 +588,7 @@ export function SessionDetailPage() {
     </div>
   );
 
-  return (
-    <EntityPage
-      crumbs={[
-        { label: "Кампании", to: "/campaigns" },
-        { label: campaign.name, to: `/campaigns/${campaign.id}` },
-        { label: sessionLabel(session) },
-      ]}
-      entityType="session"
-      title={sessionLabel(session)}
-      badges={
-        <>
-          <span className="sp-campaign">{campaign.name}</span>
-          <span className="sp-neighbours">
-            {/* Переход к соседней сессии кампании. */}
-            <button
-              type="button"
-              className="comp-mini"
-              aria-label="Предыдущая сессия"
-              disabled={!prevSession}
-              title={prevSession ? `${sessionLabel(prevSession)} — ${prevSession.date}` : "Это первая сессия кампании"}
-              onClick={() => prevSession && navigate(`/sessions/${prevSession.id}`)}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              className="comp-mini"
-              aria-label="Следующая сессия"
-              disabled={!nextSession}
-              title={nextSession ? `${sessionLabel(nextSession)} — ${nextSession.date}` : "Это последняя сессия кампании"}
-              onClick={() => nextSession && navigate(`/sessions/${nextSession.id}`)}
-            >
-              →
-            </button>
-          </span>
-          {/* Статус — штампом вместо плашки (макет Roll-Prep, Q1); ставка
-              переехала в полосу. */}
-          <span className="d-stamp sp-stamp" data-status={session.status}>{STATUS_LABELS[session.status] ?? session.status}</span>
-        </>
-      }
-      meta={
-        // Шапка одной строкой на всех вкладках, только чтение: «когда», «в
-        // мире» и номер — это то, что переспрашивают на любой вкладке, а
-        // править их есть где (Обзор).
-        <div className="sp-strip">
-          <div className="sp-strip__cell">
-            <span className="sp-label">Когда</span>
-            <span className="sp-value">{whenLabel}</span>
-          </div>
-          {campaign.setting_id && (
-            <div className="sp-strip__cell">
-              <span className="sp-label">В мире</span>
-              {worldLabel === "не указана" && !editingInworldDate ? (
-                <button className="sp-value sp-value--cta" onClick={() => { selectTab("Обзор"); startInworldEdit(); }}>указать →</button>
-              ) : (
-                <span className="sp-value">{worldLabel}</span>
-              )}
-            </div>
-          )}
-          {/* Номер — в названии; вместо него ставка и сколько за столом (Q3). */}
-          {!isPlayer && !hideFinance && isPaidEffective && (
-            <div className="sp-strip__cell">
-              <span className="sp-label">Ставка</span>
-              <span className="sp-value">
-                {session.price ? `${session.price.amount/100} ${session.price.unit || "без валюты"}` : `${session.stake_override ?? campaign.session_rate} ${campaign.currency}`}
-              </span>
-            </div>
-          )}
-          {tableCount > 0 && (
-            <div className="sp-strip__cell">
-              <span className="sp-label">За столом</span>
-              <span className="sp-value">
-                {tableCount} {plural(tableCount, "игрок", "игрока", "игроков")}
-              </span>
-            </div>
-          )}
-        </div>
-      }
-      // Главная кнопка — по состоянию (Q2): запланированную начинают, к идущей
-      // приходят за пультом, у проведённой главной нет.
-      primaryAction={
-        !isPlayer ? (
-          <>
-            <SessionBoardLink session={session} />
-            <SessionLiveControls
-              session={session}
-              pult={
-                <button
-                  className={session.live_mode === "live" ? "d-btn d-btn--primary" : "d-btn d-btn--sm"}
-                  onClick={() => navigate(`/sessions/${sessionId}/live`)}
-                >
-                  <NavIcon name="die" /> Пульт сессии
-                </button>
-              }
-            />
-          </>
-        ) : undefined
-      }
-      actions={[
-        { label: "Переименовать сессию", onClick: startTitleEdit },
-        { label: "Архивировать", danger: true, onClick: archiveSession },
-      ]}
-      // Бумага (спека campaign-paper, доски 46–47).
-      paper
-      titleAbove
-      tabs={SESSION_TABS}
-      tab={tab}
-      onTab={(t) => selectTab(t as SessionTab)}
-    >
-      {editingTitle && <div className="card">{titleEditor}</div>}
-
-
-      {tab === "Обзор" && (
-        // Досье (спека campaign-paper, Q43; доска 46): слева — когда, в мире,
-        // статус и ставка; справа — паспорт вечера и тайны к раскрытию.
-        <div className="dossier session-overview">
-          <aside className="dossier__aside">
-          {/* Решения о вечере — подписаны капсом над значением (макет
-              владельца, 2026-08-21). */}
-          {!isPlayer && (
-            <div className="sp-deal">
-                  <label className="sp-deal__cell">
-                    <span className="sp-deal__label">Статус</span>
-                    <span className="sp-deal__body">
-                      <select
-                        value={session.status}
-                        title={STATUS_LABELS[session.status] ?? session.status}
-                        onChange={(e) => setStatus(e.target.value as SessionStatus)}
-                      >
-                        {/* Подписи берутся из того же словаря, что и значок в
-                        шапке: раньше список говорил «Отмена», а значок —
-                        «Отменена». */}
-                        {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </select>
-                      <i className="sp-deal__caret" />
-                    </span>
-                  </label>
-                  {!hideFinance && isPaidEffective && (
-                    <label className="sp-deal__cell">
-                      <span className="sp-deal__label">Ставка</span>
-                      <span className="sp-deal__body">
-                        <input
-                          disabled={session.price?.fixed || session.price?.booked} value={stakeField.draft}
-                          placeholder={String(session.price ? session.price.amount/100 : campaign.session_rate)}
-                          onFocus={stakeField.hold}
-                          onChange={(e) => stakeField.setDraft(e.target.value)}
-                          onBlur={saveStake}
-                        />
-                        <span className="sp-deal__unit">{session.price?.unit ?? campaign.currency}</span>
-                      </span>
-                    </label>
-                  )}
-                </div>
-          )}
-
-          {/* Два времени, а не одно поле на четыре значения: слева когда
-              садимся за стол, справа какое число в мире. Это разные вопросы,
-              и слепленные в ряд они читались как один невнятный список. */}
-          <div className="card sp-time">
-            <div className="sp-time__side">
-              <div className="sp-time__head">
-                <NavIcon name="calendar" /> За столом
-              </div>
-              <div className="sp-time__body">
-                {/* Дата правится и в кампаниях, где владелец играет, а не
-                    ведёт (решение владельца, 2026-08-20): статус, оплата и
-                    пульт там скрыты как чужая епархия, а дата — то, что
-                    переносят всей группой. */}
-                <label className="sp-field">
-                  <span className="sp-label">Дата</span>
-                  {!calendarDay(session.date) && <span role="alert">Уточните дату {session.date}</span>}
-                  <input
-                    type="date"
-                    value={dateField.draft}
-                    onFocus={dateField.hold}
-                    onChange={(e) => dateField.setDraft(e.target.value)}
-                    onBlur={saveDate}
-                  />
-                </label>
-                <label className="sp-field">
-                  <span className="sp-label">Начало</span>
-                  <input
-                    type="time"
-                    value={startTimeField.draft}
-                    onFocus={startTimeField.hold}
-                    onChange={(e) => startTimeField.setDraft(e.target.value)}
-                    onBlur={saveStartTime}
-                  />
-                </label>
-              </div>
-            </div>
-
-            <div className="sp-time__split" />
-
+  const worldDates = <>
             <div className="sp-time__side">
               <div className="sp-time__head">
                 <NavIcon name="globe" /> В мире
@@ -908,14 +719,8 @@ export function SessionDetailPage() {
                 )}
               </div>
             </div>
-          </div>
-
-          </aside>
-          <div className="dossier__main">
-          {!isPlayer && <SessionPassportCard session={session} settingId={campaign.setting_id} />}
-          {/* Нераскрытые тайны переехали сюда из «Хроники»: это долг,
-              перенесённый с прошлых вечеров, и смотреть на него надо, когда
-              вечер только назначают, а не когда он кончился. */}
+</>;
+  const secretsPanel = <>
           {!isPlayer && unrevealedSecrets.length > 0 && (
             <div className="card sp-secrets">
               <div className="sp-secrets__head">
@@ -989,6 +794,262 @@ export function SessionDetailPage() {
               </div>
             </Modal>
           )}
+</>;
+  const media = <>
+              <div className="sp-prep__pair">
+                <section className="d-block">
+                  <CutsceneBindings context={{ kind: "session", sessionId, campaignId }} brief />
+                </section>
+                <section className="d-block sp-prep__battle">
+                  <h2 className="d-plate">Боевая тема</h2>
+                  <select
+                    aria-label="Боевая тема"
+                    value={session.battle_playlist_id ?? ""}
+                    onChange={(e) => setBattlePlaylist(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    <option value="">— из набора —</option>
+                    {battles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </section>
+              </div>
+</>;
+  const cheatTools = <>
+          {cheatsOpen && (
+            <Modal wide onClose={() => setCheatsOpen(false)} ariaLabel="Шпаргалки">
+              <CheatSheetsSection
+                sessionId={sessionId}
+                campaignId={session.campaign_id}
+                ideaNotes={session.idea_notes}
+                cheatsheetData={session.cheatsheet_data}
+                unrevealedSecrets={unrevealedSecrets}
+              />
+            </Modal>
+          )}
+</>;
+  const rateField = <>
+                  {!hideFinance && isPaidEffective && (
+                    <label className="sp-deal__cell">
+                      <span className="sp-deal__label">Ставка</span>
+                      <span className="sp-deal__body">
+                        <input
+                          disabled={session.price?.fixed || session.price?.booked} value={stakeField.draft}
+                          placeholder={String(session.price ? session.price.amount/100 : campaign.session_rate)}
+                          onFocus={stakeField.hold}
+                          onChange={(e) => stakeField.setDraft(e.target.value)}
+                          onBlur={saveStake}
+                        />
+                        <span className="sp-deal__unit">{session.price?.unit ?? campaign.currency}</span>
+                      </span>
+                    </label>
+                  )}
+</>;
+
+  if(!isPlayer && !session.archived_at) return <MeetingProfile key={session.id}
+    session={session} campaign={campaign} list={campaignSessions} characters={tableCharacters}
+    report={report} dates={worldDates} worldLabel={worldLabel} secrets={secretsPanel}
+    media={media} cheats={<><button onClick={()=>setCheatsOpen(true)}>Шпаргалки</button>{cheatTools}</>}
+    resources={<ResourcesSection scope="session" entityId={sessionId} resources={linkResources} settingId={campaign.setting_id}/>}
+    rateField={rateField} payment={setPaymentOverride} archive={archiveSession}
+    outcome={()=>setOutcomeOpen(true)} outcomeModal={outcomeOpen && <SessionOutcomeModal sessionId={sessionId} onClose={()=>setOutcomeOpen(false)}/>}
+  />
+  return (
+    <EntityPage
+      crumbs={[
+        { label: "Кампании", to: "/campaigns" },
+        { label: campaign.name, to: `/campaigns/${campaign.id}` },
+        { label: sessionLabel(session) },
+      ]}
+      entityType="session"
+      title={sessionLabel(session)}
+      badges={
+        <>
+          <span className="sp-campaign">{campaign.name}</span>
+          <span className="sp-neighbours">
+            {/* Переход к соседней сессии кампании. */}
+            <button
+              type="button"
+              className="comp-mini"
+              aria-label="Предыдущая сессия"
+              disabled={!prevSession}
+              title={prevSession ? `${sessionLabel(prevSession)} — ${prevSession.date}` : "Это первая сессия кампании"}
+              onClick={() => prevSession && navigate(`/sessions/${prevSession.id}`)}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              className="comp-mini"
+              aria-label="Следующая сессия"
+              disabled={!nextSession}
+              title={nextSession ? `${sessionLabel(nextSession)} — ${nextSession.date}` : "Это последняя сессия кампании"}
+              onClick={() => nextSession && navigate(`/sessions/${nextSession.id}`)}
+            >
+              →
+            </button>
+          </span>
+          {/* Статус — штампом вместо плашки (макет Roll-Prep, Q1); ставка
+              переехала в полосу. */}
+          <span className="d-stamp sp-stamp" data-status={session.status}>{STATUS_LABELS[session.status] ?? session.status}</span>
+        </>
+      }
+      meta={
+        // Шапка одной строкой на всех вкладках, только чтение: «когда», «в
+        // мире» и номер — это то, что переспрашивают на любой вкладке, а
+        // править их есть где (Обзор).
+        <div className="sp-strip">
+          <div className="sp-strip__cell">
+            <span className="sp-label">Когда</span>
+            <span className="sp-value">{whenLabel}</span>
+          </div>
+          {campaign.setting_id && (
+            <div className="sp-strip__cell">
+              <span className="sp-label">В мире</span>
+              {worldLabel === "не указана" && !editingInworldDate ? (
+                <button className="sp-value sp-value--cta" onClick={() => { selectTab("Обзор"); startInworldEdit(); }}>указать →</button>
+              ) : (
+                <span className="sp-value">{worldLabel}</span>
+              )}
+            </div>
+          )}
+          {/* Номер — в названии; вместо него ставка и сколько за столом (Q3). */}
+          {!isPlayer && !hideFinance && isPaidEffective && (
+            <div className="sp-strip__cell">
+              <span className="sp-label">Ставка</span>
+              <span className="sp-value">
+                {session.price ? `${session.price.amount/100} ${session.price.unit || "без валюты"}` : `${session.stake_override ?? campaign.session_rate} ${campaign.currency}`}
+              </span>
+            </div>
+          )}
+          {tableCount > 0 && (
+            <div className="sp-strip__cell">
+              <span className="sp-label">За столом</span>
+              <span className="sp-value">
+                {tableCount} {plural(tableCount, "игрок", "игрока", "игроков")}
+              </span>
+            </div>
+          )}
+        </div>
+      }
+      // Главная кнопка — по состоянию (Q2): запланированную начинают, к идущей
+      // приходят за пультом, у проведённой главной нет.
+      primaryAction={
+        !isPlayer && !session.archived_at ? (
+          <>
+            <SessionBoardLink session={session} />
+            <SessionLiveControls
+              session={session}
+              pult={
+                <button
+                  className={session.live_mode === "live" ? "d-btn d-btn--primary" : "d-btn d-btn--sm"}
+                  onClick={() => navigate(`/sessions/${sessionId}/live`)}
+                >
+                  <NavIcon name="die" /> Пульт сессии
+                </button>
+              }
+            />
+          </>
+        ) : undefined
+      }
+      actions={[
+        { label: "Переименовать сессию", onClick: startTitleEdit },
+        { label: "Архивировать", danger: true, onClick: archiveSession },
+      ]}
+      // Бумага (спека campaign-paper, доски 46–47).
+      paper
+      titleAbove
+      tabs={SESSION_TABS}
+      tab={tab}
+      onTab={(t) => selectTab(t as SessionTab)}
+    >
+      {editingTitle && <div className="card">{titleEditor}</div>}
+
+
+      {tab === "Обзор" && (
+        // Досье (спека campaign-paper, Q43; доска 46): слева — когда, в мире,
+        // статус и ставка; справа — паспорт вечера и тайны к раскрытию.
+        <div className="dossier session-overview">
+          <aside className="dossier__aside">
+          {/* Решения о вечере — подписаны капсом над значением (макет
+              владельца, 2026-08-21). */}
+          {!isPlayer && (
+            <div className="sp-deal">
+                  <label className="sp-deal__cell">
+                    <span className="sp-deal__label">Статус</span>
+                    <span className="sp-deal__body">
+                      <select
+                        value={session.status}
+                        title={STATUS_LABELS[session.status] ?? session.status}
+                        onChange={(e) => setStatus(e.target.value as SessionStatus)}
+                      >
+                        {/* Подписи берутся из того же словаря, что и значок в
+                        шапке: раньше список говорил «Отмена», а значок —
+                        «Отменена». */}
+                        {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                          <option key={value} value={value}>
+                            {label}
+                          </option>
+                        ))}
+                      </select>
+                      <i className="sp-deal__caret" />
+                    </span>
+                  </label>
+{rateField}
+                </div>
+          )}
+
+          {/* Два времени, а не одно поле на четыре значения: слева когда
+              садимся за стол, справа какое число в мире. Это разные вопросы,
+              и слепленные в ряд они читались как один невнятный список. */}
+          <div className="card sp-time">
+            <div className="sp-time__side">
+              <div className="sp-time__head">
+                <NavIcon name="calendar" /> За столом
+              </div>
+              <div className="sp-time__body">
+                {/* Дата правится и в кампаниях, где владелец играет, а не
+                    ведёт (решение владельца, 2026-08-20): статус, оплата и
+                    пульт там скрыты как чужая епархия, а дата — то, что
+                    переносят всей группой. */}
+                <label className="sp-field">
+                  <span className="sp-label">Дата</span>
+                  {!calendarDay(session.date) && <span role="alert">Уточните дату {session.date}</span>}
+                  <input
+                    type="date"
+                    value={dateField.draft}
+                    onFocus={dateField.hold}
+                    onChange={(e) => dateField.setDraft(e.target.value)}
+                    onBlur={saveDate}
+                  />
+                </label>
+                <label className="sp-field">
+                  <span className="sp-label">Начало</span>
+                  <input
+                    type="time"
+                    value={startTimeField.draft}
+                    onFocus={startTimeField.hold}
+                    onChange={(e) => startTimeField.setDraft(e.target.value)}
+                    onBlur={saveStartTime}
+                  />
+                </label>
+              </div>
+            </div>
+
+            <div className="sp-time__split" />
+
+{worldDates}
+          </div>
+
+          </aside>
+          <div className="dossier__main">
+          {!isPlayer && <SessionPassportCard session={session} settingId={campaign.setting_id} />}
+          {/* Нераскрытые тайны переехали сюда из «Хроники»: это долг,
+              перенесённый с прошлых вечеров, и смотреть на него надо, когда
+              вечер только назначают, а не когда он кончился. */}
+{secretsPanel}
           </div>
         </div>
       )}
@@ -1026,28 +1087,7 @@ export function SessionDetailPage() {
             ) : (
               <SessionSceneTree sessionId={sessionId} ideaNotes={session.idea_notes} />
             )}
-            {!isPlayer && (
-              <div className="sp-prep__pair">
-                <section className="d-block">
-                  <CutsceneBindings context={{ kind: "session", sessionId, campaignId }} brief />
-                </section>
-                <section className="d-block sp-prep__battle">
-                  <h2 className="d-plate">Боевая тема</h2>
-                  <select
-                    aria-label="Боевая тема"
-                    value={session.battle_playlist_id ?? ""}
-                    onChange={(e) => setBattlePlaylist(e.target.value ? Number(e.target.value) : null)}
-                  >
-                    <option value="">— из набора —</option>
-                    {battles.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
-                    ))}
-                  </select>
-                </section>
-              </div>
-            )}
+            {!isPlayer && media}
           </div>
 
           {!isPlayer && (
@@ -1104,17 +1144,7 @@ export function SessionDetailPage() {
               </section>
             </aside>
           )}
-          {cheatsOpen && (
-            <Modal wide onClose={() => setCheatsOpen(false)} ariaLabel="Шпаргалки">
-              <CheatSheetsSection
-                sessionId={sessionId}
-                campaignId={session.campaign_id}
-                ideaNotes={session.idea_notes}
-                cheatsheetData={session.cheatsheet_data}
-                unrevealedSecrets={unrevealedSecrets}
-              />
-            </Modal>
-          )}
+{cheatTools}
         </div>
       )}
 

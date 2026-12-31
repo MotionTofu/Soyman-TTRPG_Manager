@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db } from "../db/db";
-import { SESSION_NUMBER_SQL } from "../services/sessionNumber";
+import { snapshotPlan } from "./sessionProfile";
+import { freezeNumber, SESSION_NUMBER_SQL } from "../services/sessionNumber";
 import { idOfUid, scanMentions } from "../services/mentions";
 import { graphCache } from "./links";
 import { pultRouter, startClock, endClock, pultState } from "./pult";
@@ -114,6 +115,7 @@ function endSession(sessionId: number): void {
   closeBattleSilently(sessionId);
   endClock(sessionId);
   db.prepare("UPDATE sessions SET live_mode = NULL, rehearsal_snapshot = NULL, status = 'held' WHERE id = ?").run(sessionId);
+  freezeNumber(db,sessionId);
 }
 
 // Новый прогон изолирован на клиенте. Старый снимок можно завершить.
@@ -138,6 +140,7 @@ sessionNotesRouter.post("/:id/live", (req, res) => {
     .all(sessionId) as { id: number }[];
   if (other.length) return res.status(409).json({ error: "another session is live", live: liveSession() });
   db.transaction(() => {
+    snapshotPlan(sessionId);
     startClock(sessionId);
     db.prepare("UPDATE sessions SET live_mode = ?, rehearsal_snapshot = ?, live_started_at = datetime('now') WHERE id = ?").run(
       mode,

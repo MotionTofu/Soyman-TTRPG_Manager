@@ -153,6 +153,7 @@ export interface EntityPageProps {
   titleAbove?: boolean;
   /** На бумаге не ставить имя первой строкой листа: вкладка рисует свою
    *  голову (профиль кампании глазами игрока, макет Camp-Player-Overview). */
+  masthead?: ReactNode;
   hideIdent?: boolean;
   children: ReactNode;
 }
@@ -187,6 +188,7 @@ export function EntityPage({
   paper,
   sheet,
   titleAbove,
+  masthead,
   hideIdent,
   profile,
   children,
@@ -378,6 +380,7 @@ export function EntityPage({
         />
       )}
 
+      {masthead}
       {!sheet && tabStrip}
 
       {tabsMenuAt && restTabs.length > 0 && (

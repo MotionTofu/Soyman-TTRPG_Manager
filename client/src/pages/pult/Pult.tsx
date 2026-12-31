@@ -1,3 +1,5 @@
+import { layout, rows as meetingRows, type Envelope } from "../session/profile";
+import { useResource } from "../../data/hooks";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { CombatMode } from "../../combat/CombatMode";
@@ -14,6 +16,11 @@ import { Panels, Board, Note, Widget } from "./Panels";
 import { useGame, elapsed, type Game, type Inputs } from "./game";
 import "./pult.css";
 
+function Headcount({g}:{g:Game}) {
+  const guests=useResource<Envelope>(g.base+"/profile").data?.document.guests??[];
+  const party=[...g.session.attendance,...guests];
+  return <>{party.filter(x=>x.attended).length} из {party.length}</>
+}
 function Timer({ g }: { g: Game }) {
   const [now, tick] = useState(Date.now);
   useEffect(() => {
@@ -42,7 +49,7 @@ function Prep({ g, idea }: { g: Game; idea: ReactNode }) {
             title="Партия"
             action={
               <span>
-                {g.session.attendance.filter((x) => x.attended).length} из {g.session.attendance.length}
+                <Headcount g={g}/>
               </span>
             }
           >
@@ -54,7 +61,7 @@ function Prep({ g, idea }: { g: Game; idea: ReactNode }) {
         </div>
       </div>
       <div className="pv">
-        <Box title="План встречи" action={g.stage.planned.length}>
+        <Box title="План встречи" action={meetingRows(g).filter(x=>!x.reserve).length}>
           <Plan g={g} />
         </Box>
         <Box title="Перед игрой">
@@ -363,17 +370,18 @@ function BreakTimer({ g }: { g: Game }) {
   );
 }
 function Start({ g, close }: { g: Game; close: () => void }) {
-  const [id, pick] = useState(g.preview?.id || 0);
+  const choices=meetingRows(g).filter(x=>x.scene || x.kind==="Свободный эпизод");
+  const [id,pick]=useState(g.preview?.id ? "s"+g.preview.id : layout(g.doc.marks.planLayout).first??"");
   return (
     <>
       <p>
-        В плане · {g.stage.planned.length} / За столом · {g.session.attendance.filter((x) => x.attended).length}
+        В плане · {meetingRows(g).filter(x=>!x.reserve).length} / За столом · <Headcount g={g}/>
       </p>
       <label>
         Начать с эпизода
-        <select value={id} onChange={(e) => pick(+e.target.value)}>
-          <option value={0}>Без сцены</option>
-          {g.stage.planned.map((row) => (
+        <select value={id} onChange={(e) => pick(e.target.value)}>
+          <option value="">Без сцены</option>
+          {choices.map((row) => (
             <option key={row.id} value={row.id}>
               {row.name}
             </option>
@@ -385,7 +393,8 @@ function Start({ g, close }: { g: Game; close: () => void }) {
         startOnly
         session={g.session}
         onStarted={() => {
-          g.first(id);
+          const selected=choices.find(x=>x.id===id);
+          g.first(selected?.scene??selected?.id??0);
           close();
         }}
       />
@@ -457,10 +466,12 @@ export function Pult({ input, idea, onFinished }: { input: Inputs; idea: ReactNo
   const close = () => g.open("");
   useEffect(() => {
     if (!ready) return;
-    if (param.has("trial") || param.has("finish")) {
+    if (param.has("trial") || param.has("finish") || param.has("start")) {
+      if(param.has("start")&&prep)open("Перед началом");
       if (param.has("trial") && prep) open("Пробный прогон");
       if (param.has("finish") && live && !test) open("Завершение");
       const p = new URLSearchParams(param);
+      p.delete("start");
       p.delete("trial");
       p.delete("finish");
       params(p, { replace: true });
@@ -646,7 +657,7 @@ export function Pult({ input, idea, onFinished }: { input: Inputs; idea: ReactNo
             <Start g={g} close={close} />
           ) : tool === "Завершение" ? (
             <>
-              <p>Сцен в журнале · {g.stage.journal.length}. Лента и неразобранные записи останутся в итогах.</p>
+              <p>Сцен и эпизодов в журнале · {g.stage.journal.length + g.doc.cards.filter(c=>c.kind==="Эпизод").length}. Лента и неразобранные записи останутся в итогах.</p>
               {g.doc.conflict.map((x, i) => (
                 <label key={i}>
                   <input

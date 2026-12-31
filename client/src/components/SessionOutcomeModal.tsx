@@ -20,6 +20,7 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
   // Перечитывание посреди заполнения набранное не затирает.
   const [session, setSession] = useState<SessionDetail | null>(null);
   const [saving, setSaving] = useState(false);
+  const [external,skip]=useState(false);
   const [bill,setBill]=useState<number[]>([]);
   const [dialog, confirm] = useConfirm();
   const afterWrite = useAfterWrite();
@@ -56,9 +57,9 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
     setSaving(true);
     const affects = [...sessionMoneyAffects(sessionId, session.campaign_id), ...(status === "cancelled" ? [{ path: "/archive" }] : [])];
     try {
-      if (status==="cancelled") await write.del(`/sessions/${sessionId}`);
-      else await write.put(`/sessions/${sessionId}`, {status,bill,
-        ...(session.price ? {participants:session.attendance.filter(a=>a.attended).map(a=>a.player_id), revision:session.price.revision} : {})});
+      if (status==="cancelled") await write.put(`/sessions/${sessionId}`,{status});
+      else await write.put(`/sessions/${sessionId}`, {status,bill,external,
+        ...(session.price ? {participants:session.attendance.filter(a=>a.attended&&a.eligible!==0).map(a=>a.player_id), revision:session.price.revision} : {})});
       afterWrite(affects);
       onClose();
       onSaved?.();
@@ -73,7 +74,7 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
   async function handleNotHeld() {
     const ok = await confirm({
       title: "Игра не состоялась?",
-      message: "Сессия уйдёт в архив — вернуть её можно со страницы «Архив».",
+      message: "Встреча останется в отменённых. Восстановить её можно в профиле.",
       confirmLabel: "Не состоялась",
       cancelLabel: "Назад",
       danger: true,
@@ -92,7 +93,8 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
 
         {loading && <div className="muted" style={{ fontSize: "var(--fs-meta)" }}>Загрузка…</div>}
 
-        {!loading && session && (
+        {session?.live_mode && <Link to={"/sessions/"+session.id+"/live"} onClick={onClose}>Завершить игру в Пульте →</Link>}
+        {!loading && session && !session.live_mode && (
           <>
             {!hideFinance && session.price && session.price.model!=="free" && (
               <p>{session.price.model==="month" ? "За месяц начисляйте отдельно." :
@@ -100,6 +102,7 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
                 {" "}<Link to={`/campaigns/${session.campaign_id}?tab=Оплата`} onClick={onClose}>Начисления и платежи →</Link>
               </p>
             )}
+            {!held&&session.price&&!session.price.booked&&<label><input type="checkbox" checked={external} onChange={e=>skip(e.target.checked)}/> Уже рассчитались вне приложения</label>}
             {session.attendance.length === 0 && (
               <div className="muted" style={{ fontSize: "var(--fs-meta)" }}>
                 В составе кампании нет игроков.
@@ -137,14 +140,14 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
                         </td>
                         <td data-label="Пришёл">
                           <input
-                            type="checkbox" disabled={held}
+                            type="checkbox" disabled={held||a.eligible===0}
                             aria-label={`Пришёл · ${a.name}`}
                             checked={!!a.attended}
                             onChange={(e) => updateField(a.player_id, "attended", e.target.checked ? 1 : 0)}
                           />
                         </td>
                         {(manual || late) && !held && <td><input type="checkbox" aria-label={`Начислить · ${a.name}`}
-                          checked={bill.includes(a.player_id)} onChange={e=>setBill(e.target.checked ? [...bill,a.player_id] : bill.filter(p=>p!==a.player_id))} /></td>}
+                          disabled={external||a.eligible===0} checked={bill.includes(a.player_id)} onChange={e=>setBill(e.target.checked ? [...bill,a.player_id] : bill.filter(p=>p!==a.player_id))} /></td>}
                       </tr>
                     );
                   })}
@@ -159,16 +162,16 @@ export function SessionOutcomeModal({ sessionId, onClose, onSaved }: Props) {
           <div className="row" style={{ justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
             <button onClick={onClose} disabled={saving}>Отмена</button>
             {!held && (
-              <button className="danger" disabled={loading || !session || saving} onClick={handleNotHeld}>
+              <button className="danger" disabled={loading || !session || saving || !!session.live_mode} onClick={handleNotHeld}>
                 Не состоялась
               </button>
             )}
             <button
               className="primary"
-              disabled={loading || !session || saving}
+              disabled={loading || !session || saving || !!session.live_mode}
               onClick={() => held ? onClose() : persist("held")}
             >
-              {held ? "Закрыть" : "Состоялась"}
+              {held ? "Закрыть" : !external&&session?.price?.amount ? "Подтвердить проведение и расчёт" : "Состоялась"}
             </button>
           </div>
         )}

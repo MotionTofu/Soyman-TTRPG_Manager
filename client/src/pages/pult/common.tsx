@@ -1,3 +1,4 @@
+import {rows as meetingRows,type Row, useCarry, previous,type Envelope} from "../session/profile";
 import { useState, type ReactNode, type ComponentProps } from "react";
 import { Link } from "react-router-dom";
 import { Modal } from "../../components/Modal";
@@ -78,10 +79,21 @@ export function Plan({ g, edit = false }: { g: Game; edit?: boolean }) {
   );
   const list = g.stage.planned;
   const rows = list.filter((x) => !g.doc.reserve.includes(x.id));
-  const reserve = list.filter((x) => g.doc.reserve.includes(x.id));
+  const mixed = meetingRows(g);
+  const reserve = mixed.filter(x=>x.reserve);
+  function entry(x: Row, i:number) {
+    const scene=list.find(s=>s.id===x.scene);
+    if(scene)return row(scene,i);
+    const card=g.doc.cards.find(c=>c.id===x.id);
+    return <div className="pline" key={x.id}><div>
+      <small>{x.kind} {x.mode}</small><b>{x.name}</b>
+      {x.note&&<p>{x.note}</p>}
+      {x.children.map(id=><small key={id}>↳ {mixed.find(r=>r.id===id)?.name}</small>)}
+    </div>{g.live&&card&&x.kind==='Свободный эпизод'&&<B onClick={()=>g.improv(card,true)}>Перейти</B>}</div>
+  }
   function row(x: (typeof list)[number], i: number) {
     const active = g.shown?.id === x.id,
-      inReserve = reserve.includes(x);
+      inReserve = g.doc.reserve.includes(x.id), index=rows.indexOf(x);
     return (
       <div key={x.id} className="pline">
         <button
@@ -114,11 +126,11 @@ export function Plan({ g, edit = false }: { g: Game; edit?: boolean }) {
               [-1, 1].map((delta) => (
                 <B
                   key={delta}
-                  disabled={!rows[i + delta]}
+                  disabled={!rows[index + delta]}
                   onClick={() =>
                     g.update((d) => {
                       const ids = rows.map((r) => r.id);
-                      ids.splice(i + delta, 0, ...ids.splice(i, 1));
+                      ids.splice(index + delta, 0, ...ids.splice(index, 1));
                       d.marks.order = ids.join(",");
                     })
                   }
@@ -136,22 +148,14 @@ export function Plan({ g, edit = false }: { g: Game; edit?: boolean }) {
   }
   return (
     <>
-      {rows.map(row)}
-      {!list.length && <p className="muted">Можно начать без сценария или добавить сцену из приключения.</p>}
+      {mixed.filter(x=>!x.reserve).map(entry)}
+      {!mixed.length && <p className="muted">Можно начать без сценария или добавить сцену из приключения.</p>}
       {reserve.length > 0 && (
         <details open={edit}>
           <summary>В запасе · {reserve.length}</summary>
-          {reserve.map(row)}
+          {reserve.map(entry)}
         </details>
       )}
-      {g.doc.cards
-        .filter((x) => x.kind === "Сцена")
-        .map((x) => (
-          <div className="pline" key={x.id}>
-            <b>{x.name}</b>
-            {g.live && <B onClick={() => g.improv(x, true)}>Перейти</B>}
-          </div>
-        ))}
       {edit ? (
         <>
           <input placeholder="Найти сцену приключения…" value={query} onChange={(e) => search(e.target.value)} />
@@ -185,18 +189,15 @@ export function Plan({ g, edit = false }: { g: Game; edit?: boolean }) {
 }
 export function Previous({ g }: { g: Game }) {
   const sessions = useResource<SessionSummary[]>(sessionPaths.campaignSessions(g.campaign.id));
-  const prior = sessions.data
-    ?.filter((x) => x.status === "held" && x.id !== g.sessionId && x.date <= g.session.date)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+  const source=useResource<Envelope>(g.base+"/profile").data?.document.source;
+  const prior=previous(g.session,sessions.data??[],source);
+  const stop=useResource<Envelope>(prior?"/sessions/"+prior.id+"/profile":null).data?.document.stop;
   const data = useResource<SessionDetail & { main_events?: string }>(prior ? "/sessions/" + prior.id : null).data;
   const state = useResource<{
     document: { next?: string; recap?: string; carry?: number[]; conflict?: Game["doc"]["conflict"] };
     original: { id: number; name: string }[] | null;
   }>(prior ? "/sessions/" + prior.id + "/pult" : null).data;
-  const unplayed =
-    state?.original?.filter(
-      (row) => state.document.carry?.includes(row.id) && !g.stage.planned.some((r) => r.id === row.id),
-    ) || [];
+  const unplayed = useCarry(prior?.id, state).filter(row=>!g.stage.planned.some(r=>r.id===row.id));
   return (
     <div className="pbody">
       <div className="pline">
@@ -204,7 +205,7 @@ export function Previous({ g }: { g: Game }) {
         {prior && <Link to={"/sessions/" + prior.id}>Встреча {prior.date} ↗</Link>}
       </div>
       <p>
-        {state?.document.next ||
+        {state?.document.next || stop ||
           state?.document.recap ||
           data?.main_events ||
           prior?.notes_text?.slice(-470) ||

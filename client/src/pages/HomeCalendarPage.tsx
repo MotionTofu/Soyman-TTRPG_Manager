@@ -1,3 +1,4 @@
+import { NewMeeting } from "./session/NewMeeting";
 import { useMeetingCommand } from "../data/useMeetingCommand";
 import { calendarDay } from "@shared/firstMeeting";
 import { useEffect, useState } from "react";
@@ -239,7 +240,7 @@ export function HomeCalendarPage() {
               {
                 label: "Состоялась",
                 onClick: async () => {
-                  await setStatus(event, "held");
+                  if(event.campaignRole==="gm")setFinanceSessionId(event.id);else await setStatus(event,"held");
                 },
               },
               // «Отменена» здесь была, чтобы помнить срывы, но такая сессия
@@ -252,7 +253,7 @@ export function HomeCalendarPage() {
         onClick: () => setFinanceSessionId(event.id),
       }] : []),
       {
-        label: "Не состоялась — в архив",
+        label: "Архивировать",
         danger: true,
         onClick: async () => {
           await run(labelled("Сессия не удалена", () => write.del(`/sessions/${event.id}`)), {
@@ -486,7 +487,19 @@ export function HomeCalendarPage() {
         <ContextMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(null)} />
       )}
 
-      {createModal && (
+      {createModal && selectedCampaign?.role === "gm" ? (
+        <NewMeeting
+          campaigns={campaigns}
+          campaign={selectedCampaign}
+          sessions={sessions}
+          initialDate={createModal.date}
+          initialTime={createModal.startTime}
+          onPlayerCampaign={(campaignId, date, startTime) =>
+            setCreateModal({ campaignId: String(campaignId), date, startTime, copyFromSessionId: "" })
+          }
+          close={() => setCreateModal(null)}
+        />
+      ) : createModal && (
         <Modal
           onClose={() => setCreateModal(null)}
           closeOnBackdropClick={false}

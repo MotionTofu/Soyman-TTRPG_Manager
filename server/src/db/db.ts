@@ -7761,6 +7761,34 @@ CREATE TABLE IF NOT EXISTS pult_settings (
   document TEXT NOT NULL,
   PRIMARY KEY(owner,campaign_id,device)
 );`);
+  // Фиксируем уже видимые номера один раз. В старых играх одного дня номер мог совпадать.
+  database.exec(`CREATE TABLE IF NOT EXISTS session_profiles (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  document TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS session_numbers (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_publications (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  recap TEXT NOT NULL DEFAULT '',
+  materials TEXT NOT NULL DEFAULT '[]'
+);
+INSERT OR IGNORE INTO session_numbers(session_id,number)
+SELECT s.id,(SELECT COUNT(*) FROM sessions t WHERE t.campaign_id=s.campaign_id
+ AND t.archived_at IS NULL AND t.status NOT IN ('cancelled','waiting') AND t.date<=s.date)
+ FROM sessions s WHERE s.status='held' AND s.archived_at IS NULL
+ AND NOT EXISTS (SELECT 1 FROM session_numbers n WHERE n.session_id=s.id);`);
+  database.exec(`CREATE TABLE IF NOT EXISTS session_personal_notes (
+  session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(session_id,user_id)
+);`);
 }
 
 /**

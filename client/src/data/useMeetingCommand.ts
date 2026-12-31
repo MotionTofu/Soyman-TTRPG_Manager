@@ -7,6 +7,7 @@ interface Meeting {
   date: string;
   start_time: string | null;
   status?: string;
+  profile?: {title:string; format:string; place:string; duration:number; message:string; series:string};
   payment_override?: string | null;
   stake_override?: number;
 }

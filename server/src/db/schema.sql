@@ -2578,3 +2578,26 @@ BEGIN
   DELETE FROM generic_links WHERE (from_type = 'session' AND from_id = OLD.id) OR (to_type = 'session' AND to_id = OLD.id);
   DELETE FROM entity_relations WHERE (from_type = 'session' AND from_id = OLD.id) OR (to_type = 'session' AND to_id = OLD.id);
 END;
+
+CREATE TABLE IF NOT EXISTS session_profiles (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  document TEXT NOT NULL DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS session_numbers (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  number INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS session_publications (
+  session_id INTEGER PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL DEFAULT 0,
+  recap TEXT NOT NULL DEFAULT '',
+  materials TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS session_personal_notes (
+  session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY(session_id,user_id)
+);

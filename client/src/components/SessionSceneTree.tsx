@@ -107,8 +107,8 @@ export function SessionSceneTree({
           {carriedHere > 0 && (
             <span className="d-note">
               {carriedHere === 1
-                ? "одна переехала с прошлой сессии — её не сыграли"
-                : `${carriedHere} переехали с прошлой сессии — их не сыграли`}
+                ? "одна уже была в другом плане и осталась несыгранной"
+                : `в других планах остались несыгранными · ${carriedHere}`}
             </span>
           )}
           <button

@@ -134,6 +134,7 @@ export function unpaidSessionsForPlayer(playerId: number): UnpaidSession[] {
        JOIN campaigns c ON c.id = s.campaign_id
        JOIN session_attendance sa ON sa.session_id = s.id AND sa.player_id = ?
        WHERE s.status = 'held' AND s.archived_at IS NULL AND sa.attended = 1
+         AND NOT EXISTS(SELECT 1 FROM session_profiles sp WHERE sp.session_id=s.id AND json_extract(sp.document,'$.external')=1)
          AND NOT EXISTS(SELECT 1 FROM money_entries e WHERE e.campaign=c.id)
        ORDER BY s.date DESC`
     )

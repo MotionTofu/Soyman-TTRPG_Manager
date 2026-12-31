@@ -1,3 +1,4 @@
+import {readSessionProfile,saveSessionProfile} from "./sessionProfile";
 import { effectiveOpinions } from "../services/relationLayers";
 import { linkKind, linkId } from "@soyman/shared";
 import { Router } from "express";
@@ -215,7 +216,7 @@ playerRouter.get("/dashboard", (req: AuthedRequest, res) => {
           `SELECT s.id, s.campaign_id, c.name as campaign_name, s.date, s.title, s.start_time, s.status
            FROM sessions s JOIN campaigns c ON c.id = s.campaign_id
            WHERE s.campaign_id IN (${campaignIds.map(() => "?").join(",")})
-             AND s.archived_at IS NULL
+             AND s.archived_at IS NULL AND s.status<>'waiting'
            ORDER BY s.date ASC, s.start_time ASC`
         )
         .all(...campaignIds)
@@ -1041,6 +1042,37 @@ playerRouter.put("/statblocks/:id", (req: AuthedRequest, res) => {
   res.json(db.prepare("SELECT * FROM statblocks WHERE id = ?").get(req.params.id));
 });
 
+// Ответ об участии доступен Мастеру. Личную заметку читает только её автор.
+playerRouter.route("/campaigns/:id/meetings/:session")
+  .all((req:AuthedRequest,res,next)=>{
+    const campaign=Number(req.params.id), sid=Number(req.params.session), player=req.user!.playerId!;
+    const row=db.prepare("SELECT status,live_mode FROM sessions WHERE id=? AND campaign_id=? AND archived_at IS NULL AND status<>'waiting'").get(sid,campaign) as {status:string;live_mode:string|null}|undefined
+    if(!row||!myCampaignIds(player).includes(campaign))return res.status(404).json({error:"Встреча недоступна"})
+    const account=req.user!.id
+    const note=db.prepare("SELECT revision,note FROM session_personal_notes WHERE session_id=? AND user_id=?").get(sid,account) as {revision:number;note:string}|undefined
+    const {document}=readSessionProfile(sid)
+    const reply=document.people?.[player]?.reply??'Ожидается'
+    const editable=canWriteInCampaign(player,campaign)&&row.status==='planned'&&!row.live_mode&&!db.prepare("SELECT 1 FROM pult_state WHERE session_id=? AND suspended=1").get(sid)
+    res.locals.entry={reply,editable,note:note?.note??'',revision:note?.revision??0}
+    next()
+  })
+  .get((_,res)=>res.json(res.locals.entry))
+  .put((req:AuthedRequest,res)=>{
+    const {revision,note,reply,expected}=req.body??{},current=res.locals.entry
+    const sid=Number(req.params.session),player=req.user!.playerId!
+    if(revision!==current.revision||expected!==current.reply)return res.status(409).json({error:"Данные изменились. Обновите страницу"})
+    if(typeof note!=='string'||note.length>20000||(reply!==expected&&(!current.editable||!['Подтвердил','Под вопросом','Не придёт'].includes(reply))))return res.status(400).json({error:"Проверьте ответ и заметку"})
+    db.transaction(()=>{
+      if(reply!==expected){
+        const {document}=readSessionProfile(sid)
+        const member=document.people?.[player]??{hero:'',comment:''}
+        saveSessionProfile(sid,{...document,people:{...document.people,[player]:{...member,reply}}})
+      }
+      db.prepare("INSERT INTO session_personal_notes(session_id,user_id,note,revision) VALUES(?,?,?,1) ON CONFLICT(session_id,user_id) DO UPDATE SET note=excluded.note,revision=revision+1").run(sid,req.user!.id,note)
+    }).immediate()
+    res.json({revision:revision+1})
+  })
+
 // Everything the GM has explicitly marked visible for one of the player's
 // own campaigns — session recaps, setting lore articles, world chronicle,
 // revealed secrets. Filtered server-side (not just hidden in the UI) so a
@@ -1055,15 +1087,14 @@ playerRouter.get("/campaigns/:id/visible", (req: AuthedRequest, res) => {
     | undefined;
   if (!campaign) return res.status(404).json({ error: "not found" });
 
-  // Just date/time/status. Итогов сессий игроки больше не видят: «Основные
-  // события» стали лентой Мастера без галочки видимости (гриллинг 2026-09-28).
-  const schedule = db
-    .prepare(
-      `SELECT id, date, start_time, title, status FROM sessions
-       WHERE campaign_id = ? AND archived_at IS NULL
-       ORDER BY date DESC`
-    )
-    .all(campaignId);
+  // Публикация отделена от заметок, прежнего main_events и закрытого документа ведущего.
+  const schedule = db.prepare(`SELECT s.id,s.date,s.start_time,s.title,s.status,p.recap,p.materials
+      FROM sessions s LEFT JOIN session_publications p ON p.session_id=s.id
+      WHERE s.campaign_id=? AND s.archived_at IS NULL AND s.status<>'waiting' ORDER BY s.date DESC`)
+    .all(campaignId).map((value)=>{
+      const {recap,materials,...row}=value as {recap:string|null;materials:string|null}
+      return recap||materials && materials!=="[]" ? {...row,publication:{recap,materials:JSON.parse(materials||"[]").map(({name,text}:{name:string;text:string})=>({name,text}))}}:row
+    });
 
   // Раскрытые тайны: и собственные записи кампании, и тайны привязанных к
   // ней приключений — с тех пор как то и другое живёт одной моделью.

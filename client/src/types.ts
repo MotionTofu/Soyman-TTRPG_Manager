@@ -757,7 +757,7 @@ export type {
 // «Перенесена» была четвёртым статусом при старом «переносе», который
 // заводил новую сессию вместо правки даты. Перенос убран, дата правится
 // прямо на сессии — статус больше не нужен.
-export type SessionStatus = "planned" | "held" | "cancelled";
+export type SessionStatus = "planned" | "held" | "cancelled" | "waiting";
 
 // A session that @-mentions some other entity — see GET /links/mentioning-sessions.
 export interface MentioningSession {
@@ -828,6 +828,7 @@ export interface SessionSummary {
 }
 
 export interface AttendanceRow {
+  eligible?: number;
   player_id: number;
   name: string;
   attended: number;
@@ -859,6 +860,8 @@ export interface CampaignDebt {
 }
 
 export interface SessionDetail extends SessionSummary {
+  main_events?: string;
+  main_events_visible?: number;
   price?: {amount:number; unit:string; model:string; policy:string; booked:boolean; fixed:boolean; revision:string};
   /** Паспорт вечера кроме обещания (оно — idea_notes): спека campaign-paper, Q42. */
   passport?: Record<string, string>;
@@ -1960,6 +1963,7 @@ export interface VisibleChronicleEvent {
 }
 
 export interface SessionScheduleEntry {
+  publication?: {recap:string;materials:{name:string;text:string}[]};
   id: number;
   date: string;
   start_time: string | null;

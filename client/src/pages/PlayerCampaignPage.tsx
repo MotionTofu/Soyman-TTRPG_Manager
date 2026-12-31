@@ -1,3 +1,4 @@
+import {Participation} from "./session/Participant";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useParams } from "react-router-dom";
@@ -312,6 +313,12 @@ export function PlayerCampaignPage() {
       overlays={promptDialog}
     >
 
+      {tab === "Лента" && <details className="card"><summary>Встречи и материалы Мастера · {content.schedule.length}</summary>
+        {content.schedule.map(s => {
+          const pub=s.publication;
+          return <Participation key={s.id} campaign={campaignId} id={s.id} title={s.date+" · "+(s.title||"Встреча")+(pub?" · Материалы":"")} publication={pub}/>
+        })}
+      </details>}
       {tab === "Лента" && oraclesId && (
         <Link className="d-btn d-btn--sm" to={"/systems/" + systemId + "?section=" + oraclesId}>Оракулы</Link>
       )}

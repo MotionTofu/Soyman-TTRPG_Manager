@@ -4,11 +4,8 @@ import { SESSION_NUMBER_SQL } from "./sessionNumber";
 /**
  * Срок напоминания игрокам — «к сессии №N» (гриллинг В4, 2026-11-04).
  *
- * Хранится только ссылка на сессию; номер и дата считаются при чтении, потому
- * что номер нигде не хранится и пересчитывается, когда сессию убирают в архив
- * (бывшая №20 становится №19). Поэтому и подмена — при чтении, а не записью в
- * момент архивации: сессия в архиве → срок у следующей по дате, а вернули её
- * из архива — напоминание снова при ней, ничего не переписано.
+ * Ссылка остаётся исходной. У отложенной встречи нет срока, а для
+ * отменённой или архивной показываем следующую доступную игру.
  *
  * Истекает только по отметке «проведена» (Q7), не по прошедшей дате.
  */
@@ -26,14 +23,14 @@ export function reminderDue(sessionId: number | null | undefined): ReminderDue |
   const own = db
     .prepare("SELECT id, campaign_id, date, status, archived_at FROM sessions WHERE id = ?")
     .get(sessionId) as SessionRow | undefined;
-  if (!own) return null;
+  if (!own || own.status === "waiting") return null;
   const live = own.archived_at == null && own.status !== "cancelled";
   const target = live
     ? own
     : (db
         .prepare(
           `SELECT id FROM sessions
-            WHERE campaign_id = ? AND archived_at IS NULL AND status <> 'cancelled'
+            WHERE campaign_id = ? AND archived_at IS NULL AND status NOT IN ('cancelled','waiting')
               AND (date > ? OR (date = ? AND id > ?))
             ORDER BY date, id LIMIT 1`
         )

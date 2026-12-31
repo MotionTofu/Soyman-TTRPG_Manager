@@ -52,7 +52,7 @@ export type Document = {
   conflict: Conflict[];
 };
 export type Entry = { kind: string; text: string; visit: string; created_at: number; id: number };
-type State = {
+export type State = {
   document: Partial<Document>;
   events: Entry[];
   revision: number;
@@ -96,7 +96,7 @@ export const sceneRef = (id: number, name: string): StageScene => ({
   arc_id: null,
   arc_name: null,
 });
-export function useGame(input: Inputs) {
+export function useGame(input: Inputs, profile = false) {
   const { session: s, campaign: c, sessionId: id } = input,
     base = "/sessions/" + id,
     path = base + "/pult";
@@ -134,7 +134,7 @@ export function useGame(input: Inputs) {
     [focus, inspect] = useState(""),
     [right, side] = useState("В сцене");
   const held = !s.live_mode && s.status !== "planned",
-    test = !!trial && !s.live_mode && !held;
+    test = !profile && !!trial && !s.live_mode && !held;
   const state = (test ? trial.state : resource.data) ?? { document: {}, revision: 0, events: [], original: null };
   const doc: Document = { ...blank(), ...state.document };
   const rawStage: SessionStage = (test ? trial.stage : stageData.data) ?? {
@@ -246,7 +246,7 @@ export function useGame(input: Inputs) {
         state: { ...state, document: next, events: kind ? [...state.events, item] : state.events },
       });
     } else {
-      const updated = await write.put<State>(path, { revision: state.revision, document: next, event, correction });
+      const updated = await write.put<State>(path, { revision: state.revision, document: next, event, correction: correction || (profile && held) });
       cache.setQueryData(dataKeys.resource(path), updated);
       notify([{ path }]);
     }
@@ -337,24 +337,33 @@ export function useGame(input: Inputs) {
       return ok;
     });
   }
-  const [firstId, setFirst] = useState(0);
-  function first(id: number) {
+  const [firstEntry, setFirst] = useState<{id:number|string; revision:number}|null>(null);
+  function first(id: number|string) {
     peek(null);
     view("Ведение");
-    setFirst(id);
+    if (!id) return;
+    // Старт часов меняет версию Пульта. Карточку открываем только после чтения этой версии.
+    setFirst({id, revision:state.revision});
+    void resource.reload();
   }
   const pending = useRef(false);
-  const launchFirst = useEffectEvent(launch);
+  const launchFirst = useEffectEvent(async (id:number|string) => {
+    if(typeof id==="string"){
+      const card=doc.cards.find(x=>x.id===id && x.kind==="Сцена");
+      if(card)await improv(card,true);
+    }else{
+      const row=stage.planned.find(x=>x.id===id);
+      if(row)await launch(row);
+    }
+  });
   useEffect(() => {
-    if (!live || !firstId || test || pending.current) return;
-    const row = stage.planned.find((x) => x.id === firstId);
-    setFirst(0);
-    if (!row) return;
+    if (!live || !firstEntry || state.revision <= firstEntry.revision || test || pending.current) return;
+    setFirst(null);
     pending.current = true;
-    void launchFirst(row).finally(() => {
+    void launchFirst(firstEntry.id).finally(() => {
       pending.current = false;
     });
-  }, [live, firstId, test, stage.planned]);
+  }, [live, firstEntry, state.revision, test, stage.planned]);
   function plan(row: StageScene, on: boolean) {
     return run(async () => {
       if (test)

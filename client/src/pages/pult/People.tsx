@@ -1,3 +1,4 @@
+import {useProfile} from "../session/profile";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { B } from "./common";
@@ -82,6 +83,7 @@ function Vitals({ g, id, name }: { g: Game; id: number; name: string }) {
   );
 }
 export function Party({ g, edit = false }: { g: Game; edit?: boolean }) {
+  const profile=useProfile(g.session);
   const [dialog, prompt] = usePrompt();
   return (
     <>
@@ -114,6 +116,8 @@ export function Party({ g, edit = false }: { g: Game; edit?: boolean }) {
               </label>
             );
           })}
+          {profile.doc.guests?.map((x,i)=><label key={i}><input type="checkbox" disabled={profile.busy||g.test} checked={x.attended} onChange={()=>profile.save({guests:profile.doc.guests?.map((v,j)=>j===i?{...v,attended:!v.attended}:v)})}/>{x.name} · {x.hero||'Гость'}</label>)}
+          {profile.error&&<p>{profile.error}</p>}
           <b>Герои в сцене</b>
         </>
       )}

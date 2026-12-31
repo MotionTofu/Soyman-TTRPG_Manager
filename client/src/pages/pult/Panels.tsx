@@ -1,3 +1,4 @@
+import {type Envelope,sceneKey} from "../session/profile";
 import { useBag, bagItemKey } from "../../bag";
 import { makeBoard } from "../../components/canvasStudio/library";
 import { canonical, empty, place } from "../../components/canvasStudio/model";
@@ -50,7 +51,7 @@ export function Plot({ g }: { g: Game }) {
     </>
   );
 }
-export function Board({ g, mini = false }: { g: Game; mini?: boolean }) {
+export function Board({ g, mini = false, profile=false }: { g: Game; mini?: boolean;profile?:boolean }) {
   const [dialog, prompt] = usePrompt();
   async function create() {
     const title = await prompt("Название доски", g.session.title || g.campaign.name + " · " + g.session.date);
@@ -130,9 +131,9 @@ export function Board({ g, mini = false }: { g: Game; mini?: boolean }) {
             <Link to="/canvas">Все доски ↗</Link>
           </>
         )}
-        {!mini && <B onClick={() => g.open("Изменить план")}>Изменить план</B>}
+        {!mini && !profile && <B onClick={() => g.open("Изменить план")}>Изменить план</B>}
       </div>
-      <div className="pboard">
+      {profile?<p>В редакторе доски сравните план с этой встречей и добавьте выбранные сцены.</p>:<><div className="pboard">
         {rows.map((x, i) => (
           <button
             className="pnode"
@@ -173,7 +174,7 @@ export function Board({ g, mini = false }: { g: Game; mini?: boolean }) {
             <Feed g={g} />
           </Box>
         </div>
-      )}
+      )}</>}
     </>
   );
 }
@@ -313,6 +314,12 @@ function Bag({ g }: { g: Game }) {
     </>
   );
 }
+function Handouts({g}:{g:Game}){
+ const profile=useResource<Envelope>(g.base+"/profile").data
+ const materials=Object.values(profile?.document.materials??{}).filter(x=>!x.hidden&&(x.pinned||x.ready||x.scenes.includes(g.actual?.id?sceneKey(g.actual.id):g.local?.source??"")))
+ return <>{materials.map((x,i)=><details key={i}><summary>{x.name} · {x.kind}</summary><p>{x.text}</p></details>)}
+ <Link to={g.base+"?tab=Материалы"}>Материалы встречи →</Link></>
+}
 export function Widget({ g, name, idea }: Props & { name: string }) {
   const Native = SESSION_PANEL_CONTENT[native[name]];
   if (Native) return g.test ? <p>В прогоне доступны локальные карточки.</p> : <Native {...g} />;
@@ -364,6 +371,7 @@ export function Widget({ g, name, idea }: Props & { name: string }) {
       return (
         <>
           <Tasks g={g} />
+          <Handouts g={g}/>
           {!g.test && (
             <>
               {idea}

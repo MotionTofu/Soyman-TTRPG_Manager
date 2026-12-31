@@ -238,10 +238,7 @@ export function capture(meeting: number, actor: number, bill: number[] = []) {
     .prepare("SELECT player_id FROM session_attendance WHERE session_id=? AND attended=1 ORDER BY player_id")
     .pluck()
     .all(meeting) as number[];
-  check(
-    present.every((p) => b.roster.includes(p)),
-    "Проверьте состав участников встречи",
-  );
+  const eligible = present.filter(p=>b.roster.includes(p));
   check(Array.isArray(bill) && bill.every((p) => b.roster.includes(p)) && new Set(bill).size === bill.length);
   const players =
     model === "payer"
@@ -249,14 +246,14 @@ export function capture(meeting: number, actor: number, bill: number[] = []) {
       : model === "roster"
         ? b.roster
         : model === "present"
-          ? present
+          ? eligible
           : policy === "reserved"
-            ? [...new Set([...b.roster, ...present])]
+            ? [...new Set([...b.roster, ...eligible])]
             : policy === "manual"
               ? bill
               : policy === "late"
-                ? [...new Set([...present, ...bill])]
-                : present;
+                ? [...new Set([...eligible, ...bill])]
+                : eligible;
   if (model === "payer") check(b.roster.includes(payer!), "Выберите действующего плательщика за стол");
   if (["present", "roster"].includes(model))
     check(players.length || !rate.amount, "Не выбраны участники для распределения цены стола");

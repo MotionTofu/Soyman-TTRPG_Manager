@@ -137,6 +137,11 @@ export function CampaignSessionList({
   const later = groups.planned.slice(1);
   return (
     <>
+      {(["waiting","cancelled"] as const).map(status=>{
+        const subset=sessions.filter(s=>s.status===status);
+        return subset.length>0&&<details key={status} className="paper-fold"><summary>{status==="waiting"?"Ждут назначения":"Отменённые"} · {subset.length}</summary>
+        <div className="stack">{subset.map(s=><Link key={s.id} to={"/sessions/"+s.id}>{s.title || (status==="waiting"?"Без даты":"Отменённая встреча")} · {status==="waiting"?"ранее ":""}{s.date}</Link>)}</div></details>
+      })}
       {groups.overdue.length > 0 && (
         <section className="session-overdue" aria-label="Ждут разбора">
           <div className="d-gh">

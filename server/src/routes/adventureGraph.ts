@@ -147,7 +147,7 @@ function graph(scope: Scope, load: Targets) {
       });
   }
   const sessions = rows<{ id: number; date: string; title: string; status: string; num: number }>(
-    `SELECT s.id,s.date,s.title,s.status,${SESSION_NUMBER_SQL} num FROM sessions s WHERE campaign_id=? AND s.archived_at IS NULL AND s.status NOT IN ('cancelled','rescheduled') AND s.rescheduled_to_id IS NULL ORDER BY date,start_time,id`,
+    `SELECT s.id,s.date,s.title,s.status,${SESSION_NUMBER_SQL} num FROM sessions s WHERE campaign_id=? AND s.archived_at IS NULL AND s.status NOT IN ('cancelled','rescheduled','waiting') AND s.rescheduled_to_id IS NULL ORDER BY date,start_time,id`,
     c,
   );
   for (const z of sessions)

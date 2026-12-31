@@ -1,3 +1,4 @@
+import { NewMeeting } from "./session/NewMeeting";
 import { createPortal } from "react-dom";
 import { useMeetingCommand } from "../data/useMeetingCommand";
 import { calendarDay } from "@shared/firstMeeting";
@@ -297,14 +298,13 @@ export function CampaignDetailPage() {
 
   const [sessionMenu, setSessionMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   const rawEvents = useResource<CampaignCalendarEvent[]>(invalidCampaignId ? null : campaignPaths.calendarEvents(campaignId)).data ?? NO_EVENTS;
-  // Отменённые живут в Архиве, на вкладке их нет.
-  const chronicleFiltered = useMemo(() => sessions.filter((s) => s.status !== "cancelled"), [sessions]);
+  const chronicleFiltered = sessions;
   if (invalidCampaignId) return <div className="stack" style={{ padding: 24 }}><p>Кампания не найдена</p><Link to="/campaigns">К списку кампаний →</Link></div>;
   if (campaignState.error && !campaign) return <div className="stack" style={{ padding: 24 }}><p className="muted">{campaignState.error}</p><button onClick={campaignState.reload}>Повторить</button></div>;
   if (!campaign) return <p className="muted">Загрузка…</p>;
 
   const todayKey = toLocalDateKey();
-  const events: CalendarEvent[] = sessions.map((s) => ({
+  const events: CalendarEvent[] = sessions.filter(s=>s.status!=="waiting").map((s) => ({
     id: s.id,
     date: s.date,
     status: s.status,
@@ -425,7 +425,7 @@ export function CampaignDetailPage() {
       },
       ...paymentItems,
       {
-        label: "Не состоялась — в архив",
+        label: "Архивировать",
         danger: true,
         onClick: () =>
           void run(labelled("Сессия в архив", () => write.del(`/sessions/${event.id}`)), {
@@ -437,9 +437,9 @@ export function CampaignDetailPage() {
 
   async function archiveSession(sessionId: number) {
     const ok = await confirm({
-      title: "Игра не состоялась?",
+      title: "Архивировать встречу?",
       message: "Сессия уйдёт в архив — вернуть её можно со страницы «Архив».",
-      confirmLabel: "Не состоялась",
+      confirmLabel: "Архивировать",
       danger: true,
     });
     if (!ok) return;
@@ -458,7 +458,7 @@ export function CampaignDetailPage() {
   // неделями до сегодняшней, день недели сохраняется.
   function scheduleNext() {
     const today = toLocalDateKey();
-    const last = [...sessions].filter((s) => s.status !== "cancelled").sort((a, b) => a.date.localeCompare(b.date)).pop();
+    const last = [...sessions].filter((s) => s.status !== "cancelled" && s.status!=="waiting").sort((a, b) => a.date.localeCompare(b.date)).pop();
     if (!last) return openCreate(today);
     let date = addDays(last.date, 7);
     while (date < today) date = addDays(date, 7);
@@ -472,8 +472,8 @@ export function CampaignDetailPage() {
       y: at.bottom,
       items: [
         { label: "Разбор игры", onClick: () => setOutcomeSessionId(s.id) },
-        { label: "Изменить дату", onClick: () => setMovingSession({ id: s.id, date: s.date, start_time: s.start_time ?? "" }) },
-        { label: "Не состоялась — в архив", danger: true, dividerBefore: true, onClick: () => void archiveSession(s.id) },
+        { label: "Изменить дату", onClick: () => campaign?.role==="gm"?navigate("/sessions/"+s.id+"?schedule=1"):setMovingSession({ id: s.id, date: s.date, start_time: s.start_time ?? "" }) },
+        { label: "Архивировать", danger: true, dividerBefore: true, onClick: () => void archiveSession(s.id) },
       ],
     });
   }
@@ -811,7 +811,7 @@ export function CampaignDetailPage() {
           </div>
         </Modal>
       )}
-      {creatingDate && (
+      {creatingDate && campaign.role==="gm" ? <NewMeeting campaign={campaign} sessions={sessions} initialDate={creatingDate} initialTime={newStartTime} close={()=>setCreatingDate(null)}/> : creatingDate && (
         <Modal className="profile-session" onClose={() => setCreatingDate(null)}>
           <h2>Сессия — {formatDateKeyRu(creatingDate)}</h2>
           <div className="stack">

@@ -19,6 +19,7 @@ export function sessionLabel(session: {
 }): string {
   const title = session.title?.trim();
   if (title) return title;
+  if (session.status === "waiting") return "Встреча без даты";
   const n = session.session_number ?? "";
   return session.status === "cancelled" ? `Отменённая №${n}` : `Сессия №${n}`;
 }
