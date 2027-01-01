@@ -1,3 +1,5 @@
+import {DeskPage} from "./library/DeskPage";
+import {useWorkspace} from "./library/workspace";
 import { ActionMenu } from "../components/ActionMenu";
 import {useEffect,useMemo,useRef,useState} from "react";
 import {useQueries} from "@tanstack/react-query";
@@ -49,14 +51,17 @@ export function BookLibraryPage(){
  const [params,setParams]=useSearchParams(),navigate=useNavigate(),location=useLocation(),run=useAction();
  const [confirmDialog,confirm]=useConfirm();
  const tabBar=useRef<HTMLDivElement>(null);
+ const workspace=useWorkspace();
  const tab=params.get("tab");
+ const desk=!params.has("legacy")&&!params.has("department")&&tab!=="misc"&&tab!=="workbooks"&&workspace.ready;
+
  const catalogTab=tab==="workbooks"||tab==="misc"?tab:null;
  const department=params.get("department")??"room",selectedId=Number(params.get("book"))||null;
  useEffect(()=>{
   const bar=tabBar.current,active=bar?.querySelector(".active");
   if(bar&&active&&bar.scrollWidth>bar.clientWidth)active.scrollIntoView({block:"nearest",inline:"nearest"});
  },[catalogTab,department]);
- const [query,setQuery]=useState(params.get("q")??"");
+ const [query,setQuery]=useState(params.get("department")?params.get("q")??"":"");
  const [format,setFormat]=useState(""),[system,setSystem]=useState(""),[notesOnly,setNotesOnly]=useState(false),[filtersOpen,setFiltersOpen]=useState(false);
  const [pages,setPages]=useState(1),[dragged,setDragged]=useState<number|null>(null);
  // Тетрадь у края живёт здесь, а не в читалке: при переходе к другой книге она остаётся открытой на том же листе.
@@ -67,10 +72,11 @@ export function BookLibraryPage(){
  const upload=useRef<HTMLInputElement>(null),order=useRef<number[]>((location.state as {library?:{order:number[]}}|null)?.library?.order??[]),scroll=useRef(0);
  const departmentQuery=useResource<LibraryDepartment[]>("/book-library/departments"),shelfQuery=useResource<LibraryShelf[]>("/book-library/shelves");
  const departments=departmentQuery.data??EMPTY_DEPARTMENTS,shelves=shelfQuery.data??EMPTY_SHELVES,systems=useResource<System[]>("/systems").data??EMPTY_SYSTEMS;
- const filter=new URLSearchParams({limit:"100"});if(query.trim())filter.set("q",query.trim());else if(department!=="room")filter.set("department",department);
- if(format)filter.set("format",format);if(system)filter.set("system",system);if(notesOnly)filter.set("notes","1");
+ const filter=new URLSearchParams({limit:"100"});if(desk)filter.set("include_unplaced","1");if(!desk&&query.trim())filter.set("q",query.trim());else if(department!=="room")filter.set("department",department);
+ if(!desk){if(format)filter.set("format",format);if(system)filter.set("system",system);if(notesOnly)filter.set("notes","1");}
  const first=useResource<LibraryCatalog>(catalogTab?null:`/book-library/books?${filter}`,{keepPrevious:true});
- const additional=useQueries({queries:Array.from({length:catalogTab?0:pages-1},(_,i)=>resourceQuery<LibraryCatalog>(`/book-library/books?${filter}&offset=${(i+1)*100}`))});
+ const pageCount=desk?Math.ceil((first.data?.total||0)/100):pages;
+ const additional=useQueries({queries:Array.from({length:catalogTab?0:Math.max(0,pageCount-1)},(_,i)=>resourceQuery<LibraryCatalog>(`/book-library/books?${filter}&offset=${(i+1)*100}`))});
  const books=useMemo(()=>[...(first.data?.books??EMPTY_BOOKS),...additional.flatMap(page=>page.data?.books??EMPTY_BOOKS)],[first.data,additional]);
  const selection=useResource<LibraryBook>(selectedId?`/book-library/books/${selectedId}`:null);
  const selected=selection.data?.id===selectedId?selection.data:undefined;
@@ -88,7 +94,7 @@ export function BookLibraryPage(){
  const currentSelection=useRef(selected);currentSelection.current=selected;
  const redirectContext=useRef({selected,params,books});redirectContext.current={selected,params,books};
  useEffect(()=>{setPages(1);},[department,query,format,system,notesOnly]);
- useEffect(()=>{if(!selectedId||!currentSelection.current)return;void run(()=>write.put(`/book-library/books/${selectedId}/state`,{opened:true}),{affects:[{path:"/book-library/books?recent=1"}],retry:false});},[selectedId,selectionReady,run]);
+ useEffect(()=>{if(params.has("reference")||!selectedId||!currentSelection.current)return;void run(()=>write.put(`/book-library/books/${selectedId}/state`,{opened:true}),{affects:[{path:"/book-library/books?recent=1"}],retry:false});},[selectedId,selectionReady,run,params]);
  useEffect(()=>{
   const {selected,params,books}=redirectContext.current;
   if(selected?.format==="workbook"){navigate(`/workbooks/${selected.source_id}`,{replace:true});return;}
@@ -106,7 +112,7 @@ export function BookLibraryPage(){
  useEffect(()=>{if(!selectedId)requestAnimationFrame(()=>{const node=document.querySelector<HTMLElement>(".app-content");if(node)node.scrollTop=scroll.current;});},[selectedId]);
  function changeDepartment(value:string){const next=new URLSearchParams();next.set("department",value);setParams(next);setQuery("");}
  function openBook(id:number,ids:number[],notes=false){scroll.current=document.querySelector<HTMLElement>(".app-content")?.scrollTop??0;order.current=ids;const next=new URLSearchParams(params);next.set("book",String(id));if(notes)next.set("notes","1");else next.delete("notes");if(query)next.set("q",query);setParams(next);}
- function closeBook(){selection.reload();const next=new URLSearchParams(params);next.delete("book");next.delete("notes");setParams(next);}
+ function closeBook(){selection.reload();const next=new URLSearchParams(params);next.delete("book");next.delete("notes");next.delete("reference");setParams(next);}
  async function saveOrganization(){if(!organization?.name.trim())return;const endpoint=organization.kind==="department"?"departments":"shelves";const body={name:organization.name.trim(),position:organization.position,...(organization.kind==="shelf"?{department_id:organization.department}:{})};const saved=await run(()=>organization.id?write.put(`/book-library/${endpoint}/${organization.id}`,body):write.post<{id:number}>(`/book-library/${endpoint}`,body),{affects:LIBRARY_AFFECTS,retry:false});if(saved===undefined)return;
  const shelfId=organization.id??(saved as {id?:number}|null)?.id;if(organization.kind==="shelf"&&organization.workbook!==undefined&&shelfId&&await run(()=>write.put(`/workbooks/shelves/${shelfId}`,{instance_id:organization.workbook}),{affects:WORKBOOK_AFFECTS,retry:false})===undefined)return;setOrganization(null);}
  async function deleteOrganization(){if(!organization?.id||!await confirm({message:`Удалить «${organization.name}»? Книги сохранятся в библиотеке.`,confirmLabel:"Удалить",danger:true}))return;const result=await run(()=>write.del(`/book-library/${organization.kind==="department"?"departments":"shelves"}/${organization.id}`),{affects:LIBRARY_AFFECTS});if(result!==undefined){if(organization.kind==="department")changeDepartment("room");setOrganization(null);}}
@@ -127,7 +133,12 @@ export function BookLibraryPage(){
  const shelfProps=(items:LibraryBook[])=>({books:items,search:filtersActive,covers,bookmarked,dragging:dragged,dragOver:false,onDrag:setDragged,onDrop:(shelfId:number|null)=>{if(dragged)void moveBook(dragged,shelfId);},onOpen:(id:number,ids:number[])=>openBook(id,ids),onNotes:(id:number,ids:number[])=>openBook(id,ids,true),onBookSettings:(id:number)=>{const book=[...books,...recent,...pins].find(book=>book.id===id);if(book)showPlacement(book);}});
  return <PageFrame section="mastering" title="Библиотека" className={`mastering-page mastering-library${selectedId?" is-reading":""}`}>
  {confirmDialog}<SectionBackground/>
- {!selectedId&&<>
+ {!selectedId&&workspace.loading&&<ListSkeleton variant="paragraph"/>}
+ {!selectedId&&desk&&<><DeskPage store={workspace} books={books} covers={covers} openBook={openBook} shelves={shelves} deps={departments} systems={systems} settings={showPlacement} article={()=>newBook()} upload={()=>upload.current?.click()} organize={(kind,id)=>{const entry=(kind==="shelf"?shelves:departments).find(x=>x.id===id);setOrganization({kind,id:id??null,name:entry?.name??"",position:entry?.position??(kind==="shelf"?shelves:departments).length,department:shelves.find(x=>x.id===id)?.department_id??null})}}/>
+ <input ref={upload} type="file" accept=".pdf,.md,.zip" hidden multiple onChange={event=>{const files=Array.from(event.target.files||[]);event.target.value="";void (async()=>{for(const file of files)await importFile(file);first.reload()})()}}/></>}
+ {!selectedId&&!desk&&!workspace.loading&&<>
+ {workspace.error&&<p role="alert">{workspace.error}</p>}
+ {workspace.ready&&<Link to="/mastering">← Обзор Библиотеки</Link>}
  <div className="d-tabbed"><div ref={tabBar} className="tabs d-tabs library-departments" aria-label="Подразделы библиотеки"><button className={!catalogTab&&department==="room"?"active":""} onClick={()=>changeDepartment("room")}>Читальный зал</button>{departments.map(item=><button key={item.id} className={!catalogTab&&department===String(item.id)?"active":""} onClick={()=>changeDepartment(String(item.id))}>{item.name}</button>)}<button className={!catalogTab&&department==="none"?"active":""} onClick={()=>changeDepartment("none")}>Без подраздела</button><button type="button" className={catalogTab==="workbooks"?"active":""} aria-pressed={catalogTab==="workbooks"}
    onClick={()=>setParams({tab:"workbooks"})}>Тетради</button>
  <button type="button" className={catalogTab==="misc"?"active":""} aria-pressed={catalogTab==="misc"}
@@ -159,7 +170,7 @@ export function BookLibraryPage(){
  {selectedId&&!selected&&!selection.error&&<ListSkeleton variant="paragraph"/>}
  {selected&&(selected.source_type==="mastering"||markdownInline)&&<MasteringReader key={selected.key} book={{...selected,id:selected.source_id}} previousBook={books.find(book=>book.id===effectiveOrder[index-1])??neighbors?.previous??undefined} nextBook={books.find(book=>book.id===effectiveOrder[index+1])??neighbors?.next??undefined} onNavigate={id=>openBook(id,effectiveOrder)} sections={legacySections} systems={systems} onClose={closeBook} onArchive={async()=>{if(!await confirm({message:`Отправить «${selected.title}» в архив?`,confirmLabel:"В архив",danger:true}))return;const archived=await run(()=>write.del(`/${selected.source_type==="mastering"?"mastering":"resources"}/${selected.source_id}`),{affects:LIBRARY_AFFECTS});if(archived!==undefined)closeBook();}} libraryBook={selected} workbook={workbookDock} onWorkbook={setWorkbookDock} openNotes={params.get("notes")==="1"}/>}
  {draft&&<MasteringBookForm initial={draft} hideCategory placementOptions={{departments,department:draftDepartment,onChange:setDraftDepartment}} systems={systems} sections={sectionFormViews} onSubmit={saveBook} onClose={()=>setDraft(null)}/>}
- {organization&&<Modal ariaLabel={organization.kind==="department"?"Подраздел библиотеки":"Полка"} onClose={()=>setOrganization(null)}><form className="stack library-org-form" onSubmit={e=>{e.preventDefault();void saveOrganization();}}><h2>{organization.kind==="department"?"Подраздел":"Полка"}</h2><label>Название<input required value={organization.name} onChange={e=>setOrganization({...organization,name:e.target.value})}/></label>{organization.kind==="shelf"&&<label>Подраздел<select value={organization.department??""} onChange={e=>setOrganization({...organization,department:e.target.value?Number(e.target.value):null})}><option value="">Без подраздела</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}{organization.kind==="shelf"&&<ShelfWorkbookSelect shelfId={organization.id} value={organization.workbook} onChange={workbook=>setOrganization({...organization,workbook})}/>}<label>Порядок<input type="number" min="0" value={organization.position} onChange={e=>setOrganization({...organization,position:Number(e.target.value)})}/></label><div className="mastering-form-actions">{organization.id&&<button type="button" onClick={()=>void deleteOrganization()}>Удалить</button>}<button type="button" onClick={()=>setOrganization(null)}>Отмена</button><button className="primary">Сохранить</button></div></form></Modal>}
+ {organization&&<Modal ariaLabel={organization.kind==="department"?"Подраздел библиотеки":"Полка"} onClose={()=>setOrganization(null)}><form className="stack library-org-form" onSubmit={e=>{e.preventDefault();void saveOrganization();}}><h2>{organization.kind==="department"?"Подраздел":"Полка"}</h2>{organization.kind==="department"&&<small>Для вложенного подраздела укажите путь через /, например «Правила / Системы».</small>}<label>Название<input required value={organization.name} onChange={e=>setOrganization({...organization,name:e.target.value})}/></label>{organization.kind==="shelf"&&<label>Подраздел<select value={organization.department??""} onChange={e=>setOrganization({...organization,department:e.target.value?Number(e.target.value):null})}><option value="">Без подраздела</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>}{organization.kind==="shelf"&&<ShelfWorkbookSelect shelfId={organization.id} value={organization.workbook} onChange={workbook=>setOrganization({...organization,workbook})}/>}<label>Порядок<input type="number" min="0" value={organization.position} onChange={e=>setOrganization({...organization,position:Number(e.target.value)})}/></label><div className="mastering-form-actions">{organization.id&&<button type="button" onClick={()=>void deleteOrganization()}>Удалить</button>}<button type="button" onClick={()=>setOrganization(null)}>Отмена</button><button className="primary">Сохранить</button></div></form></Modal>}
  {placement&&<Modal ariaLabel="Размещение и обложка" onClose={()=>setPlacement(null)}><form className="stack" onSubmit={e=>{e.preventDefault();void savePlacement();}}><h2>{placement.title}</h2><label>Подраздел<select value={placementDepartment??""} onChange={e=>{setPlacementDepartment(e.target.value?Number(e.target.value):null);setPlacementShelf(null);}}><option value="">Без подраздела</option>{departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label><label>Полка<select value={placementShelf??""} onChange={e=>setPlacementShelf(e.target.value?Number(e.target.value):null)}><option value="">Без полки</option>{shelves.filter(s=>s.department_id===placementDepartment).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label><label>Обложка<input value={placementCover} placeholder="Ссылка на изображение" onChange={e=>setPlacementCover(e.target.value)}/></label><label>Загрузить обложку<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e=>void uploadCover(e.target.files?.[0])}/></label><div className="mastering-form-actions"><button type="button" onClick={()=>setPlacement(null)}>Отмена</button><button className="primary">Сохранить</button></div></form></Modal>}
  </PageFrame>;
 }

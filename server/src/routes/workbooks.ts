@@ -196,6 +196,25 @@ workbooksRouter.post('/instances/:id/upgrade',(req:AuthedRequest,res)=>{
  const fields=new Map<string,WorkbookField>(next.sheets.flatMap(s=>s.fields.map(f=>[`${s.key}/${f.key}`,f] as const)));
  // Перенос, а не копия: ответ переезжает в новую графу; без пары остаётся на месте «прежней графой» со своей подписью.
  const moved=new Set<string>(),labels={...(answers[FORMER_LABELS]??{})} as Record<string,unknown>;
+ // Если ключ графы использован повторно, отсутствие сопоставления тоже важно.
+ // Оставляем старый ответ на том же листе под свободным ключом «Прежних граф».
+ for(const sheet of next.sheets){
+  const values=answers[sheet.key];
+  if(!values)continue;
+  const previous=old.sheets.find(s=>s.key===sheet.key);
+  for(const field of sheet.fields){
+   const path=`${sheet.key}/${field.key}`;
+   if(Object.hasOwn(mapping,path)||!Object.hasOwn(values,field.key))continue;
+   const value=values[field.key];
+   delete values[field.key];
+   if(value==null||value===""||Array.isArray(value)&&!value.length)continue;
+   const key="former-"+randomUUID();
+   values[key]=value;
+   const original=previous?.fields.find(f=>f.key===field.key);
+   labels[`${sheet.key}/${key}`]=labels[path]??(original?`${previous!.title} · ${original.label}`:field.key);
+   delete labels[path];
+  }
+ }
  for(const [from,to] of Object.entries(mapping)){const [s,f]=from.split('/'),[ns,nf]=to.split('/'),field=fields.get(to);if(!field||dangerousPath(s)||dangerousPath(f))return res.status(400).json({error:'Неизвестное поле сопоставления'});if(answers[s]?.[f]===undefined)continue;
   const value=convertAnswer(field,answers[s][f]);if(value===undefined)return res.status(400).json({error:`Ответ не подходит графе «${field.label}»`});
   answers[ns]??={};if(answers[ns][nf]!==undefined&&from!==to&&!moved.has(to))return res.status(400).json({error:'В новом поле уже есть ответ'});answers[ns][nf]=value;moved.add(to);if(from!==to&&!moved.has(from))delete answers[s][f];}

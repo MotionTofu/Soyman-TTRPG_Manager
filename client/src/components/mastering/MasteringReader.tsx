@@ -1,3 +1,4 @@
+import {ReaderTools} from "../../pages/library/ReaderTools";
 import { useEffect, useRef, useState } from "react";
 import { useAction, useResource, write } from "../../data/hooks";
 import { labelled } from "../../data/notices";
@@ -90,6 +91,7 @@ export function MasteringReader({ book, previousBook, nextBook, onNavigate, sect
   return <div className="mastering-reader" ref={reader}>
     <div className="mastering-reader__toolbar" ref={toolbar}>
       <div className="mastering-reader__navigation">
+        {libraryBook&&<ReaderTools book={libraryBook}/>}
         <button type="button" onClick={onClose}><NavIcon name="arrowLeft" /> На полку</button>
         <div role="group" aria-label="Книги на этой полке"><button type="button" aria-label="Предыдущая книга" title={previousBook ? `Предыдущая: ${previousBook.title}` : "Первая книга на полке"} disabled={!previousBook} onClick={() => previousBook && onNavigate(previousBook.id)}><NavIcon name="arrowLeft" /></button><button type="button" aria-label="Следующая книга" title={nextBook ? `Следующая: ${nextBook.title}` : "Последняя книга на полке"} disabled={!nextBook} onClick={() => nextBook && onNavigate(nextBook.id)}><NavIcon name="arrowRight" /></button></div>
       </div>

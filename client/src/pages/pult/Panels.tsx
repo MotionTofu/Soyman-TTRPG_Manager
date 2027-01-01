@@ -1,3 +1,5 @@
+import {MeetingAid} from "../library/Aid";
+import {LibraryLookup} from "../library/Lookup";
 import {type Envelope,sceneKey} from "../session/profile";
 import { useBag, bagItemKey } from "../../bag";
 import { makeBoard } from "../../components/canvasStudio/library";
@@ -300,7 +302,7 @@ function Bag({ g }: { g: Game }) {
           </div>
           <B
             onClick={() =>
-              g.improv(localCard(item.title, "Предмет", item.subtitle || "", g.visit, item.type + ":" + item.id))
+              g.improv(localCard(item.title, item.pdfQuote ? "Цитата" : "Предмет", item.pdfQuote ? "с. "+item.pdfQuote.page+" · "+item.pdfQuote.text : item.subtitle || "", g.visit, item.type + ":" + item.id))
             }
           >
             На встречу
@@ -314,10 +316,11 @@ function Bag({ g }: { g: Game }) {
     </>
   );
 }
+
 function Handouts({g}:{g:Game}){
  const profile=useResource<Envelope>(g.base+"/profile").data
  const materials=Object.values(profile?.document.materials??{}).filter(x=>!x.hidden&&(x.pinned||x.ready||x.scenes.includes(g.actual?.id?sceneKey(g.actual.id):g.local?.source??"")))
- return <>{materials.map((x,i)=><details key={i}><summary>{x.name} · {x.kind}</summary><p>{x.text}</p></details>)}
+ return <><LibraryLookup g={g} materials={materials}/>{materials.map((x,i)=><details key={x.library?.key||i}><summary>{x.name} · {x.kind}</summary><p>{x.text}</p><MeetingAid g={g} item={x}/></details>)}
  <Link to={g.base+"?tab=Материалы"}>Материалы встречи →</Link></>
 }
 export function Widget({ g, name, idea }: Props & { name: string }) {

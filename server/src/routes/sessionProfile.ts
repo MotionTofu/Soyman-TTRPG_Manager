@@ -12,7 +12,9 @@ const text = z.string().max(50000),
   id = z.int().positive(),
   lines = z.array(text).max(2000);
 const guest = z.object({ name: key, hero: key, attended: z.boolean(), reply: key, comment: text });
+import { cardSnapshot } from "./libraryWorkspace";
 const material = z.object({
+  library: cardSnapshot.optional(),
   name: key,
   text,
   kind: key,

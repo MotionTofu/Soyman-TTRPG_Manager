@@ -1,0 +1,552 @@
+.ld-root,
+.ld-form,
+.lib-aid {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: var(--sp-6);
+}
+.ld-root *,
+.ld-form *,
+.lib-aid * {
+  min-width: 0;
+  max-width: 100%;
+}
+.ld-root h1,
+.ld-root h2,
+.ld-root p,
+.ld-form h2,
+.ld-form p {
+  margin: 0;
+}
+.ld-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+.ld-line label,
+.ld-checks label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.ld-line :is(input:not([type="checkbox"]), select) {
+  width: auto;
+  flex: 1 1 152px;
+}
+.ld-tools input[type="search"] {
+  flex: 4 1 290px;
+}
+.ld-end {
+  margin-left: auto;
+}
+.ld-root .tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.ld-root .tabs button {
+  flex: none;
+}
+.ld-form {
+  max-height: 76dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-right: var(--sp-5);
+}
+.ld-form details > *,
+.ld-form label {
+  margin-block: var(--sp-3);
+}
+.ld-form :is(input:not([type="checkbox"]), textarea, select) {
+  max-width: 100%;
+}
+.ld-checks {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.ld-room.modal {
+  width: min(96vw, 1680px);
+  max-width: 96vw;
+}
+.app-content.ld-frame {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  overflow: auto;
+  padding: var(--sp-4);
+}
+.ld-root .ld-columns > aside {
+  grid-auto-rows: max-content;
+}
+.ld-root .ld-columns > aside button {
+  min-height: 30px;
+}
+.ld-root .ld-head button {
+  white-space: normal;
+}
+.ld-root .ld-cover strong {
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .ld-root .ld-tools input[type="search"] {
+    flex: 1 1 calc(100% - 100px);
+  }
+  .ld-root .tabs.d-tabs button {
+    padding-inline: var(--sp-3);
+    flex: 1 0 auto;
+  }
+  .ld-root .ld-columns > aside {
+    gap: var(--sp-3);
+  }
+  .ld-root .ld-hero {
+    gap: var(--sp-4);
+  }
+}
+.ld-room iframe {
+  width: 100%;
+  height: 51dvh;
+  border: 1px solid var(--line);
+}
+.ld-grid,
+.ld-sets,
+.ld-columns,
+.ld-notes,
+.ld-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--sp-6);
+  align-items: start;
+}
+.ld-grid {
+  align-items: stretch;
+}
+.ld-w6 {
+  grid-column: span 6;
+}
+.ld-w4 {
+  grid-column: span 4;
+}
+.ld-w3 {
+  grid-column: span 3;
+}
+.ld-w2 {
+  grid-column: span 2;
+}
+.ld-widget,
+.ld-block,
+.ld-panel,
+.ld-columns > aside,
+.ld-sets button,
+.lib-aid section {
+  padding: var(--sp-5);
+  border: 1px solid var(--line);
+  background: var(--sheet);
+}
+.ld-widget {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+.ld-flat {
+  border: 0;
+  background: transparent;
+}
+.ld-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--sp-3) var(--sp-5);
+  min-height: 40px;
+  background: var(--ink);
+  color: var(--sheet);
+}
+.ld-head b {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.ld-head button:not(.primary),
+.ld-root .ld-art,
+.ld-root .ld-caption,
+.ld-root .ld-info,
+.ld-columns > aside button:not(.active) {
+  border: none;
+  background: none;
+  box-shadow: none;
+  padding: 0;
+  min-height: 0;
+  color: inherit;
+  text-align: left;
+}
+.ld-head button:hover,
+.ld-caption:hover,
+.ld-info:hover,
+.ld-columns > aside button:hover {
+  text-decoration: underline;
+}
+.ld-flat .ld-head {
+  color: inherit;
+  background: transparent;
+  border-bottom: var(--edge-width) solid var(--edge);
+  margin-bottom: var(--sp-5);
+  padding: 0;
+}
+.ld-hero,
+.ld-meeting > div {
+  padding: var(--sp-6);
+}
+.ld-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-7);
+  flex: 1;
+}
+.ld-hero > .stack {
+  flex: 1;
+}
+.ld-hero > .ld-art {
+  width: clamp(88px, 11vw, 148px);
+}
+.ld-hero progress {
+  width: 100%;
+  accent-color: var(--ink);
+}
+.ld-meeting {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.ld-meeting > div:first-child {
+  flex: 1;
+  display: grid;
+  align-content: end;
+  background: linear-gradient(28deg, #071916, #184a47), var(--ink);
+  color: #fff;
+  min-height: 132px;
+}
+.ld-meeting > div:first-child small {
+  color: var(--acid);
+}
+.ld-sets {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 252px), 1fr));
+}
+.ld-sets button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--sp-5);
+  text-align: left;
+  overflow: hidden;
+  height: auto;
+  min-height: 112px;
+}
+.ld-sets button > span {
+  display: grid;
+  gap: var(--sp-3);
+}
+.ld-fan {
+  width: 94px;
+  position: relative;
+  flex: none;
+}
+.ld-fan .ld-cover {
+  width: 60px;
+  transform: rotate(-9deg);
+}
+.ld-fan .ld-cover:nth-child(2) {
+  position: absolute;
+  left: 28px;
+  transform: rotate(8deg);
+}
+.ld-fan .ld-cover strong,
+.ld-v2 .ld-cover strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: none;
+}
+.ld-fan .ld-cover small,
+.ld-v2 .ld-cover small {
+  display: none;
+}
+.ld-cover {
+  width: 100%;
+  aspect-ratio: 7/10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: center;
+  align-items: center;
+  background: linear-gradient(90deg, #0005, transparent 9%), #183d3b;
+  color: #f8dfaa;
+  padding: var(--sp-4);
+  object-fit: cover;
+  overflow: hidden;
+  border: 1px solid var(--edge);
+}
+.ld-cover small {
+  white-space: normal;
+  color: inherit;
+  letter-spacing: 0.04em;
+}
+.ld-cover strong {
+  text-transform: uppercase;
+  font-size: var(--fs-h3);
+  line-height: 1.13;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+img.ld-cover {
+  padding: 0;
+}
+.ld-kind-Статья {
+  background-color: #763724;
+}
+.ld-kind-Тетрадь {
+  background-color: #403345;
+}
+.ld-kind-Заметка {
+  background-color: #92622c;
+  color: white;
+}
+.ld-kind-Памятка {
+  background-color: #27465c;
+}
+.ld-columns {
+  grid-template-columns: 228px minmax(0, 1fr);
+}
+.ld-columns > aside {
+  display: grid;
+  gap: var(--sp-5);
+}
+.ld-columns > aside details button {
+  display: block;
+  margin-block: var(--sp-4);
+}
+.ld-columns > aside summary,
+.ld-form summary,
+.ld-root summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.ld-notes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.ld-v0 {
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr));
+}
+.ld-v0 .ld-info {
+  opacity: 0;
+}
+.ld-v0 .ld-tile:hover .ld-info,
+.ld-v0 .ld-info:focus-visible {
+  opacity: 1;
+}
+.ld-v0 .ld-caption strong {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ld-tile {
+  position: relative;
+  display: grid;
+  gap: var(--sp-3);
+}
+.ld-caption {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  gap: var(--sp-2);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ld-caption small {
+  font-weight: 400;
+  color: var(--muted);
+}
+.ld-art {
+  display: block;
+  width: 100%;
+}
+.ld-v0 .ld-info {
+  position: absolute;
+  right: var(--sp-3);
+  top: var(--sp-3);
+  background: var(--sheet);
+  color: var(--ink);
+  width: 24px;
+  height: 24px;
+  text-align: center;
+}
+.ld-v1 {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+}
+.ld-v2 {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+.ld-v1 .ld-tile,
+.ld-v2 .ld-tile {
+  display: flex;
+  align-items: center;
+  padding: var(--sp-4);
+  background: var(--sheet);
+  border-bottom: 1px solid var(--line);
+  gap: var(--sp-5);
+}
+.ld-v1 .ld-art,
+.ld-v2 .ld-art {
+  flex: none;
+  width: 70px;
+}
+.ld-v2 .ld-art {
+  width: 32px;
+}
+.ld-v2 .ld-cover,
+.ld-v1 .ld-cover {
+  justify-content: center;
+}
+.ld-v1 .ld-cover strong,
+.ld-v1 .ld-cover small {
+  display: none;
+}
+.ld-info {
+  margin-left: auto;
+}
+.ld-text,
+.lib-aid p {
+  white-space: pre-wrap;
+}
+.ld-text[data-tone] {
+  padding: var(--sp-5);
+  border-left: var(--edge-width) solid #d5ab19;
+}
+.ld-text[data-tone="Идея"] {
+  border-color: #168553;
+}
+.ld-text[data-tone="Правило"] {
+  border-color: #479eb4;
+}
+.ld-text[data-tone="Вопрос"] {
+  border-color: #dd7734;
+}
+.ld-text[data-tone="Вдохновение"] {
+  border-color: #9468cc;
+}
+.ld-empty {
+  color: var(--muted);
+  padding: var(--sp-5);
+}
+.ld-widget .ld-list {
+  overflow: hidden;
+}
+@media (max-width: 1050px) {
+  .ld-columns {
+    grid-template-columns: 185px minmax(0, 1fr);
+  }
+  .ld-w2,
+  .ld-w4 {
+    grid-column: span 3;
+  }
+  .ld-hero {
+    gap: var(--sp-4);
+    padding: var(--sp-4);
+  }
+}
+@media (max-width: 820px) {
+  .ld-grid,
+  .ld-notes,
+  .ld-columns {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ld-columns > aside {
+    max-height: 238px;
+    overflow: auto;
+  }
+  .ld-columns > aside > .ld-cover {
+    max-width: 108px;
+  }
+  .ld-line :is(input:not([type="checkbox"]), select) {
+    flex-basis: 120px;
+  }
+  .ld-v0 {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  }
+  .ld-root .tabs {
+    gap: 0;
+  }
+  .ld-grid,
+  .ld-list {
+    gap: var(--sp-4);
+  }
+}
+
+.ld-cover svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  flex: none;
+}
+.ld-v2 .ld-cover svg,
+.ld-v1 .ld-cover svg,
+.ld-fan .ld-cover svg {
+  width: 100%;
+}
+.ld-columns > aside details details {
+  padding-left: var(--sp-4);
+  border-left: 1px solid var(--line);
+}
+.ld-meeting > div:first-child {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.ld-meeting > div:first-child img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.5;
+  z-index: -1;
+}
+.ld-meeting > div:first-child h2,
+.ld-meeting > div:first-child small {
+  text-shadow: 0 1px 3px #000b;
+}
+.ld-meeting > div:first-child h2 {
+  color: white;
+}
+.ld-meeting .ld-line {
+  padding: var(--sp-5);
+}
+.ld-root .ld-art .ld-cover {
+  white-space: normal;
+}
+.ld-panel button,
+.ld-block button,
+.ld-widget button,
+.ld-root .ld-line button,
+.ld-form button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+}
+.ld-caption {
+  flex: 1;
+}
+.ld-grid .ld-tile .ld-info {
+  flex: none;
+}
+.ld-line > h2 {
+  max-width: 100%;
+}
+.ld-sets button strong {
+  font-size: var(--fs-h3);
+  white-space: normal;
+}
+.ld-sets .ld-fan {
+  flex: none;
+}

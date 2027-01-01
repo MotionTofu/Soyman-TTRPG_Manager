@@ -216,6 +216,9 @@ function App() {
                 sound/engine.tsx. */}
             <Route path="/sound-console" element={<SoundConsolePage />} />
             <Route path="/workbook-window/:id" element={<WorkbookPage popout />} />
+            <Route path="/reading-desk/article" element={<main className="app-content ld-frame"><MasteringPage /></main>} />
+            <Route path="/reading-desk/:id/read" element={<main className="app-content ld-frame"><PdfReaderPage /></main>} />
+            <Route path="/reading-desk/:id/markdown" element={<main className="app-content ld-frame"><MarkdownResourcePage /></main>} />
             <Route element={<AppShell />}>
               <Route path="/" element={<HomeRoute />} />
               <Route path="/library" element={<LibraryRoute />} />

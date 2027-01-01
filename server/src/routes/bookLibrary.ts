@@ -7,8 +7,10 @@ import { requireAuth, type AuthedRequest } from "../services/auth";
 import { masteringSummary, validMasteringCover } from "../services/masteringSummary";
 import { assertVaultPath } from "../services/filesystem";
 
+import { workspaceRouter } from "./libraryWorkspace";
 export const bookLibraryRouter = Router();
 bookLibraryRouter.use(requireAuth("gm"));
+bookLibraryRouter.use("/workspace",workspaceRouter);
 type CatalogRow = { id:number; key:string; source_type:'mastering'|'resource'|'workbook'; source_id:number; department_id:number|null; shelf_id:number|null; cover_image:string|null; article_cover:string|null; title:string; content:string|null; category:string; file_path:string|null; system_id:number|null; system_name:string|null; department_name:string|null; section_name:string|null; reading_minutes:number; note_count:number; bookmarked:number; last_opened:string|null; position_json:string|null; mode:string|null; [key:string]:unknown };
 
 function catalog(author:number, id?:number,q='',includeUnplaced=false): CatalogRow[] {

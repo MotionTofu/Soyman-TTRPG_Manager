@@ -6,7 +6,7 @@ import {attachUser,signToken} from "../services/auth";
 import {readFileSync} from "node:fs";
 import {workbooksRouter} from "./workbooks";
 import {bookLibraryRouter} from "./bookLibrary";
-import {validateWorkbookTemplate,workbookMarkdown} from "@soyman/shared";
+import {formerAnswers,validateWorkbookTemplate,workbookMarkdown} from "@soyman/shared";
 const app=express();app.use(express.json({limit:'12mb'}));app.use(attachUser);app.use('/workbooks',workbooksRouter);app.use('/library',bookLibraryRouter);
 let gm:string,other:string;
 beforeAll(()=>{for(const [n,set] of [['workbook-gm',(t:string)=>gm=t],['workbook-other',(t:string)=>other=t]] as const){const id=Number(db.prepare("INSERT INTO users(username,password_hash,role) VALUES(?,'test','gm')").run(n).lastInsertRowid);set(signToken({id,username:n,role:'gm',playerId:null,isAdmin:false,tokenVersion:0}));}});
@@ -35,6 +35,18 @@ describe('универсальные тетради',()=>{
   const upgrade=await auth(request(app).post(`${path}/upgrade`)).send({revision:2,template_id:t.id,mapping:{'day/destination':'day/place'}});expect(upgrade.status).toBe(200);expect(upgrade.body.answers.day).toEqual({place:'Лес',distance:4});expect(upgrade.body.answers._former).toEqual({'day/distance':'День · Путь'});
   const bundle=(await auth(request(app).get(`${path}/export`))).body;expect(bundle.template.version).toBe(2);expect((await auth(request(app).post('/workbooks/import')).send(bundle)).status).toBe(409);bundle.instance.uid='abcdef01-1234-4234-a234-123456789012';const imported=await auth(request(app).post('/workbooks/import')).send(bundle);expect(imported.status).toBe(201);expect(imported.body.answers).toEqual(bundle.instance.answers);
   expect(workbookMarkdown(upgrade.body.template,'Дорога',upgrade.body.answers)).toContain('Сохранённые ответы прежних полей');
+ });
+ it('не подставляет прежний ответ под новый вопрос с тем же ключом без сопоставления',async()=>{
+  const a=await create(),path=`/workbooks/instances/${a.id}`;
+  await auth(request(app).put(path)).send({revision:1,answers:{day:{destination:'Лес',distance:4}}});
+  const next={...template,version:3,sheets:[{...template.sheets[0],fields:[{key:'destination',type:'text',label:'Цель'},template.sheets[0].fields[1]]}]};
+  const t=(await auth(request(app).post('/workbooks/templates')).send(next)).body;
+  const result=await auth(request(app).post(`${path}/upgrade`)).send({revision:2,template_id:t.id,mapping:{'day/distance':'day/distance'}});
+  expect(result.status).toBe(200);
+  const saved=(await auth(request(app).get(path))).body;
+  expect(saved.answers.day.destination).toBeUndefined();
+  expect(saved.answers.day.distance).toBe(4);
+  expect(formerAnswers(saved.template,saved.answers)).toMatchObject([{label:'День · Место',value:'Лес'}]);
  });
  it('связывает несколько книг с одной тетрадью и сохраняет связи при архивации',async()=>{
   const a=await create();const books=[];for(const title of ['Правила пути','Атлас'])books.push((await auth(request(app).post('/library/articles')).send({title,department_id:null,shelf_id:null})).body);

@@ -1,3 +1,4 @@
+import {ReaderTools} from "../../pages/library/ReaderTools";
 import {WorkbookLinks} from "../workbooks/WorkbookLinks";
 import {useEffect,useRef,type ReactNode} from "react";
 import {createPortal} from "react-dom";
@@ -18,10 +19,10 @@ export function FileBookControls({page,pageCount,ready=false,onRestore,readerHea
  const neighbors=useResource<{previous:LibraryBook|null;next:LibraryBook|null}>(bookId?`/book-library/books/${bookId}/neighbors`:null).data;
  const previous=useResource<LibraryBook>(before?`/book-library/books/${before}`:null).data??neighbors?.previous,next=useResource<LibraryBook>(after?`/book-library/books/${after}`:null).data??neighbors?.next;
  useEffect(()=>{
-  if(!bookId||!book||!ready||page==null||!pageCount)return;
+  if(new URLSearchParams(location.search).has("reference")||new URLSearchParams(location.search).has("find")||!bookId||!book||!ready||page==null||!pageCount)return;
   const stored=book.position;
   if(stored.page===page&&stored.pageCount===pageCount&&book.last_opened)return;
-  const timer=setTimeout(()=>{void run(()=>write.put(`/book-library/books/${bookId}/state`,{position:{page,pageCount},opened:true}),{affects:[{path:`/book-library/books/${bookId}`},{path:"/book-library/books?recent=1"}],retry:false});},500);return()=>clearTimeout(timer);},[bookId,book,page,pageCount,ready,run]);
+  const timer=setTimeout(()=>{void run(()=>write.put(`/book-library/books/${bookId}/state`,{position:{page,pageCount},opened:true}),{affects:[{path:`/book-library/books/${bookId}`},{path:"/book-library/books?recent=1"}],retry:false});},500);return()=>clearTimeout(timer);},[bookId,book,page,pageCount,ready,run,location.search]);
  const from=(location.state as {from?:string}|null)?.from??"/mastering";
  const target=(id:number)=>{const url=new URL(from,window.location.origin);url.pathname="/mastering";url.searchParams.set("book",String(id));return url.pathname+url.search;};
  const bookmarkLabel=book?.bookmarked?"Убрать закладку":"В закладки";
@@ -36,6 +37,7 @@ export function FileBookControls({page,pageCount,ready=false,onRestore,readerHea
    readerHeader.metadata,
   )}
   <div className="library-file-controls" aria-label="Книги на полке">
+   {book&&<ReaderTools book={book} page={page}/>}
    {bookId&&<WorkbookLinks bookId={bookId}/>}
    {previous?<Link to={target(previous.id)} title={previous.title} state={{library:{bookId:previous.id,order}}}>← Предыдущая</Link>:<button disabled>← Предыдущая</button>}
    {next?<Link to={target(next.id)} title={next.title} state={{library:{bookId:next.id,order}}}>Следующая →</Link>:<button disabled>Следующая →</button>}

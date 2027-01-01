@@ -14,6 +14,7 @@ export type Card = {
   image?: string;
   path?: Point[];
   color?: string;
+  libraryKey?: string;
   parent?: string;
 };
 export type Item = Card & {
@@ -492,7 +493,7 @@ export type Catalog = ReturnType<typeof catalog>;
 export function compose(d: Sheet, lib: Catalog) {
   const cards = new Map(lib.items),
     pos = { ...lib.placed, ...d.positions };
-  for (const x of d.cards) cards.set(x.id, x);
+  for (const x of d.cards) cards.set(x.id, x.libraryKey ? {...x,url:"/mastering?entry="+encodeURIComponent(x.libraryKey)} : x);
   const visible = new Set(Object.keys(pos).filter((id) => !d.hidden.includes(id) && !d.folded.includes(d.groups[id])));
   for (const id of Object.keys(pos))
     if (!cards.has(id)) cards.set(id, { id, type: kind(id), name: "Источник недоступен", text: id, missing: true });

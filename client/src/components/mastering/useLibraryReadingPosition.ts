@@ -15,7 +15,7 @@ export function useLibraryReadingPosition(book:LibraryBook|undefined,ready:boole
    else if(typeof position.ratio==="number")source.scrollTop=Math.max(0,Math.min(1,position.ratio))*(source.scrollHeight-source.clientHeight);
    restoring=false;
   });
-  const save=()=>{if(restoring)return;const nodes=headings();const node=[...nodes].reverse().find(node=>node.getBoundingClientRect().top<160)??nodes[0];
+  const save=()=>{if(restoring||new URLSearchParams(window.location.search).has("reference")||new URLSearchParams(window.location.search).has("find"))return;const nodes=headings();const node=[...nodes].reverse().find(node=>node.getBoundingClientRect().top<160)??nodes[0];
    const position={ratio:source.scrollTop/Math.max(1,source.scrollHeight-source.clientHeight),heading:node?.textContent??null,headingOffset:node?160-node.getBoundingClientRect().top:0};
    void run(()=>write.put(`/book-library/books/${book.id}/state`,{position,opened:true}),{affects:[{path:`/book-library/books/${book.id}`},{path:"/book-library/books?recent=1"}],retry:false});
   };

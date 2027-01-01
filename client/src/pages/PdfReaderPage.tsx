@@ -619,7 +619,7 @@ export function PdfReaderPage() {
           <Link className="d-btn d-btn--sm" to={returnTo}>← Библиотека</Link>
           <div className="pdf-reader__identity">
             <strong className="pdf-reader__title" title={resource.name}>{resource.name}</strong>
-            <small className="d-mono" ref={setMetadataSlot}>PDF</small>
+            <small className="d-mono">PDF<span ref={setMetadataSlot} /></small>
           </div>
           <span ref={setBookmarkSlot} className="pdf-reader__bookmark-slot" />
           <details className="library-menu">

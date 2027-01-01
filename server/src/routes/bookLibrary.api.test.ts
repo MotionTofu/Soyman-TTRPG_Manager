@@ -12,6 +12,22 @@ beforeAll(()=>{const token=(username:string,role:'gm'|'player')=>{const id=Numbe
 const auth=(r:request.Test,token=gm)=>r.auth(token,{type:'bearer'});
 const create=(title='Статья',data={})=>auth(request(app).post('/library/articles')).send({title,content:'## Заголовок\n\nУНИКАЛЬНАЯ подсказка',department_id:null,shelf_id:null,...data});
 describe('единый книжный каталог',()=>{
+ it('хранит версии памяток отдельно, не даёт подменить чужие данные или потерять карточки',async()=>{
+   const base='/library/workspace';
+   const card={key:'guide',version:0,name:'Погоня',kind:'Памятка',text:'Исход',blocks:[{id:'dice',kind:'Проверка',label:'Риск',value:'2d6'}]};
+   const document={cards:[card],meta:{},quick:[],queue:[],recent:[],inbox:[],sets:[],searches:[],layouts:[{name:'Рабочий стол',blocks:[]}],layout:0,scope:'',view:'Список',session:null,memo:'',compare:[]};
+   const save=(revision:number)=>auth(request(app).put(base)).send({revision,document});
+   expect((await auth(request(app).get(base+'/sources'))).status).toBe(200);
+   expect((await auth(request(app).get(base),player)).status).toBe(403);
+   expect((await save(0)).body.document.cards[0].version).toBe(1);
+   expect((await save(0)).status).toBe(409);
+   card.version=1;card.text='Другое';
+   expect((await save(1)).body.document.cards[0].version).toBe(2);
+   expect((await auth(request(app).get(base+'/versions/guide'))).body[1].text).toBe('Исход');
+   expect((await auth(request(app).get(base+'/versions/guide'),other)).body).toEqual([]);
+   expect((await auth(request(app).get(base),other)).body.document).toBeNull();
+   document.cards=[];expect((await save(2)).status).toBe(409);
+ });
  it('различает источники, ищет русский текст и не передаёт содержимое книг',async()=>{
   const article=await create('Уникальная статья');expect(article.status).toBe(201);
   const document=await auth(request(app).post('/resources')).field('name','Файловая статья').field('scope','global').attach('file',Buffer.from('# Файл'),{filename:'book.md',contentType:'text/markdown'});expect(document.status).toBe(201);

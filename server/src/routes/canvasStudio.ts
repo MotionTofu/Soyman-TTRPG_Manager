@@ -28,6 +28,7 @@ const card = z.strictObject({
     .optional(),
   path: z.array(point).optional(),
   color: z.string().optional(),
+  libraryKey: z.string().min(1).max(240).optional(),
   parent: key.optional(),
 });
 const edge = z.strictObject({

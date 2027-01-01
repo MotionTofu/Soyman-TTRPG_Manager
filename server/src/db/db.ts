@@ -7789,6 +7789,18 @@ SELECT s.id,(SELECT COUNT(*) FROM sessions t WHERE t.campaign_id=s.campaign_id
   note TEXT NOT NULL DEFAULT '',
   PRIMARY KEY(session_id,user_id)
 );`);
+  database.exec(`CREATE TABLE IF NOT EXISTS library_workspaces (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS library_card_versions (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_key TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  PRIMARY KEY(user_id,card_key,version)
+);`);
 }
 
 /**

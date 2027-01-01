@@ -245,7 +245,7 @@ app.use((req, res, next) => {
     p.startsWith("/api/backup");
   const limit = /^\/api\/resources\/\d+\/markdown-content$/.test(p)
     ? "3mb"
-    : p.startsWith("/api/mastering")
+    : p.startsWith("/api/mastering") || p === "/api/book-library/workspace"
     ? "20mb" // Markdown до 10 МБ плюс JSON-экранирование при сохранении книги.
     : p.startsWith("/api/statblocks/import")
     ? "5mb"

@@ -17,6 +17,7 @@ export interface Guest extends Member {
   attended: boolean;
 }
 export interface Material {
+  library?:import("../library/model").Snapshot;
   name: string;
   kind: string;
   text: string;

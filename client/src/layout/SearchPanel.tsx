@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from "react";
+import {LibraryLookup} from "../pages/library/Lookup";
 import { APP_SEARCH_EVENT, entityMark } from "../pageMenu";
 import { Link, useLocation } from "react-router-dom";
 import { useResource } from "../data/hooks";
@@ -234,6 +235,7 @@ export function SearchPanel({ revealed, horizontal, workspace = false, tool = fa
         <SearchFilters id={filtersId} value={filters} scopes={scopes} onChange={setFilters} />
       )}
       <div className="side-search-results">
+        {!isPlayer&&query.trim()&&!activeCount&&<LibraryLookup query={query}/>}
         {entitySearch.searching && (
           <div className="stack search-skeleton" aria-busy="true" aria-label="Загрузка">
             <div className="card search-skeleton-row" />

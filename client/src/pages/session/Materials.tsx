@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Modal } from "../../components/Modal";
 import { Display, Sound } from "../pult/Panels";
@@ -98,6 +99,7 @@ export function Materials({ ctx: { g, p }, tools }: { ctx: Context; tools: Tools
           ))}
         </div>
         <div className="row">
+          <Link to={"/mastering?target="+g.sessionId}>Из Библиотеки</Link>
           <button onClick={() => verify(!check)}>Проверить</button>
           <button className="primary" onClick={() => pick(empty("manual:" + localCard("", "").id))}>
             ＋ Добавить
@@ -226,6 +228,7 @@ export function Materials({ ctx: { g, p }, tools }: { ctx: Context; tools: Tools
                 if (item.name.trim() && (await save(item))) pick(undefined);
               }}
             >
+              {item.library&&<Link to={"/mastering?entry="+encodeURIComponent(item.library.key)}>Открыть источник · {item.library.version?"версия "+item.library.version:"Библиотека"}</Link>}
               <label>
                 Название
                 <input
