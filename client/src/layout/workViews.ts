@@ -21,7 +21,7 @@ export function describeView(path: string): WorkView | null {
   const params = new URLSearchParams(query);
   const object = "/" + section + (id ? "/" + id : "");
   const title = live ? "Пульт" : sections[section];
-  const titles: Record<string,string> = { catalog: "Каталог", workbooks: "Тетради", gallery: "Галерея", audio: "Звук", books: "Книги" };
+  const titles: Record<string,string> = { overview:"Обзор",sound:"Звук",handouts:"Раздатки",views:"Представления",cutscenes:"Катсцены",productions:"Постановки",collections:"Подборки",storage:"Хранилище",catalog: "Каталог", workbooks: "Тетради", gallery: "Галерея", audio: "Звук", books: "Книги" };
   const tab = params.get("tab");
   const detail = tab ? (Object.hasOwn(titles, tab) ? titles[tab] : tab)
     : params.has("sheet") ? "Лист " + params.get("sheet")

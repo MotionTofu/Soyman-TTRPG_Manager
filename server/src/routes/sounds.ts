@@ -27,6 +27,10 @@ interface SoundRow {
 }
 
 function toButton(row: SoundRow) {
+  const copy = row.file_path && path.isAbsolute(row.file_path)
+    ? db.prepare("SELECT file_path FROM media_offline WHERE resource_id=?").get(row.id) as {file_path:string}|undefined
+    : undefined;
+  const file = copy && !isMissing(copy.file_path) ? copy.file_path : row.file_path;
   return {
     resource_id: row.id,
     name: row.name,
@@ -34,8 +38,8 @@ function toButton(row: SoundRow) {
     icon: row.audio_icon,
     icon_url: row.audio_icon_image_path ? toFileUrl(row.audio_icon_image_path) : null,
     pinned: row.audio_pinned === 1,
-    src: fileSrc(row.id, row.file_path),
-    missing: isMissing(row.file_path),
+    src: fileSrc(row.id, file),
+    missing: isMissing(file),
   };
 }
 

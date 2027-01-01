@@ -62,6 +62,28 @@ it("проверяет содержимое носителя и сохраняе
     await api().get("/api/"+endpoint).auth(player,{type:"bearer"}).expect(403);
 });
 
+it("проверяет папку без записи и оставляет копию при отключении оригинала",async()=>{
+  const folder=path.join(media,"offline");
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder,"night.wav"),"example");
+  const {source}=(await post("connect").send({path:folder}).expect(200)).body;
+  const {id}=(await get("catalog")).body.items[0];
+  const input={id,revision:0,confirm:true};
+  await post("offline").send({...input,confirm:false}).expect(400);
+  await post("offline").send(input).expect(200);
+  await post("offline").send(input).expect(409);
+  fs.writeFileSync(path.join(folder,"rain.wav"),"added");
+  fs.writeFileSync(path.join(folder,"night.wav"),"changed");
+  expect((await get("catalog/inspect/"+source).expect(200)).body).toEqual({added:["rain.wav"],changed:["night.wav"],missing:[]});
+  await post("offline").send({...input,revision:1}).expect(409);
+  fs.renameSync(folder,folder+"-unplugged");
+  const {sources}=(await get("media/catalog").expect(200)).body;
+  const clip=sources.find((x:{key:string})=>x.key==="resource:"+id);
+  expect(clip).toMatchObject({offline:1,missing:false});
+  expect(clip.offlineUrl).toContain("/files/");
+  expect(sources.some((x:{name:string})=>x.name==="rain.wav")).toBe(false);
+  expect((await get("catalog/storage")).body.history[0].action).toContain("night.wav");
+});
 it("не полагается на устаревший индекс физических копий",async()=>{
   const [a,b,c]=["a","b","c"].map(name=>path.join(VAULT_ROOT,name));
   const buf=Buffer.from("one");

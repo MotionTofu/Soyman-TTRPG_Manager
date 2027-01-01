@@ -1,0 +1,115 @@
+.mt-stage {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  aspect-ratio: 16/9;
+  background: #080908;
+  color: white;
+  container-type: inline-size;
+}
+.mt-layer {
+  position: absolute;
+  inset-inline-start: var(--mx);
+  inset-block-start: var(--my);
+  inline-size: var(--mw);
+  block-size: auto;
+  max-inline-size: none;
+  transform: scale(var(--mz));
+  object-fit: contain;
+}
+.mt-layer:first-child {
+  block-size: 100%;
+  object-fit: cover;
+}
+.mt-layer {
+  opacity: var(--ma);
+}
+.mt-filter-mono {
+  filter: grayscale(1);
+}
+.mt-filter-night {
+  filter: brightness(0.62) saturate(0.72) hue-rotate(15deg);
+}
+.mt-filter-old {
+  filter: sepia(0.75);
+}
+.mt-projection {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+.mt-projection .mt-stage {
+  inline-size: min(100vw, 177.77vh);
+}
+.mt-stage .mt-caption {
+  position: absolute;
+  inset: auto 0 0;
+  text-align: center;
+  padding: 4%;
+  background: linear-gradient(transparent, #000c);
+  color: white;
+  white-space: pre-wrap;
+}
+.mt-stage .mt-paper {
+  position: absolute;
+  inset: 5% 10%;
+  overflow: auto;
+  background: #f0e2bf;
+  color: #372816;
+  font-family: Georgia, serif;
+  padding: 5%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0 4cqw #0006;
+}
+.mt-published {
+  background: #f0e2bf;
+  color: #372816;
+  font-family: Georgia, serif;
+  padding: 5%;
+  overflow-wrap: anywhere;
+}
+.mt-published img {
+  display: block;
+  max-inline-size: 100%;
+  margin: 1em auto;
+}
+.mt-stage .mt-paper-news, .mt-published.mt-paper-news {
+  background: #e8e7dd;
+  color: #201f19;
+}
+.mt-stage .mt-paper-news strong, .mt-published.mt-paper-news strong {
+  display: block;
+  border-block: 3px double;
+  text-align: center;
+}
+.mt-stage .mt-paper-type, .mt-published.mt-paper-type {
+  background: #faf9ef;
+  color: #292620;
+  font-family: monospace;
+}
+.mt-fx-fog:after,
+.mt-fx-alert:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at bottom, #efc69666, transparent 70%);
+}
+.mt-fx-alert:after {
+  background: none;
+  box-shadow: inset 0 0 10cqw #ef271796;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mt-motion > .mt-layer:first-child {
+    animation: mtZoom 14s alternate infinite ease-in-out;
+  }
+  @keyframes mtZoom {
+    to {
+      scale: 1.16;
+    }
+  }
+}

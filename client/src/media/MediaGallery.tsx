@@ -39,7 +39,7 @@ export function MediaGallery({ frame }: { frame: GalleryFrame }) {
   const [promptDialog, prompt] = usePrompt();
   const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null);
   const [viewId, setViewId] = useState<number | null>(null);
-  const [dialog, setDialog] = useState<"album" | "upload" | null>(null);
+  const [dialog, setDialog] = useState<"album" | "upload" | null>(params.has("upload")?"upload":null);
   const [showMoreOwners, setShowMoreOwners] = useState(false);
 
   const owners = new Map<string, Owner>();

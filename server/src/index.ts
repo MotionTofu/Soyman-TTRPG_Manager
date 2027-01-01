@@ -38,6 +38,7 @@ import { playersRouter } from "./routes/players";
 import { campaignsRouter } from "./routes/campaigns";
 import { sessionsRouter } from "./routes/sessions";
 import { sessionNotesRouter } from "./routes/sessionNotes";
+import { mediaRouter } from "./routes/media";
 import { catalogRouter } from "./routes/catalog";
 import { resourcesRouter } from "./routes/resources";
 import { pdfNotesRouter } from "./routes/pdfNotes";
@@ -245,7 +246,9 @@ app.use((req, res, next) => {
     p.startsWith("/api/backup");
   const limit = /^\/api\/resources\/\d+\/markdown-content$/.test(p)
     ? "3mb"
-    : p.startsWith("/api/mastering") || p === "/api/book-library/workspace"
+    : /^\/api\/sessions\/\d+\/profile\/publication$/.test(p)
+    ? "16mb"
+    : p.startsWith("/api/mastering") || p === "/api/book-library/workspace" || p === "/api/media"
     ? "20mb" // Markdown до 10 МБ плюс JSON-экранирование при сохранении книги.
     : p.startsWith("/api/statblocks/import")
     ? "5mb"
@@ -504,6 +507,7 @@ app.use("/api/campaigns", campaignsRouter);
 // Раньше sessionsRouter: иначе GET /live уходит в его /:id.
 app.use("/api/sessions", sessionNotesRouter);
 app.use("/api/sessions", sessionsRouter);
+app.use("/api/media", mediaRouter);
 app.use("/api/catalog", catalogRouter);
 app.use("/api/resources", pdfNotesRouter);
 app.use("/api/pdf-entity-sources", pdfEntitySourcesRouter);

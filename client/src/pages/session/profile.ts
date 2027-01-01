@@ -27,7 +27,7 @@ export interface Material {
   hidden: boolean;
   shown?: boolean;
 }
-export type Handout = { id: string; name: string; text: string };
+export type Handout = { id: string; name: string; text: string; design?: { paper: string; images: string[] } };
 export type Publication = { revision: number; recap: string; materials: Handout[] };
 export type Data = {
   focus: string[];

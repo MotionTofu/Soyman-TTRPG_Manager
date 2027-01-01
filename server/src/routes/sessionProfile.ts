@@ -144,10 +144,14 @@ sessionProfile.get("/", (_, res) => {
   const row: Row = res.locals.row;
   res.json({ ...readSessionProfile(row.id), publication: publication(row.id) });
 });
-// На сторону игрока отправляются лишь специально подготовленные открытые тексты.
+// Только готовый снимок. Ссылок на файлы, идентификаторов источников и заметок в нём нет.
+const design = z.object({
+  paper: z.enum(["letter", "type", "news"]),
+  images: z.array(z.string().max(1500000).regex(/^data:image\/webp;base64,UklGR[A-Za-z0-9+/]+=*$/)).max(12),
+}).strict();
 sessionProfile.put("/publication", (req, res) => {
   const parsed = z
-    .object({ revision: z.int(), recap: text, materials: z.array(z.object({ id: key, name: key, text }).strict()) })
+    .object({ revision: z.int(), recap: text, materials: z.array(z.object({ id: key, name: key, text, design: design.optional() }).strict()) })
     .strict()
     .safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Проверьте содержимое публикации" });

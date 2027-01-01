@@ -33,7 +33,7 @@ export function SoundLibraryTab() {
   const folders = folderState.data ?? NO_FOLDERS;
   const missing = useResource<MissingFile[]>("/files/missing").data ?? NO_MISSING;
   const [relink, setRelink] = useState<MissingFile | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(()=>Number(new URLSearchParams(location.search).get("track"))||null);
   const [uploading, setUploading] = useState<AudioRole | null>(null);
   const [query, setQuery] = useState("");
   const refresh = useCallback(() => afterWrite(SOUND_LIBRARY_AFFECTS), [afterWrite]);
@@ -147,7 +147,7 @@ export function SoundLibraryTab() {
         <div className="sl-alert-title">{missingAudio.length} звуков не найдено</div>
         <div className="sl-alert-note">В пульте эти кнопки погашены заранее — разобрать лучше сейчас, а не за столом.</div>
       </div>
-      <button className="d-btn d-btn--sm" onClick={() => setRelink(missingAudio[0])}>Разобрать</button>
+      {missingAudio[0].file_path&&<button className="d-btn d-btn--sm" onClick={() => setRelink(missingAudio[0])}>Разобрать</button>}
     </div>}
     {folderState.error && <div className="sl-alert" role="alert">
       <span>Не удалось загрузить папки: {folderState.error}</span>
@@ -165,7 +165,7 @@ export function SoundLibraryTab() {
       onPatch={(body) => patch(editing.resource_id, body)}
       onDeleted={() => { closeEditor(); refresh(); }}
       onRelink={() => {
-        setRelink(missing.find((m) => m.resource_id === editing.resource_id) ?? null);
+        setRelink(missing.find((m) => m.file_path && m.resource_id === editing.resource_id) ?? null);
         closeEditor();
       }}
       onClose={closeEditor} />}

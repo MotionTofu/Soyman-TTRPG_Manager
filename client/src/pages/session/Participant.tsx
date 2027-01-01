@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useResource, write, errorText } from "../../data/hooks";
 import type { Handout } from "./profile";
+import "../../media/stage.css";
 
 type Entry = { revision: number; note: string; reply: string; editable: boolean };
 type Preview = { recap: string; materials: Omit<Handout, "id">[] };
@@ -9,9 +10,10 @@ export function PlayerPreview({ pub }: { pub?: Preview }) {
     <>
       {pub?.recap ? <p className="prewrap">{pub.recap}</p> : <p>Пересказ пока не опубликован.</p>}
       {pub?.materials.map((a, i) => (
-        <section key={i}>
+        <section key={i} className={a.design ? "mt-published mt-paper-" + a.design.paper : undefined}>
           <strong>{a.name}</strong>
           <p className="prewrap">{a.text}</p>
+          {a.design?.images.map((src,j)=><img key={j} src={src} alt={a.name+" · "+(j+1)} />)}
         </section>
       ))}
     </>

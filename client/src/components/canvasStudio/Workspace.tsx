@@ -1,3 +1,4 @@
+import { LinkedMedia } from "../../media/LinkedMedia";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAfterWrite, useResource, write } from "../../data/hooks";
@@ -406,6 +407,7 @@ function Studio({
       )}
       {(panel === "lib" || panel === "structure") && (
         <>
+          {base.board_id&&!b.player&&<LinkedMedia board={base.board_id}/>}
           <input type="search" placeholder="Поиск по материалам" value={q} onChange={(e) => search(e.target.value)} />
           <select aria-label="Раздел" value={category} onChange={(e) => choose(e.target.value)}>
             <option value="">Все разделы</option>

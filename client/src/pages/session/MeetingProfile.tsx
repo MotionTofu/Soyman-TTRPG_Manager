@@ -1,3 +1,4 @@
+import { LinkedMedia } from "../../media/LinkedMedia";
 import { PlayerPreview } from "./Participant";
 import { useState, type ReactNode, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -435,7 +436,7 @@ export function MeetingProfile(tools: Tools) {
                 }
               />
             )}
-            {tab === "Материалы" && <Materials ctx={ctx} tools={tools} />}
+            {tab === "Материалы" && <><LinkedMedia meeting={id}/><Materials ctx={ctx} tools={tools} /></>}
             {(tab === "Итоги" || (held && tab === "Обзор")) && (
               <Results
                 ctx={ctx}

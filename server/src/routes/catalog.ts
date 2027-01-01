@@ -5,7 +5,7 @@ import crypto from "node:crypto";
 import { db } from "../db/db";
 import { requireAdmin } from "../services/auth";
 import { assertPathInside } from "../services/pathSafety";
-import { assertVaultPath, isVaultPath, toFileUrl } from "../services/filesystem";
+import { assertVaultPath, isVaultPath, toFileUrl, VAULT_ROOT } from "../services/filesystem";
 
 // Только явно разрешённые оператором корни. Привязка не путешествует с БД.
 function permitted(file: string) {
@@ -25,6 +25,9 @@ type Entry = {source: string; member: string; digest: string; kind: string};
 function original(row: Entry) {
   const root = permitted(fs.readFileSync(binding(row.source), "utf8"));
   return row.kind === "single" ? root : assertPathInside(root, path.join(root, row.member));
+}
+export function catalogAvailable(entry: Entry){
+  try{return fs.statSync(original(entry)).isFile()}catch{return false}
 }
 async function digest(file: string) {
   const hash = crypto.createHash("sha256");
@@ -69,6 +72,63 @@ catalogRouter.get("/", (req,res) => {
   })});
 });
 
+export function mediaOperation(action:string) {
+  db.prepare("INSERT INTO media_operations(action) VALUES(?)").run(action);
+}
+catalogRouter.get("/storage",(_req,res)=>{
+  res.json({
+    sources:db.prepare("SELECT id,label FROM catalog_sources ORDER BY label").all(),
+    history:db.prepare("SELECT * FROM media_operations ORDER BY id DESC LIMIT 100").all()
+  });
+});
+catalogRouter.get("/inspect/:source",async(req,res)=>{
+  const profile=db.name, source=req.params.source;
+  const row=db.prepare("SELECT kind FROM catalog_sources WHERE id=?").get(source) as {kind:string}|undefined;
+  if(!row)return res.sendStatus(404);
+  try{
+    const root=permitted(fs.readFileSync(binding(source),"utf8"));
+    const known=db.prepare("SELECT member,digest FROM catalog_entries WHERE source=?").all(source) as Entry[];
+    const current=new Map<string,string>();
+    if(row.kind==="single")current.set("",await digest(root));
+    else for await(const file of walk(root))current.set(path.relative(root,file).split(path.sep).join("/"),await digest(file));
+    if(db.name!==profile)return res.sendStatus(409);
+    const missing:string[]=[],changed:string[]=[];
+    for(const entry of known){
+      if(!current.has(entry.member))missing.push(entry.member||path.basename(root));
+      else if(current.get(entry.member)!==entry.digest)changed.push(entry.member||path.basename(root));
+      current.delete(entry.member);
+    }
+    res.json({missing,changed,added:[...current.keys()]});
+  }catch{res.status(409).json({error:"Источник недоступен. Проверьте подключение носителя."});}
+});
+catalogRouter.post("/offline",async(req,res)=>{
+  const {id,revision,confirm}=req.body;
+  if(!Number.isSafeInteger(id)||!Number.isSafeInteger(revision)||confirm!==true)return res.sendStatus(400);
+  const profile=db.name, vault=VAULT_ROOT;
+  const read=db.prepare(`SELECT r.name,r.file_path,e.source,e.member,e.digest,s.kind,coalesce(o.revision,0) revision
+    FROM resources r LEFT JOIN catalog_entries e ON e.resource_id=r.id LEFT JOIN catalog_sources s ON s.id=e.source
+    LEFT JOIN media_offline o ON o.resource_id=r.id WHERE r.id=? AND r.archived_at IS NULL`);
+  const row=read.get(id) as (Entry & {name:string;file_path:string;revision:number})|undefined;
+  if(!row||row.revision!==revision)return res.status(409).json({error:"Карточка изменилась. Обновите список."});
+  try{
+    const file=row.source?original(row):permitted(row.file_path);
+    const ext=path.extname(file).toLowerCase();
+    if(!/^\.(png|webp|jpe?g|avif|gif|wav|ogg|mp3|m4a|flac|opus)$/.test(ext)||isVaultPath(file))throw Error();
+    const hash=await digest(file);
+    if((row.source && hash!==row.digest)||db.name!==profile||VAULT_ROOT!==vault)throw Error();
+    const relative=path.join("Resources","Offline",hash+ext);
+    const dest=assertVaultPath(relative);
+    fs.mkdirSync(path.dirname(dest),{recursive:true});
+    if(!fs.existsSync(dest))await fs.promises.copyFile(file,dest,fs.constants.COPYFILE_EXCL);
+    if(await digest(dest)!==hash||db.name!==profile||VAULT_ROOT!==vault||JSON.stringify(row)!==JSON.stringify(read.get(id)))throw Error();
+    db.transaction(()=>{
+      db.prepare(`INSERT INTO media_offline(resource_id,file_path,digest,revision) VALUES(?,?,?,1)
+       ON CONFLICT(resource_id) DO UPDATE SET file_path=excluded.file_path,digest=excluded.digest,revision=revision+1`).run(id,relative,hash);
+      mediaOperation("Копия офлайн · "+row.name+" · №"+(revision+1));
+    })();
+    res.json({revision:revision+1});
+  }catch{res.status(409).json({error:"Проверьте доступ к источнику, разрешённые папки и совпадение содержимого."});}
+});
 catalogRouter.post("/connect",async (req,res)=>{
   const profile = db.name;
   try {
@@ -108,6 +168,7 @@ catalogRouter.post("/connect",async (req,res)=>{
         const id=card.run(crypto.randomUUID(),path.basename(member || target)).lastInsertRowid;
         entry.run(id,source,member,hash);
       }
+      mediaOperation((prior?"Проверена привязка · ":"Подключён источник · ")+path.basename(target)+" · добавлено "+entries.size);
       fs.renameSync(tmp,location);
     })();
     res.json({source,added:entries.size});
@@ -141,10 +202,12 @@ catalogRouter.post("/merge",async (req,res)=>{
     if (hashes[0]!==hashes[1] || db.name!==profile || JSON.stringify(rows)!==JSON.stringify(read.all(alias,primary))) return res.sendStatus(409);
     if (db.prepare("SELECT 1 FROM catalog_aliases WHERE alias IN (?,?) OR primary_id=?").get(alias,primary,alias)) return res.sendStatus(409);
     db.prepare("INSERT INTO catalog_aliases VALUES(?,?)").run(alias,primary);
+    mediaOperation("Объединены карточки №"+alias+" и №"+primary);
     res.json({alias,primary});
   } catch { res.sendStatus(409); }
 });
 catalogRouter.delete("/merge/:id",(req,res)=>{
-  db.prepare("DELETE FROM catalog_aliases WHERE alias=?").run(req.params.id);
+  if(db.prepare("DELETE FROM catalog_aliases WHERE alias=?").run(req.params.id).changes)
+    mediaOperation("Разделены карточки · №"+req.params.id);
   res.json({ok:true});
 });

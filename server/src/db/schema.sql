@@ -386,13 +386,11 @@ CREATE TABLE IF NOT EXISTS workbench_blocks (
 -- Named, manually-ordered collections of audio resources. A session can
 -- either own playlists directly or attach a setting's playlist via
 -- generic_links (section='attached_playlist') to reuse it without copying.
--- Плейлист остался ровно под одну роль — боевую тему пульта: она одна на всю
--- кампанию и переиспользуется, поэтому её имеет смысл держать отдельно от
--- наборов. Плейлистов сеттинга и сессии больше нет, их работу делает набор.
+-- Прежние списки сохраняются вместе с составом и ссылками.
 CREATE TABLE IF NOT EXISTS playlists (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
-  scope TEXT NOT NULL, -- battle (session | setting — только в старых базах, чистятся миграцией)
+  scope TEXT NOT NULL, -- battle, session, setting
   session_id INTEGER REFERENCES sessions(id) ON DELETE CASCADE,
   setting_id INTEGER REFERENCES settings(id) ON DELETE CASCADE,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -2593,6 +2591,29 @@ CREATE TABLE IF NOT EXISTS session_publications (
   revision INTEGER NOT NULL DEFAULT 0,
   recap TEXT NOT NULL DEFAULT '',
   materials TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS media_workspaces (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_versions (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_key TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  PRIMARY KEY(user_id,card_key,version)
+);
+CREATE TABLE IF NOT EXISTS media_offline (
+  resource_id INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_operations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS session_personal_notes (
   session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,

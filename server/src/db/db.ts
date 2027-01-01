@@ -5608,41 +5608,8 @@ function migrateDatabase(database: Database.Database, dbDir: string): void {
     );
   }
 
-  // Разовая чистка: владелец решил не переносить ни один из старых плейлистов
-  // (все шесть были пробными или уже неактуальными), поэтому переезда состава
-  // здесь нет — только роспуск списков. Сами звуки не трогаются: удаляются
-  // playlists и playlist_items, а ресурсы остаются в библиотеке.
-  //
-  // Признак «уже сделано» — колонка scope: у боевых тем она 'battle', и
-  // старые строки со scope 'session'/'setting' после чистки не появляются.
-  if (tableExists(database, "playlists")) {
-    const legacy = database
-      .prepare("SELECT COUNT(*) AS c FROM playlists WHERE scope IN ('session', 'setting')")
-      .get() as { c: number };
-    if (legacy.c > 0) {
-      const purge = database.transaction(() => {
-        database.exec(
-          `DELETE FROM playlist_items WHERE playlist_id IN
-             (SELECT id FROM playlists WHERE scope IN ('session', 'setting'))`
-        );
-        database.exec(
-          `UPDATE sessions SET battle_playlist_id = NULL WHERE battle_playlist_id IN
-             (SELECT id FROM playlists WHERE scope IN ('session', 'setting'))`
-        );
-        database.exec("DELETE FROM resource_setting_links WHERE owner_type = 'playlist'");
-        database.exec("DELETE FROM playlists WHERE scope IN ('session', 'setting')");
-      });
-      purge();
-    }
-  }
-
-  // Плейлист набора заменён его собственным списком треков. Колонку убираем,
-  // а не оставляем пустой: оставленная, она стала бы вторым источником
-  // истины про Бэкграунд, который однажды разойдётся с первым.
-  if (columnExists(database, "sound_sets", "background_playlist_id")) {
-    database.exec("ALTER TABLE sound_sets DROP COLUMN background_playlist_id");
-  }
-
+  // Медиатека читает старые плейлисты и связи на месте. В старых базах
+  // background_playlist_id остаётся источником ссылки исходного набора.
   // Разрез «Имя [Original]» стоит и здесь, на своём прежнем месте: записи,
   // заведённые шагами выше, могли прийти со скобкой в имени. Шаг идемпотентен.
   splitBracketNames(database);
@@ -7800,6 +7767,30 @@ CREATE TABLE IF NOT EXISTS library_card_versions (
   version INTEGER NOT NULL,
   snapshot TEXT NOT NULL,
   PRIMARY KEY(user_id,card_key,version)
+);`);
+  database.exec(`CREATE TABLE IF NOT EXISTS media_workspaces (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  revision INTEGER NOT NULL,
+  document TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_versions (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  card_key TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  snapshot TEXT NOT NULL,
+  PRIMARY KEY(user_id,card_key,version)
+);
+CREATE TABLE IF NOT EXISTS media_offline (
+  resource_id INTEGER PRIMARY KEY REFERENCES resources(id) ON DELETE CASCADE,
+  file_path TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  revision INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS media_operations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  action TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+
 );`);
 }
 

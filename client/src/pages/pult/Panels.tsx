@@ -1,3 +1,4 @@
+import {LinkedMedia} from "../../media/LinkedMedia";
 import {MeetingAid} from "../library/Aid";
 import {LibraryLookup} from "../library/Lookup";
 import {type Envelope,sceneKey} from "../session/profile";
@@ -320,7 +321,7 @@ function Bag({ g }: { g: Game }) {
 function Handouts({g}:{g:Game}){
  const profile=useResource<Envelope>(g.base+"/profile").data
  const materials=Object.values(profile?.document.materials??{}).filter(x=>!x.hidden&&(x.pinned||x.ready||x.scenes.includes(g.actual?.id?sceneKey(g.actual.id):g.local?.source??"")))
- return <><LibraryLookup g={g} materials={materials}/>{materials.map((x,i)=><details key={x.library?.key||i}><summary>{x.name} · {x.kind}</summary><p>{x.text}</p><MeetingAid g={g} item={x}/></details>)}
+ return <><LinkedMedia meeting={g.sessionId} scene={g.actual?.id} readOnly={g.test}/><LibraryLookup g={g} materials={materials}/>{materials.map((x,i)=><details key={x.library?.key||i}><summary>{x.name} · {x.kind}</summary><p>{x.text}</p><MeetingAid g={g} item={x}/></details>)}
  <Link to={g.base+"?tab=Материалы"}>Материалы встречи →</Link></>
 }
 export function Widget({ g, name, idea }: Props & { name: string }) {

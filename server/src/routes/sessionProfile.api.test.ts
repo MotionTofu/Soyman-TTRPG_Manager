@@ -113,6 +113,16 @@ it("Игрок видит только опубликованные поля с�
     materials: [{ name: "Улика", text: "Карта" }],
   });
   expect(result.text).not.toContain("Тайна");
+  const design={paper:"news",images:["data:image/webp;base64,UklGRg=="]};
+  const publish=(images:string[])=>api.put(path+"/publication").send({
+    revision:1,recap:"Встреча",materials:[{...body.materials[0],design:{...design,images}}]
+  });
+  await publish(["/files/private.webp"]).expect(400);
+  await publish(design.images).expect(200);
+  const shown=await api.get(url).set("player", String(p)).expect(200);
+  expect(shown.body.schedule[0].publication.materials[0]).toEqual({name:"Улика",text:"Карта",design});
+  await api.put(path+"/publication").send({revision:2,recap:"Встреча",materials:[]}).expect(200);
+  expect((await api.get(url).set("player",String(p))).text).not.toContain("UklGRg");
 });
 it("Внешний расчёт не создаёт начислений, проведение задним числом не сдвигает номер", async () => {
   const { s, c, path } = fixture();

@@ -1,3 +1,4 @@
+import { MediaReceiver } from "../media/Stage";
 import { useEffect, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,7 @@ export function PresentationShowPage() {
   const gm = user?.role === "gm";
   const client = useQueryClient();
   const frame = useResource<PlayerDisplayFrame>(gm ? PLAYER_FRAME_PATH : null, { pollMs: 2000 }).data ?? null;
+  const controller=useResource<PlayerDisplayState>(gm ? PLAYER_DISPLAY_PATH : null, {pollMs:2000}).data
   const size = useRef<{ w: number | null; h: number | null }>({ w: null, h: null });
   size.current = { w: frame?.display.screen_w ?? null, h: frame?.display.screen_h ?? null };
   useEffect(() => {
@@ -45,5 +47,5 @@ export function PresentationShowPage() {
     schedule(); window.addEventListener("resize", schedule);
     return () => { clearTimeout(timer); window.removeEventListener("resize", schedule); };
   }, [gm, loaded, client, id, frame?.playKey]);
-  return <><PlayerDisplaySurface frame={gm ? frame : null} onError={reportCutsceneDisplayError} /><FullscreenButton /></>;
+  return <><PlayerDisplaySurface frame={gm ? frame : null} onError={reportCutsceneDisplayError} /><MediaReceiver key={(frame?.playKey??'')+String(controller?.revision)} enabled={gm && loaded && !!controller && !controller.owner && !frame?.visualPlayback}/><FullscreenButton /></>;
 }

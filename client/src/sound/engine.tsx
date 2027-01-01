@@ -14,7 +14,7 @@ import { readResource } from "../data/imperative";
 import { useAudioPlayer } from "../audioPlayer";
 import { onCommand, publishState, type SoundCommand } from "./bus";
 import type { PlaylistDetail } from "../types";
-import type { ChannelKey, ConsolePayload, SoundState } from "./types";
+import type { ChannelKey, ConsolePayload, SoundState, SoundButton } from "./types";
 import type { CutsceneAudioReturnSnapshot, CutsceneAudioScope, CutsceneBackgroundQueueSnapshot, CutsceneLoopChannelSnapshot } from "@shared/cutscenes/types";
 import { audioAuthority, useAudioOwnership } from "./audioOwnership";
 import { CutsceneAudioController, type ApplicationAudioPort } from "./cutsceneAudio";
@@ -467,6 +467,7 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
   // Состав играющего набора — под наблюдением слоя данных: правка набора или
   // звука в любом окне перечитывает его, и пульт сразу показывает новый состав.
   // Звучащее при этом не перезапускается — как и раньше при `reload`.
+  const library = useResource<SoundButton[]>(gm ? "/sounds" : null).data;
   const liveConsole = useResource<ConsolePayload>(gm ? consolePath(setId) : null).data;
   useEffect(() => {
     if (!liveConsole) return;
@@ -493,28 +494,28 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
     (resourceId: number | null) => {
       if (!audioAuthority.allows("ambient")) return;
       const next = resourceId === ambientId ? null : resourceId;
-      const button = data?.ambient.find((b) => b.resource_id === next);
+      const button = next === null ? undefined : data?.ambient.find((b) => b.resource_id === next) ?? library?.find((b) => b.role === "ambient" && b.resource_id === next);
       if (next !== null && (!button || button.missing)) return;
       setAmbientId(next);
       setAmbientStopped(false);
       setSilenceState(false);
       switchLoop(ambientDeck, button?.src ?? null, gainFor("ambient", duckingId !== null, false));
     },
-    [ambientId, data, duckingId, gainFor, switchLoop, setAmbientId, setAmbientStopped, setSilenceState]
+    [ambientId, data, library, duckingId, gainFor, switchLoop, setAmbientId, setAmbientStopped, setSilenceState]
   );
 
   const playWeather = useCallback(
     (resourceId: number | null) => {
       if (!audioAuthority.allows("weather")) return;
       const next = resourceId === weatherId ? null : resourceId;
-      const button = data?.weather.find((b) => b.resource_id === next);
+      const button = next === null ? undefined : data?.weather.find((b) => b.resource_id === next) ?? library?.find((b) => b.role === "weather" && b.resource_id === next);
       if (next !== null && (!button || button.missing)) return;
       setWeatherId(next);
       setWeatherStopped(false);
       setSilenceState(false);
       switchLoop(weatherDeck, button?.src ?? null, gainFor("weather", duckingId !== null, false));
     },
-    [weatherId, data, duckingId, gainFor, switchLoop, setWeatherId, setWeatherStopped, setSilenceState]
+    [weatherId, data, library, duckingId, gainFor, switchLoop, setWeatherId, setWeatherStopped, setSilenceState]
   );
 
   // Стингер обрывает предыдущий: два «Боя» внахлёст — это не эффект, а каша.
@@ -522,7 +523,7 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
     (resourceId: number) => {
       if (!audioAuthority.allows("stinger")) return;
       const epoch = audioAuthority.epoch("stinger");
-      const button = data?.stingers.find((b) => b.resource_id === resourceId);
+      const button = data?.stingers.find((b) => b.resource_id === resourceId) ?? library?.find((b)=>b.resource_id===resourceId && b.role==="stinger");
       const el = stingerRef.current;
       if (!button || button.missing || !button.src || !el) return;
       setSilenceState(false);
@@ -540,7 +541,7 @@ export function SoundEngineProvider({ children }: { children: ReactNode }) {
         setStingerPlaying(false);
       });
     },
-    [data, gainFor, setSilenceState, setStingerPlaying, setDuckingId]
+    [data, library, gainFor, setSilenceState, setStingerPlaying, setDuckingId]
   );
 
   // Стоп в центре ручки. Один жест на канал: звучит — выключить, выключен —

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { mediaOperation } from "./catalog";
 import fs from "fs";
 import path from "path";
 import { db } from "../db/db";
@@ -9,7 +10,7 @@ import {
 } from "../services/fileHealth";
 import { vaultAbs, VAULT_ROOT } from "../services/filesystem";
 import { signPath } from "../services/signedUrl";
-import { requireAuth } from "../services/auth";
+import { requireAuth,type AuthedRequest } from "../services/auth";
 import { isPdfNoteDocument, isPrivatePdfNotesPath } from "../services/pdfNoteMarkdown";
 
 function isInsideVault(p: string): boolean {
@@ -50,14 +51,19 @@ filesRouter.get("/raw/:id", (req, res) => {
 // Все ресурсы с файлом, которого нет на диске. Пульт зовёт это при открытии,
 // чтобы погасить кнопки заранее: узнавать о пропаже в момент, когда звук
 // нужен, — худший из возможных моментов.
-filesRouter.get("/missing", (_req, res) => {
-  res.json(findMissingFiles());
+function canRecover(req:AuthedRequest){
+  return req.user?.isAdmin && !req.get("forwarded") && !req.get("x-forwarded-for") && ["127.0.0.1","::1","::ffff:127.0.0.1"].includes(req.socket.remoteAddress??"");
+}
+filesRouter.get("/missing", (req:AuthedRequest, res) => {
+  const missing=findMissingFiles();
+  res.json(canRecover(req)?missing:missing.map(m=>({...m,file_path:"",file_name:""})));
 });
 
 // Указали новое место одному файлу — заодно смотрим, не лежат ли в этой же
 // папке остальные пропавшие. Кандидаты возвращаются списком; применяет их
 // человек отметками (см. /relink-batch), а не мы молча.
-filesRouter.post("/relink", (req, res) => {
+filesRouter.post("/relink", (req:AuthedRequest, res) => {
+  if(!canRecover(req))return res.sendStatus(403);
   const { resource_id, new_path } = req.body as { resource_id?: number; new_path?: string };
   if (!resource_id || !new_path) {
     return res.status(400).json({ error: "нужны resource_id и new_path" });
@@ -73,13 +79,15 @@ filesRouter.post("/relink", (req, res) => {
     return res.status(400).json({ error: "по этому пути файла нет" });
   }
   relinkResource(resource_id, normalized);
+  mediaOperation("Восстановлена привязка · №"+resource_id);
   res.json({
     ok: true,
     candidates: findRelinkCandidates(path.dirname(normalized), resource_id),
   });
 });
 
-filesRouter.post("/relink-batch", (req, res) => {
+filesRouter.post("/relink-batch", (req:AuthedRequest, res) => {
+  if(!canRecover(req))return res.sendStatus(403);
   const { items } = req.body as { items?: { resource_id: number; new_path: string }[] };
   if (!Array.isArray(items)) return res.status(400).json({ error: "нужен items" });
   const apply = db.transaction(() => {
@@ -90,6 +98,7 @@ filesRouter.post("/relink-batch", (req, res) => {
       if (!isInsideVault(normalized)) continue;
       if (!fs.existsSync(normalized)) continue;
       relinkResource(item.resource_id, normalized);
+      mediaOperation("Восстановлена привязка · №"+item.resource_id);
     }
   });
   apply();

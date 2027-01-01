@@ -83,6 +83,9 @@ export function SoundConsolePage() {
   }, [activeTrackName]);
 
   const run = useAction();
+  const [outside,showOutside]=useState<"ambient"|"weather"|null>(null)
+  const [needle,searchOutside]=useState("")
+  const library=useResource<SoundButton[]>(outside?"/sounds":null)
   const sets = useResource<SoundSetSummary[]>("/sound-sets").data ?? NO_SETS;
   // Битые файлы проверяются при открытии, а не в момент нажатия: узнавать о
   // пропаже, когда звук уже нужен, — худший из возможных моментов.
@@ -397,9 +400,7 @@ export function SoundConsolePage() {
                     />
                   ))}
                 </div>
-                <button type="button" className="sc-more">
-                  Ещё · вся библиотека
-                </button>
+
               </>
             ) : (
               <p className="sc-empty">
@@ -408,6 +409,10 @@ export function SoundConsolePage() {
                 Добавьте их в библиотеке, вкладка «Звук».
               </p>
             )}
+            <button type="button" className="sc-more" onClick={()=>{searchOutside("");showOutside(outside==="ambient"?null:"ambient")}}>{outside==="ambient"?"Закрыть поиск":"Ещё · вся библиотека"}</button>
+            {outside==="ambient"&&<div className="stack"><input type="search" placeholder="Найти звук" value={needle} onChange={e=>searchOutside(e.target.value)}/>
+            {library.error&&<p role="alert">{library.error}</p>}
+            <div className="sc-pads">{library.data?.filter(t=>t.role==="ambient"&&t.name.toLowerCase().includes(needle.trim().toLowerCase())).map(t=><Pad key={t.resource_id} button={t} active={state.ambientId===t.resource_id} stopped={state.stopped.ambient} onPick={()=>{remote.playAmbient(t.resource_id);showOutside(null)}}/>)}</div></div>}
             <span style={{ flex: "1 1 auto" }} />
             <Knob
               value={state.volumes.ambient}
@@ -444,9 +449,7 @@ export function SoundConsolePage() {
                     />
                   ))}
                 </div>
-                <button type="button" className="sc-more">
-                  Ещё · вся библиотека
-                </button>
+
               </>
             ) : (
               <p className="sc-empty">
@@ -455,6 +458,10 @@ export function SoundConsolePage() {
                 Погода живёт отдельно от места: набор её не включает и не гасит.
               </p>
             )}
+            <button type="button" className="sc-more" onClick={()=>{searchOutside("");showOutside(outside==="weather"?null:"weather")}}>{outside==="weather"?"Закрыть поиск":"Ещё · вся библиотека"}</button>
+            {outside==="weather"&&<div className="stack"><input type="search" placeholder="Найти звук" value={needle} onChange={e=>searchOutside(e.target.value)}/>
+            {library.error&&<p role="alert">{library.error}</p>}
+            <div className="sc-pads">{library.data?.filter(t=>t.role==="weather"&&t.name.toLowerCase().includes(needle.trim().toLowerCase())).map(t=><Pad key={t.resource_id} button={t} active={state.weatherId===t.resource_id} stopped={state.stopped.weather} onPick={()=>{remote.playWeather(t.resource_id);showOutside(null)}}/>)}</div></div>}
             <span style={{ flex: "1 1 auto" }} />
             <Knob
               value={state.volumes.weather}

@@ -1093,7 +1093,7 @@ playerRouter.get("/campaigns/:id/visible", (req: AuthedRequest, res) => {
       WHERE s.campaign_id=? AND s.archived_at IS NULL AND s.status<>'waiting' ORDER BY s.date DESC`)
     .all(campaignId).map((value)=>{
       const {recap,materials,...row}=value as {recap:string|null;materials:string|null}
-      return recap||materials && materials!=="[]" ? {...row,publication:{recap,materials:JSON.parse(materials||"[]").map(({name,text}:{name:string;text:string})=>({name,text}))}}:row
+      return recap||materials && materials!=="[]" ? {...row,publication:{recap,materials:JSON.parse(materials||"[]").map(({name,text,design}:{name:string;text:string;design?:{paper:string;images:string[]}})=>({name,text,...(design?{design:{paper:design.paper,images:design.images}}:{})}))}}:row
     });
 
   // Раскрытые тайны: и собственные записи кампании, и тайны привязанных к
